@@ -10,6 +10,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from tools.build import DOCS
 from winharbor import DESKTOP_ID, ICON_NAME, VERSION
 from winharbor.desktop import render
 
@@ -37,6 +38,10 @@ def build():
         subprocess.run(["desktop-file-validate", entry], check=True)
         for icon in (DESKTOP_ID, ICON_NAME):
             add(f"usr/share/icons/hicolor/scalable/apps/{icon}.svg", (ROOT / "winharbor/assets/icon.svg").read_bytes())
+        # Preserve the relative links in both the English and Japanese guides.
+        for document in DOCS:
+            if document != "LICENSE":
+                add("usr/share/doc/winharbor/" + document, (ROOT / document).read_bytes())
         add("usr/share/doc/winharbor/copyright", (ROOT / "LICENSE").read_bytes())
         add("DEBIAN/control", f"""Package: winharbor
 Version: {VERSION}
@@ -45,7 +50,8 @@ Priority: optional
 Architecture: amd64
 Maintainer: AtsukiMC <234357904+AtsukiMC@users.noreply.github.com>
 Depends: python3 (>= 3.11), python3-gi, gir1.2-gtk-4.0 (>= 4.10), gir1.2-adw-1 (>= 1.4), libx11-6, libc6 (>= 2.34), desktop-file-utils
-Recommends: gh, xdg-utils, python3-nautilus (>= 4.0)
+Recommends: ca-certificates, xdg-utils, python3-nautilus (>= 4.0), fonts-noto-cjk | fonts-ipafont-gothic
+Suggests: gh
 Description: Manage Windows applications and documents on Linux
  WinHarbor manages Wine environments, application shortcuts and file handling
  for the current user. Wine and Windows applications are not bundled.

@@ -1,5 +1,5 @@
 """User-scoped Windows application manager for Linux."""
 
-VERSION = "2.11.4"
+VERSION = "2.11.5"
 DESKTOP_ID = "io.github.winharbor.WinHarbor"
 ICON_NAME = DESKTOP_ID + "-gold"
