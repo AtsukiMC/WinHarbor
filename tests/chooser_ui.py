@@ -76,7 +76,11 @@ def configure():
 
 def workflow():
     config = HOME / ".config/mimeapps.list"
-    original = b"[Default Applications]\ntext/plain=old.desktop;\n"
+    baseline = desktop.destinations()["entry"].with_name("empty-test.desktop")
+    baseline.parent.mkdir(parents=True, exist_ok=True)
+    baseline.write_text("[Desktop Entry]\nType=Application\nName=Empty\nExec=/bin/true %F\n"
+                        "MimeType=application/x-zerosize;\n")
+    original = b"[Default Applications]\ntext/plain=old.desktop;\napplication/x-zerosize=empty-test.desktop;\n"
     config.write_bytes(original)
     yield from configure()
     fake_known = DOWNLOADS / "notepad++.exe"
@@ -157,7 +161,7 @@ def workflow():
     assert received == ["", cli("folders", "path", text), cli("folders", "path", photo), ""]
     entry, = desktop.destinations()["entry"].parent.glob("*.App*.desktop")
     check("One explicit multiselection stays ordered and grants just two formats, without permanent batch access",
-          not app_record["trusted"] and "MimeType=text/plain;image/png;\n" in entry.read_text()
+          not app_record["trusted"] and "MimeType=text/plain;image/png;application/x-zerosize;\n" in entry.read_text()
           and " --document %f\n" in entry.read_text() and config.read_bytes() == original)
     file_types = FileTypes(app, app.window, desktop.document_settings(app.store, app_record["id"]))
     file_types.edit()

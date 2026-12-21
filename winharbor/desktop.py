@@ -13,7 +13,7 @@ import zipfile
 from importlib.resources import files
 from pathlib import Path
 
-from . import DESKTOP_ID, ICON_NAME, VERSION, documents, portal
+from . import DESKTOP_ID, ICON_NAME, VERSION, associations, documents, portal
 from .common import Problem, checked_id, label, locked, private_dir, unprivileged, xdg
 from .icons import menu_icon
 from .mimeapps import Preference
@@ -74,8 +74,7 @@ def _chooser_changes(paths, old, hashes, enabled):
     if not enabled:
         hashes.pop("chooser", None)
         return [(path, old, None)]
-    from .associations import chooser_types
-    content = chooser_entry(paths["program"], chooser_types())
+    content = chooser_entry(paths["program"], associations.chooser_types())
     hashes["chooser"] = _hash(content)
     return [(path, old, (content, 0o644))]
 
@@ -280,7 +279,7 @@ def _shortcut(app, *, hidden, group=None, icon=None, multiple=False):
         raise Problem("アイコンの保存先に改行やタブは使えません。")
     field = "%F" if multiple else "%f"
     argument = f" --document {field}" if group and not hidden else ""
-    mime = f"MimeType={documents.mime_types(group)}\n" if argument else ""
+    mime = f"MimeType={associations.shortcut_types(group)}\n" if argument else ""
     return (f"[Desktop Entry]\nType=Application\nName={name}\nIcon={icon_name}\n"
             f"Exec=/usr/bin/python3 -I {program} desktop --app {checked_id(app['id'])}{argument}\n{mime}"
             f"NoDisplay={'true' if hidden else 'false'}\nTerminal=false\nStartupNotify=false\n"
@@ -764,17 +763,19 @@ def _refresh_shortcuts(base, data, changes):
             icon = _icon_path(base, key)
             _owned(icon, icons.get(key))
             image = menu_icon(app["path"])
-            if not image:
+            if not image and key in icons:
                 continue
             entry = _shortcut(app, hidden=False, group=data.get("documents", {}).get(key),
-                              icon=icon, multiple=key in data.get("multiple_documents", ()))
+                              icon=icon if image else None, multiple=key in data.get("multiple_documents", ()))
         except (Problem, OSError) as exc:
             logging.getLogger(__name__).warning("ショートカットを変更せずに残しました: %s", exc)
             continue
-        if entry != existing[0] or icons.get(key) != _hash(image) or not icon.exists():
-            changes.extend(((icon, icons.get(key), (image, 0o600)), (path, previous, (entry, 0o644))))
-            data["shortcuts"][key] = _hash(entry)
+        if image and (icons.get(key) != _hash(image) or not icon.exists()):
+            changes.append((icon, icons.get(key), (image, 0o600)))
             icons[key] = _hash(image)
+        if entry != existing[0]:
+            changes.append((path, previous, (entry, 0o644)))
+            data["shortcuts"][key] = _hash(entry)
 
 
 def install(*, remove=False, advertise=None, quick=None, archives=None, text_files=None, choose_files=None):

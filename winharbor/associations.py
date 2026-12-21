@@ -51,17 +51,35 @@ def _declared_defaults(paths, allowed):
     return result
 
 
+EMPTY_FILE = "application/x-zerosize"
+
+
 def chooser_types():
     """No catch-all and no new fallback default for previously unassigned types.
 
     The entry can still be found in All Applications for other file types.
     No paths, names or arbitrary strings from the config go into Exec or MimeType.
     """
+    allowed = {mime for mimes in documents.EXACT_TYPES.values() for mime in mimes}
+    return _with_defaults(allowed | {EMPTY_FILE})
+
+
+def shortcut_types(group):
+    # GIO cannot distinguish an empty .txt from any other empty file.
+    # Advertise the editor, but keep the extension check in Selection.authorized.
+    types = documents.mime_types(group)
+    if documents.covers(documents.groups(group), ".txt") and _with_defaults({EMPTY_FILE}, optional=True):
+        types += EMPTY_FILE + ";"
+    return types
+
+
+def _with_defaults(allowed, *, optional=False):
     try:
         from gi.repository import Gio, GLib
     except ImportError as exc:
+        if optional:
+            return ()
         raise Problem("Windows アプリを選ぶには PyGObject（python3-gi）が必要です。") from exc
-    allowed = {mime for mimes in documents.EXACT_TYPES.values() for mime in mimes}
     declared = _declared_defaults(_preference_paths(GLib), allowed)
     selected = []
     for mime, handlers in sorted(declared.items()):
