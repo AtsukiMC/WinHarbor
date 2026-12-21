@@ -102,6 +102,22 @@ class Installation(Case):
                     self.envs.archive(record["environment"], restore=True)
                     self.assertEqual(data, entry.read_text())
 
+    def test_badges_follow_document_permissions_without_setting_defaults(self):
+        before = self.config.read_bytes()
+        self.command("install")
+        extension = self.paths["badges"]
+        self.assertEqual(extension.read_bytes(), (PROJECT / "winharbor/assets/winharbor_badges.py").read_bytes())
+        key = self.apps.add(self.info)["id"]
+        entry = self.paths["entry"].with_name(f"{DESKTOP_ID}.App{key}.desktop")
+        with patch("winharbor.desktop.menu_icon", return_value=b"art"):
+            for group, expected in ((".txt", ".txt;"), ("pdf", ".pdf;"), ("none", None)):
+                self.apps.shortcut(key, documents=group)
+                lines = [line for line in entry.read_text().splitlines() if line.startswith("X-WinHarbor-Extensions=")]
+                self.assertEqual(lines, ["X-WinHarbor-Extensions=" + expected] if expected else [])
+        self.command("uninstall")
+        self.assertFalse(extension.exists())
+        self.assertEqual(before, self.config.read_bytes())
+
     def test_menu_icon_lifetime_and_foreign_edits(self):
         self.command("install")
         key = self.apps.add(self.info)["id"]

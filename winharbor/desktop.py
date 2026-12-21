@@ -104,6 +104,7 @@ def destinations():
         "entry": data / "applications" / (DESKTOP_ID + ".desktop"),
         # Keep the app-ID icon for old shortcuts. Give the dock a new cache key.
         "icon": data / "icons/hicolor/scalable/apps" / (DESKTOP_ID + ".svg"),
+        "badges": data / "nautilus-python/extensions/winharbor_badges.py",
         "launcher_icon": data / "icons/hicolor/scalable/apps" / (ICON_NAME + ".svg"),
     }
 
@@ -280,6 +281,10 @@ def _shortcut(app, *, hidden, group=None, icon=None, multiple=False):
     field = "%F" if multiple else "%f"
     argument = f" --document {field}" if group and not hidden else ""
     mime = f"MimeType={associations.shortcut_types(group)}\n" if argument else ""
+    if argument and icon:
+        granted = documents.groups(group)
+        suffixes = (ext for ext in documents.EXACT_TYPES if documents.covers(granted, ext))
+        mime += "X-WinHarbor-Extensions=" + ";".join(suffixes) + ";\n"
     return (f"[Desktop Entry]\nType=Application\nName={name}\nIcon={icon_name}\n"
             f"Exec=/usr/bin/python3 -I {program} desktop --app {checked_id(app['id'])}{argument}\n{mime}"
             f"NoDisplay={'true' if hidden else 'false'}\nTerminal=false\nStartupNotify=false\n"
@@ -824,6 +829,7 @@ def install(*, remove=False, advertise=None, quick=None, archives=None, text_fil
             if not archive.is_file() or not zipfile.is_zipfile(archive):
                 raise Problem("make build の後、dist/winharbor install を実行してください。")
             payload = {"program": archive.read_bytes(),
+                       "badges": asset("winharbor_badges.py"),
                        "entry": render(paths["program"], advertise=advertise, quick=quick, archives=archives,
                                        text_files=text_files),
                        "icon": asset("icon.svg")}
