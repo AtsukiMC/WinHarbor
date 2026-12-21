@@ -288,7 +288,7 @@ def verify_installer_result(*, game=False):
     menu = first(form, Adw.SwitchRow, "選んだアプリを Linux のメニューにも追加")
     assert not menu.get_active()
     menu.set_active(True)
-    click(first(form, Adw.ActionRow, "helper"), "ゲームに追加" if game else "追加")
+    click(first(form, Adw.ActionRow, "helper"), "ゲームに追加" if game else "一覧に追加")
     yield from wait(lambda: not form.get_visible())
     check("One click adds the actual EXE to the same environment, without launching it",
           any(a["path"] == str(executable) and a["environment"] == default["id"]
@@ -436,7 +436,7 @@ def exercise():
     click(app.body, "インストール済みを探す")
     form = dialog()
     yield from wait(lambda: not form.spinner.get_spinning())
-    click(first(form, Adw.ActionRow, "wordpad"), "登録")
+    click(first(form, Adw.ActionRow, "wordpad"), "一覧に追加")
     yield from wait(lambda: not form.get_visible())
     check("Discovered app registered from the app page", any(
         a["name"] == "wordpad" and a["environment"] == env["id"] for a in cli("app", "list")))
@@ -686,7 +686,7 @@ def exercise():
     check("Installed-program search accepted the typed text", search.get_text() == "WinHarbor Probe")
     check("Filter installed EXEs by parent directory", [r.get_title() for r in children(form)
           if isinstance(r, Adw.ActionRow) and not isinstance(r, Adw.ComboRow)] == ["helper"])
-    click(first(form, Adw.ActionRow, "helper"), "登録")
+    click(first(form, Adw.ActionRow, "helper"), "一覧に追加")
     yield from wait(lambda: not form.get_visible())
     check("Correct environment retained for a newly installed EXE", any(
         a["name"] == "helper" and a["env_name"] == "検証用" for a in cli("app", "list")))

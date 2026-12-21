@@ -58,7 +58,7 @@ def delayed_child(drive, key):
     try:
         yield from wait(lambda: "アプリ本体はまだ見つかりません。" in labels(form)
                         and (drive / "child.txt").exists())
-        assert form.get_title() == "アプリ本体を探す"
+        assert form.get_title() == "起動するアプリを選択"
         assert any(job["phase"] == "draining" and job["path"] == str(setup)
                    for job in app.jobs.list(active=True))
         viewer = drive / "Program Files/Delayed Viewer.exe"
@@ -69,12 +69,47 @@ def delayed_child(drive, key):
     check("The last child exiting triggers a new scan without automatically opening or adding the EXE",
           (drive / "grandchild.txt").is_file() and not (drive / "arguments.bin").exists()
           and all(a["path"] != str(viewer) for a in cli("app", "list")))
+    tools = next(w for w in children(form) if isinstance(w, Gtk.Expander)
+                 and w.get_label() == "目的のアプリが見つからないとき")
+    tools.set_expanded(True)
+    yield 250
     yield from pick_from_gtk(viewer, form, PICK, "Windows ファイルを開く")
     confirm = dialog()
     click(confirm, "キャンセル")
     yield from wait(lambda: not confirm.get_visible())
     check("Cancelling the final review does not register or launch the selected program",
           not (drive / "arguments.bin").exists() and all(a["path"] != str(viewer) for a in cli("app", "list")))
+
+
+def bundled_tools(drive, setup_job):
+    folder = drive / "Program Files/Studio"
+    folder.mkdir()
+    for name in [f"Audio Tool {i}" for i in range(12)] + ["Video Studio"]:
+        shutil.copyfile(PROBE, folder / f"{name}.exe")
+    original = cli("app", "list")
+    form = app.dialogs.form("セットアップ")
+    form.present()
+    app.installers.finished(form, dict(setup_job, title="Video_Studio_21.2.2_Windows"), game=False)
+    yield from wait(lambda: not form.spinner.get_spinning())
+    yield 350
+    rows = [w for w in children(form) if isinstance(w, Adw.ActionRow)]
+    assert rows[0].get_title() == "Video Studio"
+    assert "起動" in labels(rows[0]) and "一覧に追加" in labels(rows[0])
+    shot("setup-product", form)
+    extra = next(w for w in children(form) if isinstance(w, Gtk.Expander)
+                 and w.get_label().startswith("その他の候補"))
+    assert not extra.get_expanded()
+    extra.set_expanded(True)
+    yield 250
+    more = next(w for w in children(extra) if isinstance(w, Gtk.Button)
+                and (w.get_label() or "").startswith("さらに表示"))
+    click(extra, more.get_label())
+    yield 250
+    names = [w.get_title() for w in children(extra) if isinstance(w, Adw.ActionRow)]
+    assert all(names.count(f"Audio Tool {i}") == 1 for i in range(12))
+    check("Product beyond the first four is shown first and every utility remains accessible",
+          not more.get_visible() and cli("app", "list") == original and not (drive / "arguments.bin").exists())
+    form.close()
 
 
 def workflow():
@@ -182,6 +217,7 @@ def workflow():
               any(document.name in value for value in labels(late)) and not capture.exists()
               and app.jobs.list() == jobs and PICK not in labels(late))
     late.close()
+    yield from bundled_tools(drive, setup_job)
     yield from delayed_child(drive, key)
 
 

@@ -681,8 +681,8 @@ class Harbor(Adw.Application):
             self.search_box.set_text("")
             start = placeholder(
                 "Windows アプリを追加",
-                "ダウンロードしたアプリを選んでください。\n"
-                ".exe、.msi、.zip はドラッグでも開けます。", "icon.svg")
+                "ダウンロードしたファイルを選ぶと、起動やインストールに進めます。\n"
+                ".exe、.msi、.zip をここにドロップしても開けます。", "icon.svg")
             choose = button("アプリを選ぶ", self.guard(self.pick_program), "folder-open-symbolic",
                             style="suggested-action")
             choose.add_css_class("pill")
@@ -763,7 +763,7 @@ class Harbor(Adw.Application):
 
     def menu_row(self, program, *, duplicate=False):
         blocked = program.path in self.incompatible
-        launch = button("原因を確認" if blocked else "開く", self.guard(lambda: self.dialogs.open_program(program)),
+        launch = button("原因を確認" if blocked else "起動", self.guard(lambda: self.dialogs.open_program(program)),
                         "dialog-warning-symbolic" if blocked else "media-playback-start-symbolic",
                         compact=self.split.get_collapsed())
         more = button("アプリの詳細", self.guard(lambda: self.dialogs.program_details(program)),

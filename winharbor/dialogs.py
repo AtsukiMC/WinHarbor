@@ -548,7 +548,7 @@ class Dialogs:
         form.submit("登録", save)
         form.present()
 
-    def program_controls(self, form, item, *, game=False, add_label="登録", menu=None, pending=None):
+    def program_controls(self, form, item, *, game=False, after_setup=False, menu=None, pending=None):
         if pending:
             def select():
                 self.app.folders.open_document(item, pending)
@@ -571,8 +571,9 @@ class Dialogs:
             self.saved(form, f"{item.name} を{location}一覧に追加しました")
 
         blocked = line_setup.client_prefix(self.store, item.path)
-        return (button("原因を確認" if blocked else "開く", lambda: form.invoke(launch)),
-                button("ゲームに追加" if game else add_label, lambda: form.invoke(add)))
+        return (button("原因を確認" if blocked else "起動", lambda: form.invoke(launch),
+                       style="suggested-action" if after_setup and not blocked else None),
+                button("ゲームに追加" if game else "一覧に追加", lambda: form.invoke(add)))
 
     def discover(self, env=None, *, product="", pending=None):
         environments = [env] if env else [e for e in self.envs.list() if e["phase"] == "ready"]
@@ -588,6 +589,8 @@ class Dialogs:
         warnings = []
         if pending:
             form.append(text(f"「{pending.title}」を開くアプリを選んでください。", "heading"))
+        else:
+            form.append(text("「起動」を押すと、次回からアプリ一覧で開けます。今は開かずに追加することもできます。"))
         form.append(search_entry)
         if len(options) > 1:
             form.append(details(listing(selector), title="検索範囲を変更"))

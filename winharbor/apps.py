@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import stat
 from dataclasses import dataclass
 from pathlib import Path
@@ -15,6 +16,7 @@ from .common import (
     identifier,
     inspect_file,
     label,
+    search_key,
     working_directory,
 )
 from .desktop import document_settings, update_menu
@@ -87,6 +89,31 @@ class Program:
     def details(self):
         return {"path": self.path, "name": self.name, "arch": self.info.arch,
                 "builtin": self.info.wine_builtin, "environment": self.environment, "env_name": self.env_name}
+
+
+_SETUP_SUFFIX = re.compile(search_key(
+    r"setup|install(?:er)?|セットアップ|インストーラー?|windows|win(?:32|64)|x(?:86|64)|amd64|arm64|v?\d+"
+))
+
+
+def _product_key(value):
+    return re.sub(r"[\W_]+", "", search_key(value))
+
+
+def setup_matches(title, programs):
+    """Rank by name only. A match cannot establish origin or grant trust."""
+    names = [(_product_key(item.name), _product_key(Path(item.path).stem)) for item in programs]
+    words = re.findall(r"[^\W_]+", search_key(title))
+    # Preserve numbers that belong to a product name. Try the longest name first.
+    while words:
+        key = "".join(words)
+        matches = [item for item, aliases in zip(programs, names) if key in aliases]
+        if matches:
+            return matches
+        if not _SETUP_SUFFIX.fullmatch(words[-1]):
+            break
+        words.pop()
+    return []
 
 
 def _hidden_key(env_id, path):

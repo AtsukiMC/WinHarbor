@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from support import Case, msi, pe
 
+from winharbor.apps import Program, setup_matches
 from winharbor.common import (
     Paths,
     Problem,
@@ -327,6 +328,22 @@ class Catalog(Case):
         with self.assertRaises(Problem):
             self.envs.prefix(env)
         self.assertTrue((original / "user.reg").is_file())
+
+    def test_setup_names_only_prioritize_whole_product_matches(self):
+        def app(filename, title):
+            return Program(inspect_file(pe(self.folder / filename)), title, "id", "default")
+
+        tool = app("Player.exe", "Video Studio Player")
+        product = app("Studio.exe", "Video Studio")
+        alternate = app("VideoStudio.exe", "Video Studio Beta")
+        self.assertEqual([product], setup_matches("Video_Studio_21.2.2_Windows", [tool, product]))
+        self.assertEqual([product, alternate], setup_matches("VideoStudio-Setup-x64", [tool, product, alternate]))
+        self.assertFalse(setup_matches("Setup", [tool, product]))
+        self.assertFalse(setup_matches("Video", [tool, product]))
+        sequel = app("VideoStudio2.exe", "Video Studio 2")
+        self.assertEqual([sequel], setup_matches("Video Studio 2 Setup", [product, sequel]))
+        editor = app("Writer.exe", "文書エディタ")
+        self.assertEqual([editor], setup_matches("文書エディタ セットアップ", [tool, editor]))
 
     def test_installer_candidates_ignore_archive_timestamps_and_do_not_auto_register(self):
         env = self.initialized()
