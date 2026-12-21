@@ -1,0 +1,15 @@
+/* Preserve Adwaita's colors, focus rings, corners and system text scale. */
+.programs row {
+  min-height: 72px;
+}
+.programs row .title {
+  font-size: 1.12em;
+  font-weight: bold;
+}
+.programs row .subtitle {
+  font-size: 1em;
+  font-weight: normal;
+}
+row .subtitle, label.dim-label {
+  opacity: 0.8;
+}

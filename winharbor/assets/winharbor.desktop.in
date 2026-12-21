@@ -1,0 +1,39 @@
+[Desktop Entry]
+Type=Application
+Name=WinHarbor
+GenericName=Windows Application Manager
+GenericName[ja]=Windows アプリ管理
+Comment=Open and manage Windows applications
+Comment[ja]=Windows アプリを開き、実行環境を管理します
+Icon=io.github.winharbor.WinHarbor
+Exec=/usr/bin/python3 -I @EXECUTABLE@ desktop %f
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=Wine;Windows;EXE;MSI;MSIX;Steam;Xbox;Proton;
+MimeType=application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-ms-dos-executable;application/x-msdos-program;application/x-msi;application/x-wine-extension-msi;application/msix;application/appx;application/msixbundle;application/appxbundle;
+Actions=Open;Games;Folders;Activity;
+
+[Desktop Action Open]
+Name=Open File…
+Name[ja]=ファイルを開く…
+Icon=document-open
+Exec=/usr/bin/python3 -I @EXECUTABLE@ gui --show open
+
+[Desktop Action Games]
+Name=Games
+Name[ja]=ゲーム
+Icon=applications-games
+Exec=/usr/bin/python3 -I @EXECUTABLE@ gui --show games
+
+[Desktop Action Folders]
+Name=Folders
+Name[ja]=フォルダー
+Icon=folder
+Exec=/usr/bin/python3 -I @EXECUTABLE@ gui --show folders
+
+[Desktop Action Activity]
+Name=Running Applications
+Name[ja]=実行状況
+Icon=utilities-system-monitor
+Exec=/usr/bin/python3 -I @EXECUTABLE@ gui --show activity

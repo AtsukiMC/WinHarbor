@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="60F2B2F4-7466-46B7-9AB4-6CB472B6B655" Name="Menu Probe"
+      Manufacturer="WinHarbor QA" Language="1033" Version="1.0.0"
+      UpgradeCode="C178715E-9544-4BC2-87BA-99907673E808">
+    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"/>
+    <Media Id="1" Cabinet="menu.cab" EmbedCab="yes"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramMenuFolder"/>
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLDIR" Name="Menu Probe">
+          <Component Id="Recorder" Guid="D9403703-E512-4E89-8FFD-FD70DC878B7C">
+            <File Id="RecorderExe" Name="Document Probe.exe" Source="arguments.exe" KeyPath="yes"/>
+            <Shortcut Id="StartMenu" Directory="ProgramMenuFolder" Name="Document Probe"
+                WorkingDirectory="INSTALLDIR" Target="[#RecorderExe]"/>
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Default" Title="Probe" Level="1">
+      <ComponentRef Id="Recorder"/>
+    </Feature>
+  </Product>
+</Wix>

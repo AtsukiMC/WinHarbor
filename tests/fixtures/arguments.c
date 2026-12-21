@@ -1,0 +1,19 @@
+/* Capture a fixed launcher's argument boundaries in a disposable Wine drive. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <wchar.h>
+
+static int write_field(FILE *out, const wchar_t *value) {
+    size_t count = wcslen(value) + 1;
+    return fwrite(value, sizeof(wchar_t), count, out) == count;
+}
+
+int wmain(int argc, wchar_t **argv) {
+    const wchar_t *title = _wgetenv(L"WH_TITLE");
+    FILE *out = _wfopen(L"C:\\arguments.bin", L"wb");
+    if (!out) return 1;
+    int ok = write_field(out, title ? title : L"");
+    for (int i = 1; ok && i < argc; i++)
+        ok = write_field(out, argv[i]);
+    return fclose(out) == 0 && ok ? 0 : 2;
+}

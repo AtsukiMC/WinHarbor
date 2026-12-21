@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="080B94A2-8EEE-4FC2-B05C-6EF40E987B50" Name="Registry Probe"
+      Manufacturer="WinHarbor QA" Language="1033" Version="1.0.0"
+      UpgradeCode="033CD709-FB07-49F6-AD14-D74DFE1A89E1">
+    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"/>
+    <Media Id="1" Cabinet="paths.cab" EmbedCab="yes"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLDIR" Name="Registry Probe">
+          <Component Id="Recorder" Guid="7F8A757C-EB34-4880-A944-3A4975A398FB">
+            <File Id="RecorderExe" Name="Photo Viewer.exe" Source="arguments.exe" KeyPath="yes"/>
+            <File Id="MixedExe" Name="Note Tool.exe" Source="helper.exe"/>
+            <RegistryValue Id="Mixed" Root="HKLM" Type="string" Value="[INSTALLDIR]NOTE TOOL"
+                Key="Software\Microsoft\Windows\CurrentVersion\App Paths\Note Tool.exe"/>
+            <RegistryValue Id="Program" Root="HKLM" Type="string" Value="[#RecorderExe]"
+                Key="Software\Microsoft\Windows\CurrentVersion\App Paths\Photo Viewer.exe"/>
+            <RegistryValue Id="PhotoJPEG" Root="HKLM" Type="string" Name=".jpg" Value=""
+                Key="Software\Classes\Applications\Photo Viewer.exe\SupportedTypes"/>
+            <RegistryValue Id="PhotoPNG" Root="HKLM" Type="string" Name=".png" Value=""
+                Key="Software\Classes\Applications\Photo Viewer.exe\SupportedTypes"/>
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Default" Title="Probe" Level="1">
+      <ComponentRef Id="Recorder"/>
+    </Feature>
+  </Product>
+</Wix>

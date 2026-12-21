@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="BC039E11-907F-4C22-BC4F-560B43D9A22F" Name="WinHarbor Probe"
+      Manufacturer="WinHarbor QA" Language="1033" Version="1.0.0"
+      UpgradeCode="D93DA8D8-FE3E-4D36-B80B-519D4CA1E251">
+    <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine"/>
+    <Media Id="1" Cabinet="probe.cab" EmbedCab="yes"/>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="ProgramFilesFolder">
+        <Directory Id="INSTALLDIR" Name="WinHarbor Probe">
+          <Component Id="Probe" Guid="092F75E9-A800-4BAD-A3BB-8589EA15966B">
+            <File Id="Helper" Source="helper.exe" KeyPath="yes"/>
+          </Component>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Default" Title="Probe" Level="1">
+      <ComponentRef Id="Probe"/>
+    </Feature>
+  </Product>
+</Wix>

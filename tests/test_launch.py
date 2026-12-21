@@ -1,0 +1,358 @@
+import json
+import os
+import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
+from unittest.mock import patch
+
+from support import ARCHIVE, Case, msi, pe
+
+from winharbor import drives
+from winharbor.common import Problem, inspect_file, locked
+from winharbor.jobs import MAX_LOG
+from winharbor.locations import Folders
+from winharbor.wine import Wine
+
+
+class LaunchTests(Case):
+    def test_exact_argv_cwd_and_filtered_environment(self):
+        values = ["a b", "日本語", "$(touch INJECTION)", "; exit 5", 'x"y', ""]
+        app = self.apps.add(self.info, cwd=self.home, args=values)
+        result = self.wait(self.jobs.run(app, ["--end"]))
+        self.assertEqual("done", result["phase"])
+        env = self.store.get("environments", app["environment"])
+        launches = [r for r in self.trace(env) if r["args"][0] == str(self.exe)]
+        self.assertEqual(1, len(launches))
+        run = launches[0]
+        self.assertEqual([str(self.exe), *values, "--end"], run["args"])
+        self.assertEqual(str(self.home), run["cwd"])
+        self.assertEqual(str(self.store.paths.prefix(app["environment"])), run["prefix"])
+        self.assertEqual("win64", run["arch"])
+        self.assertEqual("winemenubuilder.exe=", run["override"])
+        boot = next(r for r in self.trace(env) if r["args"][0].endswith("wineboot.exe"))
+        self.assertEqual("winemenubuilder.exe=;mscoree,mshtml=", boot["override"])
+        self.assertTrue(all("mscoree" not in r["override"] for r in self.trace(env)
+                            if not r["args"][0].endswith("wineboot.exe")))
+        self.assertEqual(str(self.tools / "wineserver"), run["server"])
+        self.assertIsNone(run["secret"])
+        self.assertFalse((self.home / "INJECTION").exists())
+
+    def test_x11_clipboard_sync_is_limited_to_wine_11_0_explorer(self):
+        for version, display in (("9.0", ":1"), ("11.0", ""), ("11.0", ":1"), ("11.20", ":1")):
+            with self.subTest(version=version, display=display), patch.dict(
+                    os.environ, DISPLAY=display, WINEDEBUG="+clipboard"):
+                wine = Wine("/wine", "/wineserver", version)
+                session = wine.session(self.folder, "win64")
+                expected = "fixme-all"
+                if version == "11.0" and display:
+                    expected += ",explorer.exe:trace+synchronous"
+                self.assertEqual(session.env["WINEDEBUG"], expected)
+                self.assertEqual(os.environ["WINEDEBUG"], "+clipboard")
+
+    def test_documents_cannot_be_passed_to_setups_even_in_original_mode(self):
+        setup = self.apps.add(inspect_file(pe(self.folder / "EditorSetup.exe")))
+        sample = self.home / "選んだ文書.txt"
+        sample.touch()
+        with self.assertRaisesRegex(Problem, "インストーラー"):
+            self.jobs.run(setup, files=[sample])
+        result = subprocess.run([ARCHIVE, "run", setup["id"], "--original", "--file", sample],
+                                check=False, capture_output=True, text=True, timeout=10)
+        self.assertEqual(1, result.returncode)
+        self.assertIn("インストーラー", result.stderr)
+        self.assertNotIn(sample.name, result.stderr)
+        self.assertEqual([], self.jobs.list())
+        # Installer command-line options are independent from document selection.
+        self.assertEqual("done", self.wait(self.jobs.run(setup, ["/quiet"]))["phase"])
+
+    def test_dependency_cli_fails_for_confirmed_rollback_and_preserves_parent_code(self):
+        env = self.envs.standard(create=True)
+        result = subprocess.run(
+            [ARCHIVE, "--json", "deps", "install", env["id"], self.exe, "--name", "試験用", "--wait-env",
+             "--", "dotnet-rollback"], check=False, capture_output=True, text=True, timeout=15)
+        self.assertEqual(1, result.returncode, result.stderr)
+        job = json.loads(result.stdout)
+        self.assertEqual(("failed", 0), (job["phase"], job["code"]))
+        self.assertIn("Wine Mono", job["error"])
+
+    def test_msi_absolute_windows_path_and_parameters(self):
+        info = inspect_file(msi(self.folder / "インストーラー Setup.msi"))
+        result = self.wait(self.jobs.open(info, extra=["/qn", "PROPERTY=A B"]))
+        env = self.store.get("environments", result["environment"])
+        inputs = [r["args"] for r in self.trace(env) if "msiexec" in r["args"][0]]
+        self.assertEqual([[r"C:\windows\system32\msiexec.exe", "/i",
+                           "Z:" + info.path.replace("/", "\\"), "/qn", "PROPERTY=A B"]], inputs)
+
+    def test_msi_prevents_wrong_z_drive(self):
+        env = self.initialized()
+        z = self.store.paths.prefix(env["id"]) / "dosdevices/z:"
+        z.unlink()
+        z.symlink_to(self.home)
+        info = inspect_file(msi(self.folder / "another.msi"))
+        result = self.wait(self.jobs.open(info, environment=env["id"]))
+        self.assertIn("Z:", result["error"])
+
+    def test_msi_uses_the_same_drive_as_documents_without_access_to_z(self):
+        env = self.initialized()
+        prefix = self.envs.prefix(env)
+        folders = Folders(self.envs)
+        folders.home_drive(env["id"], connect=True)
+        (prefix / "dosdevices/z:").unlink()
+        home = inspect_file(msi(self.home / "共有ファイル.msi"))
+        pinned = inspect_file(msi(self.folder / "更新 1.msi"))
+        folders.pin(env["id"], drives.selection(self.store, self.folder))
+        for info in (home, pinned):
+            result = self.wait(self.jobs.open(info, environment=env["id"]))
+            self.assertEqual("done", result["phase"], result["error"])
+        runs = [r["args"][2] for r in self.trace(env) if "msiexec" in r["args"][0]]
+        self.assertEqual([r"H:\共有ファイル.msi", r"P:\更新 1.msi"], runs)
+        self.assertFalse(os.path.lexists(prefix / "dosdevices/z:"))
+
+    def test_msi_rejects_a_redirected_drive_even_for_the_same_filename(self):
+        env = self.initialized()
+        prefix = self.envs.prefix(env)
+        package = inspect_file(msi(self.folder / "package.msi"))
+        msi(self.home / "package.msi")
+        (prefix / "dosdevices/p:").symlink_to(self.home)
+        session = self.envs.wine(env).session(prefix, env["arch"])
+        with self.assertRaises(Problem):
+            session.command(package, [], pins=[(self.folder, "P:\\")])
+
+    def test_stale_reader_does_not_overwrite_a_completed_job(self):
+        job = self.jobs.open(self.info, extra=["hold"])
+        stale = self.jobs.wait(job, timeout=10)
+        try:
+            self.assertIsNone(stale["ended"])
+        finally:
+            self.envs.stop(stale["environment"])
+        completed = self.wait(job)
+        self.assertEqual("done", completed["phase"])
+        self.assertEqual(completed, self.jobs._refresh(stale))
+        self.assertEqual(completed, self.jobs.get(job))
+
+    def test_child_lease_blocks_edit_then_releases(self):
+        app = self.apps.add(self.info)
+        job = self.jobs.run(app, ["hold"])
+        try:
+            self.assertEqual("draining", self.jobs.wait(job, timeout=10)["phase"])
+            self.assertEqual([job], [r["id"] for r in self.jobs.list(active=True)])
+            with self.assertRaisesRegex(Problem, "使用中"):
+                self.envs.configure(app["environment"], name="busy")
+        finally:
+            self.envs.stop(app["environment"])
+        self.assertEqual("done", self.wait(job)["phase"])
+        self.envs.configure(app["environment"], name="idle")
+
+    def test_explicit_stop_distinct_from_application_error(self):
+        app = self.apps.add(self.info)
+        key = self.jobs.run(app, ["wait-for-stop"])
+        busy = self.store.paths.prefix(app["environment"]) / "busy"
+        try:
+            deadline = time.monotonic() + 10
+            while not busy.exists():
+                if time.monotonic() >= deadline:
+                    self.fail("test app did not start")
+                time.sleep(0.05)
+            self.envs.stop(app["environment"])
+            result = self.wait(key)
+            self.assertEqual(("stopped", 1, ""), (result["phase"], result["code"], result["error"]))
+        finally:
+            busy.unlink(missing_ok=True)
+
+    def font_import(self, env):
+        calls = [r for r in self.trace(env) if r["args"][0].endswith("reg.exe")]
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["args"][1], "import")
+        self.assertFalse(list((self.store.paths.prefix(env["id"]) / "drive_c").glob("*.reg")))
+        lines = calls[0]["registry"].splitlines()
+        self.assertEqual(lines[0], "Windows Registry Editor Version 5.00")
+        self.assertEqual(lines[2], r"[HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements]")
+        replacements = {}
+        for line in lines[3:]:
+            if not line:
+                break
+            name, _, hex_data = line.partition("=hex(7):")
+            data = bytes.fromhex(hex_data.replace(",", "")).decode("utf-16le")
+            self.assertTrue(data.endswith("\0\0"))
+            replacements[name.strip('"')] = data[:-2].split("\0")
+        return replacements, lines[3 + len(replacements):]
+
+    def test_new_prefix_font_fallbacks_preserved_on_reconfiguration(self):
+        with patch.dict(os.environ, LC_ALL="ja_JP.UTF-8"):
+            env = self.initialized()
+            changed = self.envs.configure(env["id"], windows="win11")
+            self.assertEqual("done", self.wait(self.jobs.submit(changed))["phase"])
+        replacements, notepad = self.font_import(env)
+        self.assertEqual(["MS Gothic", "MS PGothic", "MS UI Gothic", "Arial"], list(replacements)[:4])
+        self.assertEqual(len(replacements), 20)
+        self.assertTrue(all("IPAGothic" in values for values in replacements.values()))
+        self.assertIn("IPAMincho", replacements["ＭＳ 明朝"])
+        self.assertIn("IPAPMincho", replacements["MS PMincho"])
+        self.assertIn("Noto Sans Mono CJK JP", replacements["Consolas"])
+        self.assertIn("Noto Sans CJK JP", replacements["Yu Gothic UI"])
+        self.assertEqual(notepad, ["", r"[HKEY_CURRENT_USER\Software\Microsoft\Notepad]", '"lfFaceName"="MS Gothic"'])
+
+    def test_non_japanese_locale_keeps_default_notepad_and_arial(self):
+        env = self.initialized()
+        replacements, extras = self.font_import(env)
+        self.assertEqual(["MS Gothic", "MS PGothic", "MS UI Gothic"], list(replacements))
+        self.assertFalse(extras)
+
+    def test_parallel_processes_initialize_once(self):
+        env = self.envs.create("一斉起動")
+        args = [ARCHIVE, "--json", "open", self.exe, "-e", env["id"], "--wait-env"]
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            results = list(pool.map(lambda _: subprocess.run(
+                args, check=False, capture_output=True, timeout=25, text=True), range(4)))
+        for result in results:
+            self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+            self.assertEqual("done", json.loads(result.stdout)["phase"])
+        trace = self.trace(env)
+        self.assertEqual(1, len([r for r in trace if r["args"][0].endswith("wineboot.exe")]))
+        self.assertEqual(4, len([r for r in trace if r["args"][0] == str(self.exe)]))
+
+    def test_desktop_trusted_path_from_cli_is_gui_free(self):
+        app = self.apps.add(self.info)
+        self.apps.edit(app["id"], trust=True)
+        result = subprocess.run([ARCHIVE, "desktop", self.exe], check=False, capture_output=True, timeout=20, text=True)
+        self.assertEqual(0, result.returncode, result.stderr)
+        self.assertEqual("done", self.wait(self.jobs.list()[0]["id"])["phase"])
+        self.exe.write_bytes(self.exe.read_bytes() + b"changed")
+        result = subprocess.run([ARCHIVE, "desktop", self.exe], check=False, capture_output=True, timeout=20)
+        self.assertNotEqual(0, result.returncode)
+        self.assertEqual(1, len(self.jobs.list()))
+
+    def test_menu_activation_uses_exact_running_app_and_respects_exit_races(self):
+        app = self.apps.add(self.info)
+        match = {"id": "current", "kind": "exe", "phase": "running", "path": app["path"], "app": app["id"]}
+        active = [dict(match, phase="draining"), dict(match, app="other"),
+                  dict(match, path="other.exe"), dict(match, kind="msi"), match, dict(match, id="older")]
+        with patch.object(self.jobs, "list", return_value=active) as jobs, patch.object(self.jobs, "present") as show:
+            show.return_value = True
+            self.assertTrue(self.jobs.present_existing(app))
+            jobs.assert_called_once_with(active=True, environment=app["environment"])
+            show.assert_called_once_with("current")
+            show.return_value = False
+            self.assertFalse(self.jobs.present_existing(app))
+            show.side_effect = Problem("Cannot identify this window")
+            with patch.object(self.jobs, "get", return_value=match), self.assertRaises(Problem):
+                self.jobs.present_existing(app)
+            with patch.object(self.jobs, "get", return_value=dict(match, phase="done")):
+                self.assertFalse(self.jobs.present_existing(app))
+            show.reset_mock()
+            jobs.return_value = active[:4]
+            self.assertFalse(self.jobs.present_existing(app))
+            show.assert_not_called()
+
+    def test_reject_missing_wine_without_creating_prefix(self):
+        os.environ["PATH"] = ""
+        result = self.wait(self.jobs.open(self.info))
+        self.assertEqual("failed", result["phase"])
+        self.assertIn("Wine または wineserver", result["error"])
+        self.assertFalse(self.store.paths.prefix(result["environment"]).exists())
+
+    def test_failed_initializer_retains_files_and_retry(self):
+        bad = self.home / "badboot"
+        bad.touch()
+        first = self.wait(self.jobs.open(self.info))
+        self.assertIn("17", first["error"])
+        env = self.store.get("environments", first["environment"])
+        self.assertEqual("failed", env["phase"])
+        keep = self.store.paths.prefix(env["id"]) / "keep"
+        keep.write_text("keep me")
+        bad.unlink()
+        next_job = self.wait(self.jobs.open(self.info))
+        self.assertEqual("done", next_job["phase"])
+        self.assertEqual("keep me", keep.read_text())
+
+    def test_new_version_requires_explicit_acceptance(self):
+        env = self.initialized()
+        (self.home / "version").write_text("10.0")
+        rejected = self.wait(self.jobs.submit(env))
+        self.assertIn("更新を承認", rejected["error"])
+        updated = self.envs.configure(env["id"], accept_update=True)
+        self.assertEqual("done", self.wait(self.jobs.submit(updated))["phase"])
+        self.assertIn("10.0", self.envs.list()[0]["version"])
+
+    def test_acceptance_is_specific_to_the_detected_version_and_revokes_trust(self):
+        env = self.initialized()
+        app = self.apps.add(self.info, env["id"])
+        self.apps.edit(app["id"], trust=True)
+        (self.home / "version").write_text("10.0")
+        updated = self.envs.configure(env["id"], accept_update=True)
+        self.assertEqual("", self.store.get("apps", app["id"])["trusted"])
+        (self.home / "version").write_text("11.0")
+        self.assertIn("更新を承認", self.wait(self.jobs.submit(updated))["error"])
+
+    def test_runtime_registration_and_reference_integrity(self):
+        runtime = self.envs.register("カスタム", self.tools / "wine")
+        env = self.envs.create("runtime test", runtime=runtime["id"])
+        with self.assertRaises(Problem):
+            self.envs.unregister(runtime["id"])
+        self.envs.archive(env["id"])
+        with self.assertRaises(Problem):
+            self.envs.unregister(runtime["id"])
+        self.envs.purge(env["id"], env["id"])
+        self.envs.unregister(runtime["id"])
+        self.assertTrue((self.tools / "wine").is_file())
+        with self.assertRaises(Problem):
+            self.envs.unregister("system")
+        (self.home / "mismatch").touch()
+        with self.assertRaisesRegex(Problem, "一致しません"):
+            self.envs.register("incompatible", self.tools / "wine")
+
+    def test_external_server_guard_without_local_worker(self):
+        env = self.initialized()
+        busy = self.store.paths.prefix(env["id"]) / "busy"
+        busy.touch()
+        with self.assertRaisesRegex(Problem, "使用中"):
+            self.envs.archive(env["id"])
+        busy.unlink()
+        self.envs.archive(env["id"])
+
+    def test_stale_supervisor_is_not_a_success(self):
+        job = self.wait(self.jobs.open(self.info))
+        self.store.execute("UPDATE jobs SET ended=NULL,phase='running',pid=? WHERE id=?", os.getpid(), job["id"])
+        self.assertEqual("lost", self.jobs.get(job["id"])["phase"])
+        self.assertEqual([], self.jobs.list(active=True))
+
+    def test_session_completion_requires_released_worker_lock_but_not_other_readers(self):
+        key = self.jobs.open(self.info)
+        final = self.wait(key)
+        path = self.store.paths.log(key)
+        with locked(path, create=False):
+            with self.assertRaisesRegex(Problem, "待機期限"):
+                self.jobs.wait(key, mode="session", timeout=0)
+            self.assertEqual(final, self.jobs.wait(key, mode="parent", timeout=0))
+        with locked(path, shared=True, create=False):
+            self.assertEqual(final, self.jobs.wait(key, mode="session", timeout=0))
+
+    def test_nonzero_and_untrusted_log_bytes(self):
+        job = self.wait(self.jobs.open(self.info, extra=["fail"]))
+        self.assertEqual(9, job["code"])
+        self.assertEqual("failed", job["phase"])
+        data = self.jobs.log(job["id"])
+        self.assertIn("error", data)
+        self.assertNotIn("\x1b", data)
+        self.assertNotIn("\0", data)
+
+    def test_log_cap_drains_chatty_process(self):
+        job = self.wait(self.jobs.open(self.info, extra=["flood"]))
+        self.assertEqual(0, job["code"])
+        self.assertLess(self.store.paths.log(job["id"]).stat().st_size, MAX_LOG + 2048)
+        self.assertIn("上限", self.jobs.log(job["id"]))
+
+    def test_worker_rechecks_file_after_waiting_for_init(self):
+        env = self.envs.create("waiting")
+        with self.envs.gate(env["id"]):
+            key = self.jobs.open(self.info, environment=env["id"])
+            self.exe.write_bytes(self.exe.read_bytes() + b"changed")
+        self.assertIn("変更", self.wait(key)["error"])
+        self.assertFalse(any(r["args"][0] == str(self.exe) for r in self.trace(env)))
+
+    def test_damaged_registry_not_overwritten(self):
+        env = self.initialized()
+        registry = self.store.paths.prefix(env["id"]) / "system.reg"
+        registry.write_text("broken")
+        result = self.wait(self.jobs.submit(env))
+        self.assertEqual("failed", result["phase"])
+        self.assertEqual("broken", registry.read_text())
