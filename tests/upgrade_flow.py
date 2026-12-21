@@ -13,9 +13,10 @@ HOME = Path.home()
 ROOT = Path(os.environ["WINHARBOR_TEST_ROOT"])
 assert os.getuid() and ROOT in HOME.parents and str(ROOT).startswith("/tmp/winharbor-qa.")
 PROGRAM = HOME / ".local/bin/winharbor"
-BATCH_VERSIONS = {"2.6.0", "2.7.0", "2.8.0", "2.9.3"}
-CHOOSER_VERSIONS = {"2.8.0", "2.9.3"}
+BATCH_VERSIONS = {"2.6.0", "2.7.0", "2.8.0", "2.9.3", "2.11.4"}
+CHOOSER_VERSIONS = {"2.8.0", "2.9.3", "2.11.4"}
 PREVIOUS_VERSIONS = {
+    "ee5da554338a67044aa2065a5de4c3f85f518d7c3882bbff166fcd265d6ba8ff": ("2.11.4", " desktop --quick %f\n"),
     "6f9e178e58237ead0f2eb4138e5e0ebd71890d5847d8f3a05fbd1cec613530cf": ("2.9.3", " desktop --quick %f\n"),
     "0a3c72520fce2ddca2304e7e04bda791fb244ee6cd2caade9021538fe91ba3b6": ("2.8.0", " desktop --quick %f\n"),
     "a5782cb2afbfc4cd8b46f8246174823b04030ad8301eaffdeba3f9a8db7b8c99": ("2.7.0", " desktop --quick %f\n"),

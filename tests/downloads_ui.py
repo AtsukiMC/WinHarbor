@@ -69,7 +69,10 @@ def install_for_image(capture):
     check("Wine SupportedTypes makes an unknown image viewer eligible for a native shortcut",
           any(isinstance(w, Gtk.Label) and w.get_label() == "開くファイルの種類…" for w in children(viewer)))
     # Use the retry path in case an installer creates shortcuts after its parent exits.
-    click(setup, "アプリを探す")
+    tools = next(w for w in children(setup) if isinstance(w, Gtk.Expander)
+                 and w.get_label() == "目的のアプリが見つからないとき")
+    assert tools.get_expanded()
+    click(tools, "以前に入れたアプリも探す")
     search = dialog()
     yield from wait(lambda: "Photo Viewer" in rows(search))
     click(first(search, Adw.ActionRow, "Photo Viewer"), "選択")
