@@ -37,6 +37,18 @@ class LaunchTests(Case):
         self.assertIsNone(run["secret"])
         self.assertFalse((self.home / "INJECTION").exists())
 
+    def test_sakura_gets_gui_handles_without_changing_arguments_or_cwd(self):
+        editor = inspect_file(pe(self.exe.parent / "SAKURA.EXE", x64=False))
+        values = [r"Z:\メモ 1.txt", "a&b"]
+        app = self.apps.add(editor, cwd=self.home, args=values)
+        result = self.wait(self.jobs.run(app))
+        self.assertEqual("done", result["phase"])
+        env = self.store.get("environments", app["environment"])
+        run, = [item for item in self.trace(env) if editor.path in item["args"]]
+        self.assertEqual([r"C:\windows\system32\start.exe", "/wait", "/d", ".", "/unix",
+                          editor.path, *values], run["args"])
+        self.assertEqual(str(self.home), run["cwd"])
+
     def test_x11_clipboard_sync_is_limited_to_wine_11_0_explorer(self):
         for version, display in (("9.0", ":1"), ("11.0", ""), ("11.0", ":1"), ("11.20", ":1")):
             with self.subTest(version=version, display=display), patch.dict(

@@ -1,4 +1,4 @@
-# WinHarbor 2.11.1
+# WinHarbor 2.11.2
 
 WinHarbor は Linux で Windows アプリを起動するツールです。Linux の文書や画像もそのまま開いて編集できます。初回は画面の案内に沿ってアプリを選んでください。通常、Wine の設定は不要です。
 
@@ -6,7 +6,7 @@ WinHarbor は Linux で Windows アプリを起動するツールです。Linux 
 
 ## インストールと更新
 
-Ubuntu 24.04（x86_64）では [Releases](https://github.com/AtsukiMC/WinHarbor/releases/latest) の **winharbor_2.11.1_amd64.deb** をダウンロードし、ソフトウェアのインストール画面で開いてください。導入後はアプリメニューから **WinHarbor** を起動できます。管理者権限を使わずに試す場合は、同じページの tar.gz 版を選んでください。
+Ubuntu 24.04（x86_64）では [Releases](https://github.com/AtsukiMC/WinHarbor/releases/latest) の **winharbor_2.11.2_amd64.deb** をダウンロードし、ソフトウェアのインストール画面で開いてください。導入後はアプリメニューから **WinHarbor** を起動できます。管理者権限を使わずに試す場合は、同じページの tar.gz 版を選んでください。
 
 更新は **設定 → 更新を確認** から行えます。非公開版ではリポジトリの閲覧権限と GitHub CLI へのログインが必要です。[ユーザー版とシステム版の違い](docs/GUIDE.md#更新と削除)も確認してください。
 
@@ -14,7 +14,7 @@ Ubuntu 24.04（x86_64）では [Releases](https://github.com/AtsukiMC/WinHarbor/
 
 ## 最初のアプリを開く
 
-1. アプリメニューから WinHarbor を開きます。tar.gz 版の場合は `WinHarbor-2.11.1-linux-x86_64.tar.gz` を展開し、`dist` の **winharbor** をダブルクリックします。
+1. アプリメニューから WinHarbor を開きます。tar.gz 版の場合は `WinHarbor-2.11.2-linux-x86_64.tar.gz` を展開し、`dist` の **winharbor** をダブルクリックします。
 2. **アプリを選ぶ** を押し、ダウンロードしたファイルを選びます。画面に直接ドラッグしても開けます。
 3. ファイル名と配布元を確認して進みます。追加したアプリは次回から「アプリ」一覧で開けます。
 
