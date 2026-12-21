@@ -245,6 +245,20 @@ def installed(store, key):
     return path.is_file() and path.resolve() == path
 
 
+def registered_wine(store, db=None):
+    """An unregistered download must not suppress setup for a new environment."""
+    if db is None:
+        with store.transaction() as conn:
+            return registered_wine(store, conn)
+    loader = entry(store, "wine")
+    server = loader.with_name("wineserver")
+    if not all(p.is_file() and p.resolve() == p and os.access(p, os.X_OK) for p in (loader, server)):
+        return None
+    row = db.execute("SELECT id FROM runtimes WHERE loader=? AND server=?",
+                     (str(loader), str(server))).fetchone()
+    return row[0] if row else None
+
+
 def check_platform(key):
     if key not in ("fonts", "noto") and platform.machine() not in ("x86_64", "amd64"):
         raise Problem("この追加機能の配布物は x86_64 Linux 用です。")
@@ -255,7 +269,8 @@ def check_platform(key):
     if key in ("steam", "wine", "tpm", "vulkan", "fonts", "noto", "ucrt") and not Path("/usr/bin/dpkg-deb").is_file():
         raise Problem("この配布形式には dpkg-deb が必要です。")
     if key in ("steam", "wine") and not Path("/lib/ld-linux.so.2").is_file():
-        raise Problem("32 bit 用の Linux ライブラリがありません。i386 対応を確認してください。")
+        raise Problem("32 bit 用のライブラリがないため、自動で準備できません。"
+                      "Ubuntu では i386 を有効にし、libc6:i386 などの 32 bit 用ライブラリを追加してください。")
     if key == "directx" and not Path("/usr/bin/zstd").is_file():
         raise Problem("展開用の zstd が必要です。")
 
@@ -315,7 +330,7 @@ def validate(stage, key):
             raise Problem("Wine 11.0 を確認できませんでした。")
 
 
-def install(store, key, *, local=None, progress=lambda message: None):
+def install(store, key, *, local=None, progress=lambda message: None, require_existing=False):
     """Download only after an explicit GUI/CLI choice. Commit on the same filesystem."""
     unprivileged()
     check_platform(key)
@@ -329,6 +344,8 @@ def install(store, key, *, local=None, progress=lambda message: None):
                     raise Problem(f"既存のフォルダーを保護するため中止しました: {target}")
                 validate(target, key)
             else:
+                if require_existing:
+                    raise Problem("保存済みのファイルが見つかりません。もう一度準備してください。")
                 if shutil.disk_usage(base).free < item.space_mb * 1_000_000:
                     raise Problem(f"作業用に約 {item.space_mb} MB の空き容量が必要です。")
                 with tempfile.TemporaryDirectory(dir=base) as tmp:
@@ -365,9 +382,8 @@ def register_wine(store):
     from .environments import Environments
     loader = entry(store, "wine")
     server = loader.with_name("wineserver")
-    matches = store.query("SELECT * FROM runtimes WHERE loader=? AND server=?", str(loader), str(server))
-    if matches:
-        return matches[0]
+    if key := registered_wine(store):
+        return store.get("runtimes", key)
     return Environments(store).register("WineHQ 11.0 · WinHarbor", loader, server)
 
 
