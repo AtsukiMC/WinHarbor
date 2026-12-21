@@ -13,7 +13,7 @@ import zipfile
 from importlib.resources import files
 from pathlib import Path
 
-from . import DESKTOP_ID, VERSION, documents, portal
+from . import DESKTOP_ID, ICON_NAME, VERSION, documents, portal
 from .common import Problem, checked_id, label, locked, private_dir, unprivileged, xdg
 from .icons import menu_icon
 from .mimeapps import Preference
@@ -38,7 +38,8 @@ def _exec_argument(executable):
 
 
 def render(executable, *, advertise=False, quick=False, archives=False, text_files=False):
-    entry = asset("winharbor.desktop.in").decode().replace("@EXECUTABLE@", _exec_argument(executable))
+    entry = asset("winharbor.desktop.in").decode().replace("@ICON@", ICON_NAME)
+    entry = entry.replace("@EXECUTABLE@", _exec_argument(executable))
     if not advertise:
         # GIO may choose the first advertised handler when no default was specified.
         entry = "".join(line for line in entry.splitlines(True) if not line.startswith("MimeType="))
@@ -60,7 +61,7 @@ def chooser_entry(executable, types):
             "Name[ja]=Windows アプリで開く (WinHarbor)\n"
             "Comment=Choose an installed Windows app or browse for an EXE\n"
             "Comment[ja]=ファイルを開く Windows アプリを一覧や PC から選びます\n"
-            f"Icon={DESKTOP_ID}\nExec=/usr/bin/python3 -I {program} open-with %F\n{mime}"
+            f"Icon={ICON_NAME}\nExec=/usr/bin/python3 -I {program} open-with %F\n{mime}"
             "Terminal=false\nStartupNotify=false\nCategories=Utility;\n"
             "Keywords=Windows;WinHarbor;EXE;\n").encode()
 
@@ -102,7 +103,9 @@ def destinations():
     return {
         "program": Path.home() / ".local/bin/winharbor",
         "entry": data / "applications" / (DESKTOP_ID + ".desktop"),
+        # Keep the app-ID icon for old shortcuts. Give the dock a new cache key.
         "icon": data / "icons/hicolor/scalable/apps" / (DESKTOP_ID + ".svg"),
+        "launcher_icon": data / "icons/hicolor/scalable/apps" / (ICON_NAME + ".svg"),
     }
 
 
@@ -272,7 +275,7 @@ def _shortcut(app, *, hidden, group=None, icon=None, multiple=False):
     # An app name, file path or saved argument is never part of the Exec command.
     name = label(app["name"]).replace("\\", "\\\\")
     program = _exec_argument(destinations()["program"])
-    icon_name = str(icon).replace("\\", "\\\\") if icon else DESKTOP_ID
+    icon_name = str(icon).replace("\\", "\\\\") if icon else ICON_NAME
     if any(ch in icon_name for ch in "\n\r\t"):
         raise Problem("アイコンの保存先に改行やタブは使えません。")
     field = "%F" if multiple else "%f"
@@ -504,7 +507,7 @@ def _link_entry(scheme):
     name = "Claude" if scheme == "claude" else scheme
     command = "_claude-link" if scheme == "claude" else "_app-link " + scheme
     return (f"[Desktop Entry]\nType=Application\nName={name} (WinHarbor)\nNoDisplay=true\n"
-            f"Icon={DESKTOP_ID}\nExec=/usr/bin/python3 -I {program} {command} %u\n"
+            f"Icon={ICON_NAME}\nExec=/usr/bin/python3 -I {program} {command} %u\n"
             f"MimeType=x-scheme-handler/{scheme};\nTerminal=false\nStartupNotify=false\n").encode()
 
 
@@ -778,7 +781,7 @@ def install(*, remove=False, advertise=None, quick=None, archives=None, text_fil
             raise Problem("ブラウザーと連携中の Windows アプリを終了してから、もう一度更新してください。")
         if remove:
             metadata = None
-            changes = [(path, previous.get(key), None) for key, path in paths.items()]
+            changes = [(path, previous[key], None) for key, path in paths.items() if key in previous]
             changes.extend(_chooser_changes(paths, previous.get("chooser"), {}, False))
             changes.extend((_shortcut_path(key), checksum, None)
                            for key, checksum in installation.get("shortcuts", {}).items())
@@ -793,6 +796,7 @@ def install(*, remove=False, advertise=None, quick=None, archives=None, text_fil
                        "entry": render(paths["program"], advertise=advertise, quick=quick, archives=archives,
                                        text_files=text_files),
                        "icon": asset("icon.svg")}
+            payload["launcher_icon"] = payload["icon"]
             hashes = {k: _hash(v) for k, v in payload.items()}
             metadata = {"version": VERSION, "hashes": hashes, "advertise": advertise, "quick": quick,
                         "archives": archives, "text_files": text_files, "shortcuts": installation.get("shortcuts", {})}

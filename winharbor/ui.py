@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import (
     DESKTOP_ID,
+    ICON_NAME,
     diagnostics,
     diskmark,
     documents,
@@ -232,6 +233,7 @@ class Harbor(Adw.Application):
     def build(self):
         self.window = Adw.ApplicationWindow(application=self, title="WinHarbor",
                                             default_width=1024, default_height=680)
+        self.window.set_icon_name(ICON_NAME)
         self.window.set_size_request(340, 360)
         self.window.connect("notify::is-active", self._rescan_on_return)
         self.split = Adw.OverlaySplitView(min_sidebar_width=200, max_sidebar_width=350,

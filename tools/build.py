@@ -26,7 +26,7 @@ MODULES = (
     "environments", "file_prompt", "file_support", "folder_view", "fonts", "game_files", "game_scan", "games", "graphics",
     "heroic", "icons", "installers", "inventory", "jobs", "line_setup", "locations", "mimeapps", "packages",
     "pc", "pe_resources", "play", "portable", "portable_view", "portal", "preferences", "processes",
-    "protocols", "redistributables", "registry", "start_menu", "steam_runtime", "store", "ui", "widgets",
+    "protocols", "redistributables", "registry", "start_menu", "steam_runtime", "store", "ui", "updates", "widgets",
     "wine", "wine_mono", "workers", "workspace", "xbox",
 )
 ASSETS = ("Play.cmd", "Xbox.cmd", "icon.svg", "program.svg", "style.css", "winharbor.desktop.in")

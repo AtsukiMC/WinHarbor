@@ -1,5 +1,6 @@
 """Workflows shared by the manager window and the file-manager entry point."""
 
+import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -325,7 +326,7 @@ class Dialogs:
     def open_file(self, info, *, game=False, installer=False, changed=False):
         FilePrompt(self.app, info, game=game, installer=installer, changed=changed).present()
 
-    def launch_record(self, form, record, info, *, installer=False, game=False, desktop=False, pending=None):
+    def launch_record(self, form, record, info, *, installer=False, game=False, desktop=False, pending=None, retry_gpu=False):
         def launch():
             # A setup is never a document handler. Keep its selection in memory
             # until the user confirms an installed program in the result window.
@@ -333,10 +334,41 @@ class Dialogs:
             job = self.jobs.run(record, expected=info, desktop=desktop, files=files)
             self.watch(form, job, installer=installer, game=game, pending=pending, review=(record, info))
 
+        if not retry_gpu and not pending and not installer and diagnostics.resolve_program(info.path):
+            prefix = self.store.paths.prefix(record["environment"])
+            if diagnostics.resolve_gpu_failure(prefix):
+                self.resolve_gpu(form, lambda: self.run_app(record, original=True, expected=info))
+                return
         if pending or installer or info.kind != "exe" or in_menu(self.store, record["id"]) is None:
             launch()
             return
         self.app.preferences.before_launch(form, record, launch)
+
+    def resolve_gpu(self, form, retry):
+        prompt = self.form("DaVinci Resolve", width=490, height=345)
+        prompt.append(text("Windows 版で GPU を使えませんでした", "title-3"),
+                      text("前回の起動時に、映像処理に使える GPU が見つかりませんでした。"
+                           "GPU の一覧が空のまま設定を保存しても起動できません。"))
+        native = diagnostics.RESOLVE_LINUX
+        if native.is_file() and os.access(native, os.X_OK):
+            prompt.append(text("この PC の Linux 版を起動できます。バージョンやプロジェクトの保存先は"
+                               " Windows 版と異なる場合があります。プロジェクトは自動で移行しません。"))
+
+            def start():
+                task(self.app, prompt, "Linux 版を起動中…", lambda _: games.launch_resolve(),
+                     lambda _: prompt.close())
+
+            prompt.append(button("Linux 版を起動", lambda: prompt.invoke(start), style="suggested-action"))
+        else:
+            prompt.append(text("Linux 版の利用をおすすめします。Windows 版は GPU ドライバーの機能を必要とします。"))
+
+        def windows():
+            prompt.close()
+            retry()
+
+        prompt.append(button("Windows 版を再試行", lambda: prompt.invoke(windows)))
+        prompt.present()
+        form.close()
 
     def run_app(self, app, *, original=False, expected=None, pending=None):
         record = self.store.get("apps", app["id"])
@@ -356,7 +388,8 @@ class Dialogs:
         form.append(box(icon("program.svg", 36), text(app["name"], "title-3"), horizontal=True))
         form.present()
         form.invoke(lambda: self.launch_record(form, record, info, installer=kind in ("setup", "msi"),
-                                               game=bool(record["game"]), pending=pending, desktop=bool(pending)))
+                                               game=bool(record["game"]), pending=pending, desktop=bool(pending),
+                                               retry_gpu=original))
 
     def edit_app(self, app):
         form = self.form("アプリ設定", height=505, width=550)
