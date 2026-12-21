@@ -8,7 +8,11 @@ import re
 import subprocess
 import tempfile
 from dataclasses import dataclass
+from http.client import HTTPException
 from pathlib import Path
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from . import VERSION, desktop
 from .common import Problem, unprivileged
@@ -16,7 +20,7 @@ from .common import Problem, unprivileged
 REPOSITORY = "AtsukiMC/WinHarbor"
 GH = "/usr/bin/gh"
 MAX_SIZE = 16 * 1024 * 1024
-ACCESS = "GitHub の更新を確認できません。接続と、GitHub CLI でログインしたアカウントの閲覧権限を確認してください。"
+ACCESS = "更新を取得できません。インターネット接続を確認するか、時間をおいてもう一度お試しください。"
 
 
 @dataclass(frozen=True)
@@ -56,27 +60,57 @@ def select(metadata):
     return Release(version, key, size, digest[7:])
 
 
+class _AssetRedirect(HTTPRedirectHandler):
+    """Only the binary endpoint may hand off to GitHub's asset storage."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urlsplit(newurl)
+        if (req.get_header("Accept") != "application/octet-stream" or target.scheme != "https"
+                or target.netloc not in {"release-assets.githubusercontent.com", "objects.githubusercontent.com"}):
+            raise Problem("更新ファイルの配布元を確認できません。")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def _github(endpoint, *, limit, binary=False):
-    # gh owns the credentials. Do not pass them to the UI or use a release-provided URL.
     accept = "application/octet-stream" if binary else "application/vnd.github+json"
-    command = [GH, "api", "--hostname", "github.com", f"repos/{REPOSITORY}/releases/{endpoint}",
-               "-H", "Accept: " + accept]
+    path = f"repos/{REPOSITORY}/releases/{endpoint}"
+    timeout = 90 if binary else 20
+    request = Request("https://api.github.com/" + path, headers={"Accept": accept, "User-Agent": "WinHarbor/" + VERSION})
+    try:
+        with build_opener(_AssetRedirect()).open(request, timeout=timeout) as response:
+            data = response.read(limit + 1)
+    except HTTPError as exc:
+        exc.close()
+        # Private releases return 404 without credentials. Authenticated users
+        # also have a separate rate limit. Never retry TLS or integrity failures.
+        if exc.code not in (401, 403, 404, 429):
+            raise Problem(ACCESS) from exc
+        if not os.path.isfile(GH):
+            if exc.code == 404:
+                raise Problem("配布ページが見つかりません。非公開版の更新には GitHub CLI でのログインが必要です。") from exc
+            raise Problem(ACCESS) from exc
+        data = _authenticated(path, accept, timeout, limit)
+    except (OSError, HTTPException, ValueError) as exc:
+        raise Problem(ACCESS) from exc
+    if len(data) > limit:
+        raise Problem("更新ファイルのサイズが上限を超えています。")
+    return data
+
+
+def _authenticated(path, accept, timeout, limit):
+    # Keep credentials in gh. Do not pass an API-provided URL to an authenticated client.
+    command = [GH, "api", "--hostname", "github.com", path, "-H", "Accept: " + accept]
     env = {k: os.environ[k] for k in ("HOME", "XDG_CONFIG_HOME", "DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR",
                                     "HTTPS_PROXY", "NO_PROXY") if k in os.environ}
     env.update(PATH="/usr/bin:/bin", GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1")
     try:
         with tempfile.TemporaryFile() as output:
             subprocess.run(command, env=env, stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.DEVNULL,
-                           cwd=Path.home(), timeout=90 if binary else 20, check=True)
+                           cwd=Path.home(), timeout=timeout, check=True)
             output.seek(0)
-            data = output.read(limit + 1)
-    except FileNotFoundError as exc:
-        raise Problem("非公開版の更新には GitHub CLI が必要です。gh auth login でログインしてください。") from exc
+            return output.read(limit + 1)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise Problem(ACCESS) from exc
-    if len(data) > limit:
-        raise Problem("更新ファイルのサイズが上限を超えています。")
-    return data
+        raise Problem(ACCESS + " 非公開版では GitHub CLI のログインと閲覧権限も確認してください。") from exc
 
 
 def latest():
