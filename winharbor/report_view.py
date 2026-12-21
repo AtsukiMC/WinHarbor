@@ -56,6 +56,7 @@ def show(app, parent, job=None):
     images = {}
 
     def added(items):
+        reports.check_images(list(images.values()) + [data for _, data in items])
         for name, data in items:
             picture = Gtk.Picture.new_for_paintable(Gdk.Texture.new_from_bytes(GLib.Bytes.new(data)))
             picture.set_size_request(90, 50)
