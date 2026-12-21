@@ -1,6 +1,5 @@
 """Workflows shared by the manager window and the file-manager entry point."""
 
-import os
 import time
 from datetime import datetime
 from pathlib import Path
@@ -16,6 +15,8 @@ from . import (
     line_setup,
     packages,
     redistributables,
+    report_view,
+    resolve,
     wine_mono,
 )
 from .common import Problem, inspect_file, search_key
@@ -40,7 +41,6 @@ from .widgets import (
     details,
     entry,
     file_entry,
-    icon,
     listing,
     report_errors,
     row,
@@ -130,6 +130,7 @@ class Dialogs:
         if pending:
             form.append(text(f"「{pending.title}」を開く", "dim-label"))
         form.header.pack_end(button("ログを表示", lambda: self.log(job, parent=form)))
+        form.append(button("問題を報告", lambda: report_view.show(self.app, form, job), style="flat"))
         state = text("", "heading")
         advice = text("", selectable=True)
         form.append(state, advice)
@@ -303,7 +304,7 @@ class Dialogs:
             self.open_file(info, installer=installer)
             return
         form = self.form("アプリの起動", height=225, width=450)
-        form.append(box(icon("program.svg", 36), text(info.title, "title-3"), horizontal=True))
+        form.append(box(self.app.program_image(info.path, 36), text(info.title, "title-3"), horizontal=True))
         form.present()
         if not record and env and Path(info.path) == packages.claude_executable(self.store, env["id"]):
             # Removing a registration leaves the verified package on C:. Recover
@@ -336,7 +337,12 @@ class Dialogs:
 
         if not retry_gpu and not pending and not installer and diagnostics.resolve_program(info.path):
             prefix = self.store.paths.prefix(record["environment"])
-            if diagnostics.resolve_gpu_failure(prefix):
+            key = record["environment"]
+            action = resolve.prompt(self.store, prefix, info)
+            if action == "prepare":
+                self.resolve_gpu(form, lambda: self.run_app(record, original=True, expected=info), key)
+                return
+            if action == "retry":
                 self.resolve_gpu(form, lambda: self.run_app(record, original=True, expected=info))
                 return
         if pending or installer or info.kind != "exe" or in_menu(self.store, record["id"]) is None:
@@ -344,29 +350,34 @@ class Dialogs:
             return
         self.app.preferences.before_launch(form, record, launch)
 
-    def resolve_gpu(self, form, retry):
+    def resolve_gpu(self, form, retry, key=None):
         prompt = self.form("DaVinci Resolve", width=490, height=345)
-        prompt.append(text("Windows 版で GPU を使えませんでした", "title-3"),
-                      text("前回の起動時に、映像処理に使える GPU が見つかりませんでした。"
-                           "GPU の一覧が空のまま設定を保存しても起動できません。"))
-        native = diagnostics.RESOLVE_LINUX
-        if native.is_file() and os.access(native, os.X_OK):
-            prompt.append(text("この PC の Linux 版を起動できます。バージョンやプロジェクトの保存先は"
-                               " Windows 版と異なる場合があります。プロジェクトは自動で移行しません。"))
-
-            def start():
-                task(self.app, prompt, "Linux 版を起動中…", lambda _: games.launch_resolve(),
-                     lambda _: prompt.close())
-
-            prompt.append(button("Linux 版を起動", lambda: prompt.invoke(start), style="suggested-action"))
-        else:
-            prompt.append(text("Linux 版の利用をおすすめします。Windows 版は GPU ドライバーの機能を必要とします。"))
 
         def windows():
             prompt.close()
             retry()
 
-        prompt.append(button("Windows 版を再試行", lambda: prompt.invoke(windows)))
+        if key:
+            size = sum(components.CATALOG[k].size for k in resolve.COMPONENTS
+                       if not components.installed(self.store, k))
+            download = f"Microsoft、Ubuntu、GitHub から最大 {size / 1_000_000:.1f} MB ダウンロードします。" if size else ""
+            prompt.append(text("映像処理に NVIDIA GPU を使う", "title-3"),
+                          text("Windows 版 Resolve で CUDA を使えるようにします。" + download),
+                          text("映像の再生に Microsoft のランタイムと DXVK を使います。同じ Windows 環境に "
+                               "nvapi64.dll を追加します。既存のファイルは上書きしません。"))
+
+            def start():
+                task(self.app, prompt, "GPU を準備中…",
+                     lambda progress: resolve.prepare(self.store, self.envs, key, progress),
+                     lambda _: windows())
+
+            prompt.append(button("準備して起動", lambda: prompt.invoke(start), style="suggested-action"),
+                          button("追加せずに起動", lambda: prompt.invoke(windows)))
+        else:
+            prompt.append(text("映像処理に使える GPU が見つかりませんでした", "title-3"),
+                          text("GPU の一覧が空のまま設定を保存しても起動できません。"
+                               "他の Windows アプリを閉じ、GPU ドライバーを確認してから再試行してください。"),
+                          button("もう一度起動", lambda: prompt.invoke(windows)))
         prompt.present()
         form.close()
 
@@ -385,7 +396,7 @@ class Dialogs:
             self.app.installers.offer(info, kind)
             return
         form = self.form("アプリの起動", height=240, width=450)
-        form.append(box(icon("program.svg", 36), text(app["name"], "title-3"), horizontal=True))
+        form.append(box(self.app.program_image(info.path, 36), text(app["name"], "title-3"), horizontal=True))
         form.present()
         form.invoke(lambda: self.launch_record(form, record, info, installer=kind in ("setup", "msi"),
                                                game=bool(record["game"]), pending=pending, desktop=bool(pending),
@@ -1019,6 +1030,7 @@ class Dialogs:
                                  and any(tag in value["message"].casefold() for tag in ("dll", ".net", "visual c++")))
                 content.get_buffer().set_text(value["output"] or "まだ出力がありません。")
             self.app.background(lambda: self.jobs.report(job["id"]), display, failed=form.failure)
+        form.header.pack_end(button("問題を報告", lambda: report_view.show(self.app, form, job)))
         form.header.pack_end(button("再読込", lambda: form.invoke(update)))
         form.present()
         form.invoke(update)

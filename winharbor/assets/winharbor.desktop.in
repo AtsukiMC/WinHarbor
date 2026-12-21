@@ -9,6 +9,7 @@ Icon=@ICON@
 Exec=/usr/bin/python3 -I @EXECUTABLE@ desktop %f
 Terminal=false
 StartupNotify=false
+StartupWMClass=io.github.winharbor.WinHarbor
 Categories=Utility;
 Keywords=Wine;Windows;EXE;MSI;MSIX;Steam;Xbox;Proton;
 MimeType=application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-dosexec;application/x-ms-dos-executable;application/x-msdos-program;application/x-msi;application/x-wine-extension-msi;application/msix;application/appx;application/msixbundle;application/appxbundle;

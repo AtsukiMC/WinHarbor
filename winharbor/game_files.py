@@ -29,6 +29,10 @@ def _sources(folder, base, executable, libraries):
         for entry in entries:
             path = Path(entry.path)
             name = windows_case_key(entry.name)
+            # Only the verified Resolve bridge may shadow a bundled CUDA DLL.
+            if (name == "NVCUDA.DLL" and name in libraries
+                    and libraries[name][1] == components.CUDA_HASH and entry.name == "nvcuda.dll"):
+                continue
             if name in libraries:
                 raise Problem("ゲームに独自の DirectX ファイルが付属しています。"
                               "アプリ設定で「ゲーム用 DirectX」をオフにしてお試しください。")
@@ -110,7 +114,8 @@ def _populate(folder, target, base, executable, *, child=None, libraries=None):
 def executable(prefix, info, dlls):
     """Called while holding the same gate that protects Wine setup and launch."""
     path = Path(info.path)
-    base = private_dir(prefix / "drive_c/WinHarbor Games")
+    cuda = components.CUDA_HASH in dlls.values()
+    base = private_dir(prefix / "drive_c" / ("WinHarbor Resolve" if cuda else "WinHarbor Games"))
     if path.is_relative_to(base):
         raise Problem("起動元としてゲーム本体のファイルを指定してください。")
     # Preserve layouts such as Game/bin/title.exe with ../data assets.
@@ -131,5 +136,6 @@ def executable(prefix, info, dlls):
     alias = target / path.name
     if not alias.is_symlink() or alias.readlink() != path or inspect_file(alias) != info:
         raise Problem("ゲームの実行ファイルが変更されました。もう一度選択してください。")
-    print("[WinHarbor] ゲーム専用のフォルダーに短いパス名を使用します。", flush=True)
+    if not cuda:
+        print("[WinHarbor] ゲーム専用のフォルダーに短いパス名を使用します。", flush=True)
     return "C:\\" + str(alias.relative_to(prefix / "drive_c")).replace("/", "\\")

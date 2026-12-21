@@ -24,9 +24,6 @@ ASSISTED = {"claude", "discord", "line", "steam", "xbox", "msix-installer", "xbo
 INSTALLER = re.compile(r"(?i)(?:setup|installer|[-_ ]install)(?:[ ._\-()\d]|$)")
 
 
-RESOLVE_LINUX = Path("/opt/resolve/bin/resolve")
-
-
 def resolve_program(path):
     return tuple(part.casefold() for part in Path(path).parts[-3:]) == (
         "blackmagic design", "davinci resolve", "resolve.exe")

@@ -106,6 +106,9 @@ def job_subtitle(job):
     return f'{stamp(job)}  {job["env_name"]}  ·  {phase}{code}'
 
 
+GLib.set_prgname(DESKTOP_ID)
+
+
 class Harbor(Adw.Application):
     def __init__(self, filename=None, failure=None, *, quick=False, document=None, choose_files=None):
         # Only the manager shares one window via the session bus. Independent
@@ -172,6 +175,7 @@ class Harbor(Adw.Application):
         with report_errors(self.activation_error):
             if Adw.get_minor_version() < 4 or Gtk.get_minor_version() < 10:
                 raise Problem("GTK 4.10 以上と libadwaita 1.4 以上が必要です。")
+            Gtk.Window.set_default_icon_name(ICON_NAME)
             css = Gtk.CssProvider()
             css.load_from_data(asset("style.css"))
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,

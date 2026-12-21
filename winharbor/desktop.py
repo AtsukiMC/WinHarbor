@@ -747,6 +747,36 @@ def _release(data, schemes):
     return ([preference] if preference else []) + changes
 
 
+def _refresh_shortcuts(base, data, changes):
+    """Upgrade only unchanged, visible menu entries that we previously created."""
+    if not data["shortcuts"]:
+        return
+    from .store import Store
+    store = Store()
+    icons = data.setdefault("shortcut_icons", {})
+    for key, previous in list(data["shortcuts"].items()):
+        path = _shortcut_path(key)
+        try:
+            existing = _owned(path, previous)
+            if not existing or b"NoDisplay=false" not in existing[0]:
+                continue
+            app = store.get("apps", key)
+            icon = _icon_path(base, key)
+            _owned(icon, icons.get(key))
+            image = menu_icon(app["path"])
+            if not image:
+                continue
+            entry = _shortcut(app, hidden=False, group=data.get("documents", {}).get(key),
+                              icon=icon, multiple=key in data.get("multiple_documents", ()))
+        except (Problem, OSError) as exc:
+            logging.getLogger(__name__).warning("ショートカットを変更せずに残しました: %s", exc)
+            continue
+        if entry != existing[0] or icons.get(key) != _hash(image) or not icon.exists():
+            changes.extend(((icon, icons.get(key), (image, 0o600)), (path, previous, (entry, 0o644))))
+            data["shortcuts"][key] = _hash(entry)
+            icons[key] = _hash(image)
+
+
 def install(*, remove=False, advertise=None, quick=None, archives=None, text_files=None, choose_files=None):
     unprivileged()
     paths = destinations()
@@ -806,6 +836,7 @@ def install(*, remove=False, advertise=None, quick=None, archives=None, text_fil
             for key in ("claude_links", "browser", "documents", "multiple_documents", "shortcut_icons"):
                 if key in installation:
                     metadata[key] = installation[key]
+            _refresh_shortcuts(base, metadata, changes)
             for scheme, settings in _sessions(installation):
                 content = _link_entry(scheme)
                 changes.append((_link_path(scheme), settings["hash"], (content, 0o644)))

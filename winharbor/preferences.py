@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from . import VERSION, browser, desktop, downloads, packages, updates
+from . import VERSION, browser, desktop, downloads, packages, report_view, updates
 from .common import Problem
 from .widgets import (
     Form,
@@ -108,9 +108,11 @@ class Preferences:
     def about(self):
         info = box(text("WinHarbor " + VERSION, "dim-label", "caption", hexpand=True), horizontal=True)
         info.append(button("更新を確認", self.app.guard(self.check_updates)))
+        report = button("問題を報告", self.app.guard(lambda: report_view.show(self.app, self.app.window)),
+                        "dialog-warning-symbolic")
         if desktop.advertisement(self.store) is not None:
             info.append(button("アンインストール", self.app.guard(self.uninstall), style="flat"))
-        return info
+        return box(report, info)
 
     def check_updates(self):
         form = Form(self.app, self.app.window, "WinHarbor の更新", width=450, height=250)

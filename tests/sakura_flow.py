@@ -141,6 +141,9 @@ def edit(path, original, encoding, extra, stem, *, still_open=None):
     xid = wait(lambda: editor_window(path), 95)
     time.sleep(0.9)
     assert editor_window(path) == xid
+    window_icon = command("xprop", "-id", xid, "-f", "_NET_WM_ICON", "32c", "_NET_WM_ICON")
+    print("Window icon:", window_icon[:85], flush=True)
+    assert "64, 64," in window_icon, window_icon[:120]
     command("xdotool", "windowfocus", "--sync", xid, "key", "ctrl+End")
     command("xdotool", "type", "--delay", "45", extra)
     command("xdotool", "key", "--clearmodifiers", "ctrl+s")

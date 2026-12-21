@@ -263,6 +263,10 @@ Windows で予約された文字を含む名前、バックスラッシュや制
 
 ### DaVinci Resolve で「未対応の GPU 処理モード」と表示される
 
-GPU 一覧が空のままでは、設定を保存しても利用できません。Windows 版で GPU の照合と計算方式の選択が両方失敗した記録を検出すると、次回の管理画面からの起動時に対処方法を表示します。標準の場所（`/opt/resolve/bin/resolve`）に Linux 版があれば **Linux 版を起動** を選べます。Windows 版を試し直すこともできます。バージョンやプロジェクトの保存先が異なる場合があります。既存のプロジェクトや設定を自動で移しません。
+Ubuntu 24.04（x86_64）で NVIDIA のドライバーを使っている場合は、他の Windows アプリを終了し、WinHarbor から **DaVinci Resolve** を開いて **準備して起動** を選びます。以降は同じ環境の Windows 版 Resolve を開くと自動で適用します。64 ビット版 Wine 11 以降と Vulkan が必要です。Resolve を使っている間、同じ Windows 環境の他のアプリは起動できません。
 
-RTX 5060 Ti と Wine 11 の検証では、DXVK が GPU 名を正しく表示できても Windows 版 21 の GPU 判定に失敗しました。Linux 版 20.3.2 では一時ホームで CUDA が初期化され、プロジェクトマネージャーまで開きました。編集・書き出しや異なる版のプロジェクトの互換性は未確認です。
+初回に GitHub、Ubuntu、Microsoft から必要なファイルを取得します。DXVK と [nvidia-libs](https://github.com/SveSop/nvidia-libs) を使い、同じ環境の System32 に nvapi64.dll を追加します。このファイルは同じ環境の他のアプリからも見えます。既存ファイルは上書きしません。GPU の検出と動画の再生に必要な nvcuda.dll と ucrtbase.dll は、Resolve の起動時にだけ読み込みます。デスクトップで bubblewrap が使えない場合は、環境内の `C:\WinHarbor Resolve` に専用の起動フォルダーを作り、Wine 11 の動画再生用ランタイムを読み込む際に変換用のライブラリを使います。OS の権限設定を変更する必要はありません。Microsoft のインストーラーは実行しません。
+
+Windows 版 21.2.2 と RTX 5060 Ti で確認しました。AMD・Intel GPU、Studio 版、外部プラグインやすべての動画形式の動作は未確認です。
+
+**動画を書き出すとき** はクイックエクスポートの **ProRes 422 HQ** で動作を確認しました。容量は大きくなります。H.264 Master はこの構成では Windows Media Foundation のエンコーダーが初期化できず、書き出しに失敗しました。書き出し中にアプリが強制終了する原因となった OpenNI2 の深度カメラ用ドライバー（libPS1080）は、問題を確認した版に限り Resolve から見えなくします。システムのファイルは変更しません。

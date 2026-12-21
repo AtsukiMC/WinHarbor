@@ -234,3 +234,11 @@ install: build
 
 uninstall:
 	$(PYTHON) -I . uninstall
+
+.PHONY: test-report-ui
+test-report-ui: build
+	sh tools/isolated.sh tests/report_ui.py
+
+.PHONY: test-presentation
+test-presentation: build
+	sh tools/isolated.sh tests/presentation.py

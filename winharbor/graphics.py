@@ -201,7 +201,7 @@ def _prepare(store, env, session, game):
         if selected:
             overrides.update(DXVK_FILTER_DEVICE_NAME=selected, VKD3D_FILTER_DEVICE_NAME=selected)
     if not mounted:
-        print("[WinHarbor] ゲーム専用のフォルダーから DirectX を読み込みます。", flush=True)
+        print("[WinHarbor] アプリ専用のフォルダーから DirectX を読み込みます。", flush=True)
         local = {base / relative: sha for relative, sha in DLLS.items()}
         return WineSession(session.wine, session.prefix, overrides, local_dlls=local)
     return WineSession(session.wine, session.prefix, overrides, (*mounts, "--"), short_game_paths=game)

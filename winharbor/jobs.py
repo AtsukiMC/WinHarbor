@@ -15,7 +15,7 @@ from contextlib import ExitStack, contextmanager
 from dataclasses import replace
 from pathlib import Path
 
-from . import diskmark, drives, processes
+from . import diskmark, drives, processes, resolve
 from .apps import Applications, compatible
 from .common import (
     Problem,
@@ -412,11 +412,14 @@ def supervise(key):
                     return 0
                 mono = request.get("mono", False)
                 discord_setup = request.get("discord_setup", False)
+                info = inspect_file(row["path"])
+                cuda = resolve.supported(info) and resolve.configured(store, session.prefix)
                 try:
-                    stack.enter_context(envs.lease(env_id, shared=not (mono or discord_setup)))
+                    # The first Wine client determines how wineserver reads
+                    # System32. Keep the Resolve runtime out of other clients.
+                    stack.enter_context(envs.lease(env_id, shared=not (mono or discord_setup or cuda)))
                 except BlockingIOError as exc:
                     raise Problem("この環境は使用中です。アプリやインストーラーを閉じてからやり直してください。") from exc
-                info = inspect_file(row["path"])
                 if info.path != row["path"] or list(info.identity) != request["identity"]:
                     raise Problem("起動前にファイルが変更されました。もう一度選択してください。")
                 compatible(env, info)
@@ -444,7 +447,11 @@ def supervise(key):
                     from . import discord
                     if discord.first_run(store, session.prefix, info):
                         args = ["--squirrel-firstrun", *args]
-                launch = launch_session(store, env, session, game=game)
+                if cuda:
+                    session.wait_server(timeout=8)
+                    launch = resolve.launch(store, env, session, info, stack=stack)
+                else:
+                    launch = launch_session(store, env, session, game=game)
                 if row["kind"] == "exe":
                     # A per-application tag or preload must not affect later
                     # session helpers, even when launch_session returned session.
@@ -452,6 +459,7 @@ def supervise(key):
                     if diskmark.prepare(info, launch.env, stack):
                         store.update_job(key, fingerprint=diskmark.DISKMARK)
                     launch.env["WINHARBOR_JOB"] = processes.launch_tag(key, info)
+                    stack.enter_context(processes.program_windows(info, launch.env["WINHARBOR_JOB"]))
                 try:
                     if row["app"]:
                         browser.start(store, request["app"])

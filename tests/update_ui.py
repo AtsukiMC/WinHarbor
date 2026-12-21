@@ -7,7 +7,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gtk_flow import Gtk, app, check, children, click, dialog, main, page, shot, wait
 
-from winharbor import ICON_NAME, VERSION, diagnostics, updates
+from winharbor import ICON_NAME, VERSION, updates
 
 
 def labels(form):
@@ -33,25 +33,27 @@ def workflow():
         click(form, "キャンセル")
         check("No update after cancellation", not apply.called)
 
-    with (patch.object(diagnostics, "RESOLVE_LINUX", Path("/usr/bin/true")),
-          patch("winharbor.games.launch_resolve") as native):
-        form = app.dialogs.form("起動")
-        form.present()
+    with patch("winharbor.resolve.prepare") as prepare:
         retries = []
-        app.dialogs.resolve_gpu(form, lambda: retries.append(True))
-        prompt = dialog()
-        yield 400
-        shot("gpu-help", prompt)
-        check("The native app is optional and no launch is automatic", not native.called and not retries)
-        click(prompt, "Windows 版を再試行")
-        check("Retry stays on Windows", retries == [True] and not native.called)
+        for action in ("追加せずに起動", "準備して起動"):
+            form = app.dialogs.form("起動")
+            form.present()
+            previous = len(retries)
+            app.dialogs.resolve_gpu(form, lambda: retries.append(True), "test")
+            prompt = dialog()
+            yield 400
+            shot("gpu-help", prompt)
+            check("No automatic setup or launch", not prepare.called and len(retries) == previous)
+            click(prompt, action)
+            yield from wait(lambda prompt=prompt: not prompt.get_visible())
+            check("Exactly one Windows launch", len(retries) == previous + 1)
+            check("Only install on request", prepare.call_count == int(action == "準備して起動"))
         form = app.dialogs.form("起動")
         form.present()
         app.dialogs.resolve_gpu(form, lambda: retries.append(True))
         prompt = dialog()
-        click(prompt, "Linux 版を起動")
-        yield from wait(lambda: not prompt.get_visible())
-        check("Explicit Linux choice starts just one native app", native.call_count == 1 and retries == [True])
+        click(prompt, "もう一度起動")
+        check("Retry without installing", len(retries) == 3 and prepare.call_count == 1)
 
     with (patch.object(updates, "latest", return_value=release), patch.object(updates, "apply") as apply):
         click(app.body, "更新を確認")

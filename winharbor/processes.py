@@ -291,3 +291,40 @@ def stop(job, prefix, *, force):
         if not sent:
             raise Problem("このアプリはすでに終了しています。")
     return True
+
+
+@contextmanager
+def program_windows(info, tag):
+    """An optional event-driven X11 helper follows the job until Wine exits."""
+    import logging
+
+    from .icons import window_pixels
+
+    entry = Path(__file__).absolute().parents[1]
+    if entry.is_dir():
+        entry = entry / "dist/winharbor"
+    helper = None
+    try:
+        if os.environ.get("DISPLAY") and entry.is_file():
+            name = Path(info.path).name
+            data = window_pixels(info.path)
+            if data or name.lower() in ("resolve.exe", "discord.exe"):
+                helper = subprocess.Popen([entry, "_program-windows", name, "WINHARBOR_JOB=" + tag],
+                                          stdin=subprocess.PIPE, cwd="/")
+                helper.stdin.write(data or bytes(64 * 64 * 4))
+                helper.stdin.flush()
+    except (OSError, ValueError, ImportError, Problem) as exc:
+        logging.getLogger(__name__).warning("ウィンドウのアイコンを設定できませんでした: %s", exc)
+    try:
+        yield
+    finally:
+        if helper:
+            try:
+                helper.stdin.close()
+            except BrokenPipeError:
+                pass
+            try:
+                helper.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                helper.kill()
+                helper.wait()

@@ -8,8 +8,11 @@
 #include <unistd.h>
 
 int manage_windows(bool present, bool single);
+int present_program(const char *program, const char *marker);
 
 int main(int argc, char **argv) {
+    if (argc == 4 && strcmp(argv[1], "_program-windows") == 0)
+        return present_program(argv[2], argv[3]);
     if (argc == 2 && strcmp(argv[1], "_close-windows") == 0)
         return manage_windows(false, false);
     if (argc == 2 && strcmp(argv[1], "_close-document") == 0)

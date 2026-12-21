@@ -28,12 +28,7 @@ FLATPAK_STEAM = steam_runtime.STEAM_ID
 STEAM_FIRST_RUN = "初回起動時に Steam 本体を取得します。Steam が更新やクラッシュ報告のために通信することがあります。"
 
 
-def launch_resolve():
-    program = diagnostics.RESOLVE_LINUX
-    return _run([str(program)], cwd=program.parent.parent)
-
-
-def _run(command, *, cwd=None):
+def _run(command):
     unprivileged()
     env = _host()
     env.pop("WINEDLLOVERRIDES")
@@ -43,7 +38,7 @@ def _run(command, *, cwd=None):
     if env.get("LC_ALL") and not env.get("LANG"):
         env["LANG"] = env["LC_ALL"]
     env["PATH"] = "/usr/local/bin:/usr/bin:/bin:/usr/games:/snap/bin"
-    proc = subprocess.Popen(command, cwd=cwd or Path.home(), env=env, start_new_session=True,
+    proc = subprocess.Popen(command, cwd=Path.home(), env=env, start_new_session=True,
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         code = proc.wait(timeout=0.45)
