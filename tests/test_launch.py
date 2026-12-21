@@ -3,7 +3,7 @@ import os
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 from support import ARCHIVE, Case, msi, pe
 
@@ -255,6 +255,16 @@ class LaunchTests(Case):
             self.assertFalse(self.jobs.present_existing(app))
             show.assert_not_called()
 
+    def test_menu_reuses_older_window_when_latest_launch_is_closing_or_headless(self):
+        app = self.apps.add(self.info)
+        match = {"kind": "exe", "phase": "running", "path": app["path"], "app": app["id"]}
+        launches = [dict(match, id=key) for key in ("closing", "headless", "visible", "another")]
+        with (patch.object(self.jobs, "list", return_value=launches),
+              patch.object(self.jobs, "get", return_value={"phase": "draining"}),
+              patch.object(self.jobs, "present", side_effect=[Problem("closed"), False, True]) as show):
+            self.assertTrue(self.jobs.present_existing(app))
+            self.assertEqual(show.call_args_list, [call("closing"), call("headless"), call("visible")])
+
     def test_reject_missing_wine_without_creating_prefix(self):
         os.environ["PATH"] = ""
         result = self.wait(self.jobs.open(self.info))
@@ -326,6 +336,40 @@ class LaunchTests(Case):
         self.store.execute("UPDATE jobs SET ended=NULL,phase='running',pid=? WHERE id=?", os.getpid(), job["id"])
         self.assertEqual("lost", self.jobs.get(job["id"])["phase"])
         self.assertEqual([], self.jobs.list(active=True))
+
+    def test_diagnose_by_id_refreshes_lost_job_even_if_log_was_removed(self):
+        job = self.wait(self.jobs.open(self.info))
+        key = job["id"]
+        # A warning in an incomplete log is not a diagnosis of the exit.
+        self.store.paths.log(key).write_text("no suitable device")
+        for removed in (False, True):
+            with self.subTest(removed=removed):
+                self.store.execute("UPDATE jobs SET ended=NULL,phase='running',code=NULL,error='' WHERE id=?", key)
+                if removed:
+                    self.store.paths.log(key).unlink()
+                report = self.jobs.report(key)
+                self.assertEqual("lost", report["phase"])
+                self.assertIn("監視", report["message"])
+                self.assertEqual(bool(report["output"]), not removed)
+                self.assertEqual([], self.jobs.list(active=True))
+
+    def test_rollback_is_visible_while_another_app_keeps_the_session_busy(self):
+        app = self.apps.add(self.info)
+        other = self.jobs.run(app, ["hold"])
+        setup = inspect_file(pe(self.folder / "ExampleSetup.exe"))
+        try:
+            self.assertEqual("draining", self.jobs.wait(other, timeout=10)["phase"])
+            key = self.jobs.open(setup, environment=app["environment"], extra=["dotnet-rollback"])
+            parent = self.jobs.wait(key, timeout=10)
+            self.assertEqual(("draining", 0), (parent["phase"], parent["code"]))
+            self.assertTrue(parent["error"])
+            self.assertEqual(self.jobs.recent_failures(), {
+                (parent["app"], setup.path, app["environment"]): (key, 0),
+            })
+        finally:
+            self.envs.stop(app["environment"])
+        self.assertEqual("failed", self.wait(key)["phase"])
+        self.assertEqual("done", self.wait(other)["phase"])
 
     def test_session_completion_requires_released_worker_lock_but_not_other_readers(self):
         key = self.jobs.open(self.info)
