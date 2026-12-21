@@ -14,7 +14,7 @@ from pathlib import Path
 
 from . import components
 from .common import Problem, inspect_file, private_dir
-from .locations import windows_case_key
+from .locations import shared_folder, windows_case_key
 
 BIN_DIRS = {"bin", "bin32", "bin64", "x86", "x64", "win32", "win64", "binaries"}
 SAVE_SUFFIXES = {".sav", ".save", ".srm", ".rpgsave", ".rmmzsave", ".dat", ".ini", ".cfg", ".settings"}
@@ -23,7 +23,9 @@ CONFLICT = "ゲーム用のフォルダーに別のファイルがあります�
 
 def _sources(folder, base, executable, libraries):
     """Take only direct siblings, and never recurse through host links or the view itself."""
-    shared = folder in {Path.home(), Path("/"), Path("/tmp"), Path.home() / "Downloads", Path.home() / "ダウンロード"}
+    if shared_folder(folder):
+        # No need to enumerate unrelated downloads, including any DLLs there.
+        return {windows_case_key(executable.name): executable} if executable.parent == folder else {}
     files = {}
     with os.scandir(folder) as entries:
         for entry in entries:
@@ -37,8 +39,6 @@ def _sources(folder, base, executable, libraries):
                 raise Problem("ゲームに独自の DirectX ファイルが付属しています。"
                               "アプリ設定で「ゲーム用 DirectX」をオフにしてお試しください。")
             if entry.name.startswith(".") or base.is_relative_to(path) or entry.is_symlink():
-                continue
-            if shared and path != executable:
                 continue
             if not entry.is_file(follow_symlinks=False) and not entry.is_dir(follow_symlinks=False):
                 continue

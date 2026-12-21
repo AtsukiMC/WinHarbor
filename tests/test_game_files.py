@@ -96,6 +96,24 @@ class LocalGame(Case):
         target = self.launch(exe)
         self.assertEqual({"Game.exe", "dxgi.dll"}, {p.name for p in target.parent.iterdir()})
 
+    def test_localized_downloads_are_not_an_application_directory(self):
+        alias = self.home / "Téléchargements"
+        alias.symlink_to(self.folder, target_is_directory=True)
+        self.envs.set_default(separate=True)
+        original = self.apps.add(self.info, share=True)
+        other = inspect_file(pe(self.folder / "Other.exe"))
+        (self.folder / "Private.txt").write_text("unrelated")
+        (self.folder / "dxgi.dll").write_bytes(b"not part of this game")
+        with patch("winharbor.locations.download_folder", return_value=alias):
+            self.assertEqual(original, self.apps.suggest(self.info)[1])
+            self.assertEqual((None, None), self.apps.suggest(other))
+            with self.assertRaisesRegex(Problem, "専用"):
+                self.apps.add(other, share=True)
+            target = self.launch()
+            self.assertEqual({self.exe.name, "dxgi.dll"}, {p.name for p in target.parent.iterdir()})
+            self.assertEqual(b"x64", target.with_name("dxgi.dll").read_bytes())
+            self.assertEqual(b"not part of this game", (self.folder / "dxgi.dll").read_bytes())
+
     def test_asset_update_does_not_force_deleting_data_after_relaunch(self):
         asset = self.folder / "map.dat"
         asset.write_bytes(b"data")

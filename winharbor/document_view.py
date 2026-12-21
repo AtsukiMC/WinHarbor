@@ -5,9 +5,9 @@ from pathlib import Path
 from . import desktop, documents, downloads, file_support
 from .apps import Program
 from .common import Problem, inspect_file
+from .locations import download_folder
 from .widgets import (
     Form,
-    GLib,
     Gtk,
     Pango,
     box,
@@ -24,9 +24,8 @@ from .workspace import task
 def download_directory(store):
     if not downloads.enabled(store):
         return None
-    folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
-    if folder:
-        return Path(folder)
+    if folder := download_folder():
+        return folder
     for name in ("Downloads", "ダウンロード"):
         folder = Path.home() / name
         if folder.is_dir():

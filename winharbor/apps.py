@@ -22,7 +22,7 @@ from .common import (
 from .desktop import document_settings, update_menu
 from .diagnostics import installer_file, is_installer
 from .environments import Environments, available_name, create_record
-from .locations import valid_component
+from .locations import shared_folder, valid_component
 from .pe_resources import description
 
 
@@ -49,9 +49,7 @@ def _folder(path, enabled):
     if not enabled:
         return None
     folder = Path(path).parent
-    home = Path.home().resolve()
-    common = {Path("/"), home, home / "Downloads", home / "ダウンロード", Path("/tmp")}
-    if folder in common:
+    if shared_folder(folder):
         raise Problem("共有にはアプリ専用のフォルダーを選択してください。")
     return str(folder)
 
@@ -156,7 +154,7 @@ class Applications:
             for folder in (parent, *parent.parents):
                 match = db.execute("SELECT environment FROM apps WHERE folder=? LIMIT 1",
                                    (str(folder),)).fetchone()
-                if match:
+                if match and not shared_folder(folder):
                     env = self.store.get("environments", match[0], db=db)
                     break
             else:
