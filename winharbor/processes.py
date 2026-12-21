@@ -308,7 +308,7 @@ def program_windows(info, tag):
         if os.environ.get("DISPLAY") and entry.is_file():
             name = Path(info.path).name
             data = window_pixels(info.path)
-            if data or name.lower() in ("resolve.exe", "discord.exe"):
+            if data or name.lower() == "resolve.exe":
                 helper = subprocess.Popen([entry, "_program-windows", name, "WINHARBOR_JOB=" + tag],
                                           stdin=subprocess.PIPE, cwd="/")
                 helper.stdin.write(data or bytes(64 * 64 * 4))

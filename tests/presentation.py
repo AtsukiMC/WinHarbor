@@ -12,7 +12,7 @@ subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "tests/presentation.c", "-l
 for name in ("Discord.exe", "Resolve.exe"):
     with subprocess.Popen(["dist/winharbor", "_program-windows", name, "WINHARBOR_JOB=test"],
                           stdin=subprocess.PIPE) as helper:
-        helper.stdin.write(bytes(64 * 64 * 4))
+        helper.stdin.write(b"\xff" * (64 * 64 * 4))
         helper.stdin.flush()
         subprocess.run([fixture, name.lower()], env=dict(os.environ, WINHARBOR_JOB="test"),
                        check=True, timeout=6)

@@ -3,6 +3,7 @@
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
 #include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 #include <unistd.h>
 
@@ -46,6 +47,22 @@ static int decorated(Window w)
     return value;
 }
 
+/* Wait for the helper to process the window before checking its frame. */
+static int icon_ready(Window w, Atom icon)
+{
+    Atom type;
+    int format;
+    unsigned long count, extra;
+    unsigned char *data = NULL;
+    int result = XGetWindowProperty(display, w, icon, 0, 2, False, XA_CARDINAL,
+                                    &type, &format, &count, &extra, &data);
+    int ok = result == Success && type == XA_CARDINAL && format == 32 &&
+             count == 2 && extra == 64 * 64 * 4 &&
+             ((unsigned long *)data)[0] == 64 && ((unsigned long *)data)[1] == 64;
+    XFree(data);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 2 || !(display = XOpenDisplay(NULL))) return 2;
@@ -58,11 +75,17 @@ int main(int argc, char **argv)
     XChangeProperty(display, DefaultRootWindow(display),
                     XInternAtom(display, "_NET_CLIENT_LIST", False), XA_WINDOW,
                     32, PropModeReplace, (unsigned char *)windows, 4);
+    Atom icon = XInternAtom(display, "_NET_WM_ICON", False);
+    int expect_frame = strcmp(argv[1], "resolve.exe") != 0;
     for (int round = 0; round < 2; round++) {
         decorate(main_window);
-        for (int i = 0; i < 100 && decorated(main_window); i++) usleep(20000);
-        if (decorated(main_window) || !decorated(small) || !decorated(dialog) ||
-            !decorated(other)) return 1;
+        XDeleteProperty(display, main_window, icon);
+        for (int i = 0; i < 100; i++) {
+            if (icon_ready(main_window, icon) && decorated(main_window) == expect_frame) break;
+            usleep(20000);
+        }
+        if (!icon_ready(main_window, icon) || decorated(main_window) != expect_frame ||
+            !decorated(small) || !decorated(dialog) || !decorated(other)) return 1;
     }
     printf("PASS %s: main window, repeated decorations, small window, dialog and other class\n", argv[1]);
     XCloseDisplay(display);
