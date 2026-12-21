@@ -6,10 +6,17 @@ import stat
 from pathlib import Path
 
 from . import documents
-from .common import Problem
+from .common import Problem, xdg
+
+EMPTY_FILE = "application/x-zerosize"
 
 
 def _preference_paths(glib):
+    # GLib caches these paths on first use. Never treat another profile's
+    # defaults as permission to advertise new types in the current profile.
+    if (Path(glib.get_user_config_dir()) != xdg("XDG_CONFIG_HOME", ".config")
+            or Path(glib.get_user_data_dir()) != xdg("XDG_DATA_HOME", ".local/share")):
+        return
     # A desktop-specific list may override the general one. GIO below
     # determines precedence and checks whether the chosen app is installed.
     names = [name.lower() + "-mimeapps.list"
@@ -49,9 +56,6 @@ def _declared_defaults(paths, allowed):
                 if mime.strip() in allowed:
                     result.setdefault(mime.strip(), set()).update(id_.strip() for id_ in value.split(";") if id_.strip())
     return result
-
-
-EMPTY_FILE = "application/x-zerosize"
 
 
 def chooser_types():
