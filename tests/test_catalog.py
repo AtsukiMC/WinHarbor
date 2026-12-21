@@ -109,7 +109,7 @@ class Validation(Case):
             inspect_file(self.exe)
 
     def test_json_arguments_require_a_string_array(self):
-        for invalid in ("null", "{}", "true", "1", "[2]", '["ok",null]', '[', r'["\u0000"]'):
+        for invalid in ("null", "{}", "true", "1", "[2]", '["ok",null]', '[', r'["\u0000"]', r'["\ud800"]'):
             with self.subTest(invalid=invalid), self.assertRaises(Problem):
                 parse_arguments(invalid)
         self.assertEqual(["", "a b", "日本語"], parse_arguments('["", "a b", "日本語"]'))

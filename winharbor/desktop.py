@@ -145,7 +145,11 @@ def _check_session(settings):
 def _receipt(record):
     if record.is_symlink() or record.exists() and not record.is_file():
         raise Problem("インストール記録が通常ファイルではありません。")
-    data = json.loads(record.read_text()) if record.exists() else {}
+    try:
+        data = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
+    except (ValueError, RecursionError) as exc:
+        raise Problem("インストール記録を読み取れません。ファイルを確認してください。"
+                      f"\n{record}") from exc
     if not isinstance(data, dict) or not all(isinstance(data.get(k, {}), dict)
                                              for k in ("shortcuts", "hashes", "browser", "documents", "shortcut_icons")):
         raise Problem("インストール記録を確認できません。")
@@ -153,7 +157,7 @@ def _receipt(record):
         if (checked_id(key) not in data.get("shortcuts", {}) or not isinstance(digest, str)
                 or not re.fullmatch("[a-f0-9]{64}", digest)):
             raise Problem("アプリのアイコンの記録を確認できません。")
-    if not all(isinstance(data.get(k, False), bool) for k in ("archives", "text_files")):
+    if not all(isinstance(data.get(k, False), bool) for k in ("advertise", "quick", "archives", "text_files")):
         raise Problem("ファイルマネージャーの設定を確認できません。")
     batches = data.get("multiple_documents", [])
     if (not isinstance(batches, list)
