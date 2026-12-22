@@ -93,8 +93,16 @@ class Environments:
             row["prefix"] = str(self.paths.prefix(row["id"]))
         return rows
 
+    def _runtime_for_arch(self, key, arch):
+        from . import components
+        runtime = self.store.get("runtimes", key)
+        wow64 = self.paths.data / "components" / components.WOW64.directory / components.WOW64.entry
+        if arch == "win32" and runtime["loader"] == str(wow64):
+            raise Problem("この Wine では「64 bit」を選んでください。32 bit のアプリも同じ環境で使えます。")
+        return runtime
+
     def create(self, name, runtime="system", arch="win64", windows="win10"):
-        runtime = self.store.get("runtimes", runtime)
+        runtime = self._runtime_for_arch(runtime, arch)
         with self.store.transaction(write=True) as db:
             key = create_record(db, name, runtime["id"], arch, windows)
         return self.store.get("environments", key)
@@ -231,7 +239,7 @@ class Environments:
             name = label(name) if name is not None else env["name"]
             windows = windows or env["windows"]
             check_options(env["arch"], windows)
-            runtime = self.store.get("runtimes", runtime or env["runtime"])["id"]
+            runtime = self._runtime_for_arch(runtime or env["runtime"], env["arch"])["id"]
             if env["inode"] is not None and runtime != env["runtime"]:
                 raise Problem("初期化した環境の Wine は切り替えられません。別の環境を作成してください。")
             refresh = accept_update or runtime != env["runtime"] or windows != env["windows"]

@@ -118,7 +118,7 @@ class LaunchSettings:
         if self.local_wine or not available("wine"):
             return None
         detail = ("保存済みの Wine 11 を確認して再登録します。" if self.cached_wine else
-                  f"WineHQ から {amount('wine')} を取得し、今後作る環境で使用します。")
+                  f"{components.wine_provider()} から {amount('wine')} を取得し、今後作る環境で使用します。")
         return toggle("新しい環境で Wine 11 を使用", game or not self.has_wine, detail)
 
     def _toggle_directx(self, *_):
@@ -152,7 +152,7 @@ class LaunchSettings:
         self.preparation.set_visible(bool(message))
         parts = []
         if self.needs_wine() and not self.cached_wine:
-            parts.append(f"WineHQ の Wine 11（{amount('wine')}）")
+            parts.append(f"{components.wine_provider()} の Wine 11（{amount('wine')}）")
         if self.needs_directx and self.directx.get_active():
             parts.append(f"ゲーム用 DirectX（{amount('directx')}）")
         notice = "と".join(parts) + "をダウンロードします。" if parts else ""

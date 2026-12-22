@@ -230,9 +230,7 @@ def local_claude(store):
 
 
 def _verify(store, snapshot):
-    ca = Path("/etc/ssl/certs/ca-certificates.crt")
-    if not ca.is_file():
-        raise Problem("署名の検証に必要な Linux の CA 証明書がありません。")
+    ca = components.system_ca_bundle()
     return components.authenticode(store, snapshot, ca, ca, msix=True)
 
 

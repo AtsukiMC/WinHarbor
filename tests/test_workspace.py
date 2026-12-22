@@ -62,6 +62,7 @@ class StandardEnvironment(Case):
             with self.assertRaises(Problem):
                 self.envs.standard(create=True, runtime=managed["id"])
 
+    @patch.dict(components.CATALOG, wine=components.WINEHQ)
     def test_unregistered_wine_can_be_verified_and_registered_without_downloading(self):
         loader = components.entry(self.store, "wine")
         (self.store.paths.data / "components").mkdir(mode=0o700)
@@ -87,6 +88,7 @@ class StandardEnvironment(Case):
               self.assertRaisesRegex(Problem, "保存済み")):
             components.install(self.store, "wine", require_existing=True)
 
+    @patch.dict(components.CATALOG, wine=components.WINEHQ)
     def test_wine_setup_without_i386_explains_what_is_missing(self):
         ubuntu = {"ID": "ubuntu", "VERSION_ID": "24.04"}
         with (patch.object(components.platform, "machine", return_value="x86_64"),

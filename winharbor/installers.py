@@ -183,7 +183,7 @@ class Installers:
         cached_wine = components.installed(self.store, "wine")
         if needs_wine:
             message = ("保存済みの Wine 11 を確認して再登録します。" if cached_wine else
-                       f"新しい環境用に Wine 11（{amount('wine')}）も取得します。")
+                       f"新しい環境用に {components.wine_provider()} の Wine 11（{amount('wine')}）も取得します。")
             notice = text(message if available("wine") else wine_help())
             def update(*_):
                 notice.set_visible(selected() in ("auto", "separate"))
@@ -355,7 +355,7 @@ class Installers:
         if "auto" in options and available("wine") and not components.registered_wine(self.store):
             use_wine = toggle("新しい環境に Wine 11 を使う", True,
                               "保存済みの Wine 11 を確認して再登録します。" if cached_wine else
-                              f"WineHQ の公式ファイルを取得します（{amount('wine')}）。")
+                              f"{components.wine_provider()} から Wine 11 を取得します（{amount('wine')}）。")
             field.connect("notify::selected", lambda *_: use_wine.set_visible(selected() == "auto"))
             controls.append(use_wine)
         needs_signatures = not components.installed(self.store, "signatures")
@@ -367,7 +367,7 @@ class Installers:
                 parts.append(f"署名の確認用に osslsigncode（{amount('signatures')}）")
             wine = use_wine and selected() == "auto" and use_wine.get_active()
             if wine and not cached_wine:
-                parts.append(f"アプリの起動用に Wine 11（{amount('wine')}）")
+                parts.append(f"アプリの起動用に {components.wine_provider()} の Wine 11（{amount('wine')}）")
             notice = "、".join(parts) + "を取得します。" if parts else ""
             if wine and cached_wine:
                 notice += "保存済みの Wine 11 を再登録します。"
