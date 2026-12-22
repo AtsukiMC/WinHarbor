@@ -8,7 +8,7 @@ WinHarbor launches Windows desktop apps through Wine. The interface is currently
 
 On x86-64 Linux, choose the package for your distribution in [Releases](https://github.com/AtsukiMC/WinHarbor/releases/latest). Open the `.deb` on Ubuntu 24.04 or Debian 13, or the `.rpm` on Fedora. On Arch Linux, use `sudo pacman -U ./filename.pkg.tar.zst` with the downloaded filename. Then launch **WinHarbor** from the applications menu as a regular user.
 
-RPM and Arch packages are new in the development branch and are not included in release 2.11.5. See the [build instructions](TESTING.md#linux-向けパッケージの作成). The Linux archive requires glibc 2.34 or later.
+The Linux archive requires glibc 2.34 or later.
 
 For a user-only installation, extract the Linux tar.gz archive into a new directory, open the extracted folder and run `./dist/winharbor install --open-with --no-quick-open --choose-files`. This registers file-manager actions and keeps launch confirmation on. You'll need Python 3.11 or later, PyGObject, GTK 4.10+, libadwaita 1.4+, X11 or XWayland, desktop-file-utils and a Japanese font such as Noto Sans CJK.
 

@@ -26,8 +26,6 @@
 
 管理者権限が必要なのは、PC 全体にパッケージをインストールするときです。WinHarbor は一般ユーザーで起動してください。管理者権限がない場合は、必要なソフトウェアがそろっていれば [tar.gz 版](#ユーザー単位でインストールする)を使えます。
 
-RPM 版と Arch Linux 版は開発版で追加しました。2.11.5 の配布ファイルには含まれません。[開発版のビルド方法](TESTING.md#linux-向けパッケージの作成)
-
 ### 更新と削除
 
 **自分のアカウントで更新する**
@@ -80,11 +78,11 @@ tar.gz 版で画面が開かないときは、Python と GTK のバージョン�
 
 ### ユーザー単位でインストールする
 
-[ダウンロードページ](https://github.com/AtsukiMC/WinHarbor/releases/latest)でファイル名が `.tar.gz` で終わる Linux 版を選びます。新しいフォルダーに保存し、そのフォルダーで端末を開きます。以下は 2.11.5 の例です。
+[ダウンロードページ](https://github.com/AtsukiMC/WinHarbor/releases/latest)でファイル名が `.tar.gz` で終わる Linux 版を選びます。新しいフォルダーに保存し、そのフォルダーで端末を開きます。以下は 2.12.0 の例です。
 
 ```sh
-tar -xzf WinHarbor-2.11.5-linux-x86_64.tar.gz
-cd WinHarbor-2.11.5
+tar -xzf WinHarbor-2.12.0-linux-x86_64.tar.gz
+cd WinHarbor-2.12.0
 ```
 
 以下は展開先の `README.md` があるディレクトリで実行します。ソースから作る場合だけ、先に `make build` を実行してください。同梱のチェックサムでファイルの破損を確認できます。配布元の確認には別途、信頼できる入手経路が必要です。

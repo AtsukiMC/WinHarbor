@@ -8,7 +8,7 @@ WinHarbor は、Linux で Windows 向けのアプリやゲームを使うため�
 
 ![WinHarbor の初回画面。「アプリを選ぶ」と「文書や画像を開く」から始められます](docs/images/welcome.png)
 
-## インストール
+## Linux 別のダウンロード
 
 [ダウンロードページ](https://github.com/AtsukiMC/WinHarbor/releases/latest)の **Assets** を開き、お使いの Linux に合うファイルを選んでください。対象は Intel または AMD の 64 ビット PC（x86_64）です。
 
@@ -19,9 +19,17 @@ WinHarbor は、Linux で Windows 向けのアプリやゲームを使うため�
 | Arch Linux | `-x86_64.pkg.tar.zst` | [pacman でインストール](docs/GUIDE.md#linux-ごとのインストール方法)します。 |
 | その他の Linux、自分のアカウントだけで使う場合 | `-linux-x86_64.tar.gz` | 展開して `dist` フォルダーの **winharbor** を開きます。 |
 
-インストール後は、Linux のアプリ一覧から **WinHarbor** を開きます。
+[必要なソフトウェア](docs/GUIDE.md#必要なもの) · [動作を確認した環境](docs/TESTING.md#linux-別の動作確認)
 
-**2.11.5 の配布ページには RPM 版と Arch Linux 版はありません。** このページで説明している対応は開発版に含まれます。[開発版のビルド方法](docs/TESTING.md#linux-向けパッケージの作成) · [必要なソフトウェア](docs/GUIDE.md#必要なもの) · [動作を確認した環境](docs/TESTING.md#linux-別の動作確認)
+## Ubuntu にインストールする
+
+Ubuntu 24.04（x86_64）で動作を確認しています。
+
+1. [最新版のダウンロードページ](https://github.com/AtsukiMC/WinHarbor/releases/latest)を開き、**Assets** の中から名前が `_amd64.deb` で終わるファイルをダウンロードします。
+2. ダウンロードしたファイルを開き、**インストール** を押します。
+3. Ubuntu のアプリ一覧から **WinHarbor** を起動します。
+
+管理者権限を使わずにインストールする場合は、[tar.gz 版の使い方](docs/GUIDE.md#ユーザー単位でインストールする)をご覧ください。
 
 ## 最初の Windows アプリを開く
 
@@ -33,7 +41,7 @@ WinHarbor は、Linux で Windows 向けのアプリやゲームを使うため�
 | インストーラー（.exe、.msi） | **インストール** を押します。セットアップが終わったら、使いたいアプリの **起動** を押します。今は起動しない場合は **一覧に追加** を選びます。 |
 | ZIP 版のアプリ（.zip） | ZIP のまま選び、中身を確認して **追加して開く** を押します。WinHarbor が自動で展開します。 |
 
-Windows アプリの起動に必要な Wine が見つからない場合は、WinHarbor がダウンロードを案内します。配布元と容量を確認して進めてください。初回の準備には数分かかることがあります。
+初めて Windows アプリを起動するときは、Wine などのダウンロードに数分かかることがあります。通常は Wine の設定を変更する必要はありません。
 
 次回からは WinHarbor の **アプリ** 一覧から起動できます。別のアプリを追加するには、右上の **アプリを追加** を押します。
 
