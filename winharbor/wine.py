@@ -237,6 +237,12 @@ class WineSession:
             target = executable(self.prefix, info, self.local_dlls)
         else:
             target = self._game_path(info) if self.short_game_paths else info.path
+        # Sakura 2.4.3 sends MessageBox prompts to stderr and returns 0
+        # whenever it inherits a Windows error handle (even /dev/null).
+        # start.exe creates the GUI process without inheriting those handles.
+        # /d . keeps the requested cwd instead of defaulting to the EXE folder.
+        if Path(info.path).name.casefold() == "sakura.exe":
+            return self._helper("start", "/wait", "/d", ".", "/unix", str(target), *args)
         return [self.wine.loader, target, *args]
 
     def start(self, info, args, cwd, output, *, pins=()):

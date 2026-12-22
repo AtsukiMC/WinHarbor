@@ -137,6 +137,24 @@ def editor_window(path):
             return xid
 
 
+def check_close_prompt(xid, path):
+    """A redirected stderr used to swallow the question and leave the editor open."""
+    saved = path.read_bytes()
+    command("xdotool", "type", "--delay", "45", "unsaved")
+    title = "サクラエディタ32bit"
+    for key in ("Escape", "n"):
+        command("xdotool", "windowfocus", "--sync", xid, "key", "--clearmodifiers", "alt+F4")
+        dialog = wait(lambda: visible(title), 8)
+        owner = command("xprop", "-id", dialog, "WM_TRANSIENT_FOR")
+        assert owner.split()[-1] == hex(int(xid)), owner
+        command("xdotool", "windowfocus", "--sync", dialog, "key", "--clearmodifiers", key)
+        wait(lambda: not visible(title), 8)
+        if key == "Escape":
+            assert editor_window(path) == xid
+    wait(lambda: not editor_window(path), 8)
+    assert path.read_bytes() == saved
+
+
 def edit(path, original, encoding, extra, stem, *, still_open=None):
     xid = wait(lambda: editor_window(path), 95)
     time.sleep(0.9)
@@ -150,7 +168,7 @@ def edit(path, original, encoding, extra, stem, *, still_open=None):
     wait(lambda: path.read_bytes() == (original + extra).encode(encoding), 10)
     time.sleep(0.4)
     screenshot(stem, 1020, 665)
-    command("xdotool", "key", "--clearmodifiers", "alt+F4")
+    check_close_prompt(xid, path)
     if still_open:
         wait(lambda: not editor_window(path) and editor_window(still_open))
     else:
