@@ -33,12 +33,17 @@ make check
 
 再現方法、解決したい問題、変更した動作、実行した検査と未確認の項目を整理してください。画面の変更にはテスト用データで撮った画像が役立ちます。認証や安全性に関わる問題は[安全な報告方法](SECURITY.md)を参照してください。
 
+## 不具合の受付と確認
+
+[未解決の不具合](https://github.com/AtsukiMC/WinHarbor/issues?q=is%3Aissue+is%3Aopen+label%3Abug)には、報告フォームから届いた Issue が並びます。手動で作成された報告は [Issues 全体](https://github.com/AtsukiMC/WinHarbor/issues)でも確認してください。脆弱性の報告は権限のある担当者が [Security Advisories](https://github.com/AtsukiMC/WinHarbor/security/advisories) で確認します。
+
+WinHarbor は GitHub の `bug.yml` フォームを開きます。質問を変更する場合は `.github/ISSUE_TEMPLATE/bug.yml` を編集し、ファイル名と `bug` ラベルを維持してください。アプリを再配布せずに、受付内容や通知先を GitHub で変更できます。
+
 ## リリース手順（メンテナー向け）
 
-リリース用フックを設定した作業環境では、`release/X.Y.Z` ブランチで `winharbor/__init__.py` の VERSION を同じ新しい番号に変更したコミットが配布の合図です。コミット本文をリリースノートに使うため、利用者向けに書いてください。通常の保存や他のブランチのコミットでは配布しません。
+1. `release/X.Y.Z` ブランチで、`winharbor/__init__.py` のバージョンとガイドの例を更新します。
+2. `bash tools/release.sh --prepare` でコミット済みの内容を検証し、ブランチを送信して PR を作成します。ローカルの post-commit フックを使う場合、`--hook` はバージョン変更時にこの準備だけを行います。
+3. レビューと検証を終えたら PR をマージし、ローカルの `main` を GitHub と同期します。
+4. 配布する内容を確認し、`main` で `bash tools/release.sh --publish リリースノート.md` を実行します。スクリプトは公式リポジトリとコミットを照合し、再ビルドした配布物と GitHub の下書きでファイル名と SHA-256 が一致した場合だけ公開します。
 
-配布スクリプトはリポジトリの公開範囲を検査し、非公開の場合だけ配布を進めます。
-
-ローカルの post-commit フックが `bash tools/release.sh --hook` を呼びます。フックは他のクローンには導入されません。コミットの内容だけを一時ディレクトリに展開して検証し、AtsukiMC/WinHarbor に作業ブランチを送信して PR を作ります。配布物のハッシュを GitHub 上の下書きと照合してから Release を確定します。main へのマージは手動です。
-
-フックが失敗してもコミットは残ります。結果は Git の出力と GitHub の両方で確認してください。送信前に失敗した場合は原因を解消し、同じブランチで `bash tools/release.sh` を実行できます。作成済みの下書きやタグがある場合は先に内容を確認してください。既存の Release は上書きしません。
+既存のタグや Release は上書きしません。途中で停止した場合は、GitHub に下書きやタグが残っていないか確認してください。
