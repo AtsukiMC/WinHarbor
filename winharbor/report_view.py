@@ -97,7 +97,7 @@ def show(app, parent, job=None):
         form.append(text("報告ファイルを保存しました", "title-3"), text(str(path), selectable=True),
                     button("保存先を開く", lambda: launcher.open_containing_folder(form, None, None)),
                     text("GitHub でタイトルを入力し、コピーした説明を貼り付けてください。"
-                         "画像やログを共有する場合は、保存した ZIP を本文にドラッグしてから送信します。"),
+                         "画像やログを共有する場合は、保存した ZIP を本文にドラッグ＆ドロップしてから送信します。"),
                     button("説明をコピーして GitHub を開く", open_issue, style="suggested-action"),
                     text("投稿にはリポジトリへのアクセス権が必要です。", "dim-label"))
 
