@@ -185,7 +185,7 @@ class PortablePrompt(Form):
         self.submit_button.set_label("セットアップを開く" if setup and not helper else "追加して開く")
         self.note.remove_css_class("warning")
         if not self.member:
-            self.note.set_label("ZIP は自動で展開します。アプリ名を目印に本体を探してください。")
+            self.note.set_label("ZIP は自動で展開します。アプリ名を目印に、本体のファイルを選んでください。")
         elif helper:
             self.note.set_label("更新や削除に使うプログラムかもしれません。アプリ本体を開く場合は選び直してください。")
             self.note.add_css_class("warning")
