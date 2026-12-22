@@ -179,6 +179,19 @@ class Diagnostics(Case):
                + b"\x1b[34mwin11\x1b[0m\x00")
         self.assertEqual("環境を初期化中\nreg: 操作は正常に完了しました\nwin11�", diagnostics.decode_log(raw))
 
+    def test_diagnostics_require_evidence_for_specific_remedies(self):
+        for log, expected, unrelated in (
+            ("failed to load libEGL", "EGL", "Vulkan"),
+            ("no suitable device", "機器", "Vulkan"),
+            ("could not load kernel32.dll", "kernel32.dll", "32 bit"),
+            ("bwrap: permission denied", "bubblewrap", "ゲーム用 DLL"),
+        ):
+            with self.subTest(log=log):
+                message = diagnostics.explain(log, failed=True)
+                self.assertIn(expected, message)
+                self.assertNotIn(unrelated, message)
+                self.assertEqual("", diagnostics.explain(log, failed=False))
+
     def test_nonfatal_wine_noise_is_not_an_installer_failure(self):
         self.assertFalse(diagnostics.explain("err:ole:start_rpcss\nWinHttpGetProxyForUrl 12180\n"
                                              "Download complete: 100\n", failed=False))

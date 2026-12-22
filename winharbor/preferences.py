@@ -122,7 +122,7 @@ class Preferences:
         def finished(_):
             form.submit_button.set_visible(False)
             form.dismiss.set_label("WinHarbor を終了")
-            form.append(text("更新が完了しました。アプリメニューから開き直すと新版を使えます。"))
+            form.append(text("更新が完了しました。WinHarbor を終了し、アプリメニューから開き直してください。"))
             form.connect("close-request", lambda *_: self.app.quit())
 
         def ready(release):
@@ -130,7 +130,7 @@ class Preferences:
                 form.append(text("利用できる更新はありません。"))
                 return
             form.append(text(f"バージョン {release.version} に更新できます。"),
-                        text("このアカウントのアプリメニューに新版をインストールします。"
+                        text("このアカウントだけを更新します。作業を保存し、Windows アプリを閉じてください。"
                              "設定は引き継がれます。システムのパッケージは変更しません。"))
 
             def install():
