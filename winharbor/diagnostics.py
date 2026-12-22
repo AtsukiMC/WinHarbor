@@ -240,8 +240,8 @@ def explain(output, *, failed, prefix=None, path="", code=None, fingerprint=""):
         return ("アプリの起動に必要な bubblewrap が動作しませんでした。"
                 "ログでアクセス権やユーザー名前空間に関するエラーを確認してください。")
     if "vkgetphysicaldevicesurfacecapabilities2khr" in normalized:
-        return ("Vulkan で画面に描画できませんでした。GPU ドライバーと X11 または Xwayland の設定を確認し、"
-                "ゲーム用 DirectX をオフにして再度お試しください。")
+        return ("Vulkan の描画先を確認できませんでした。GPU ドライバーと、X11 または Xwayland で GLX が"
+                "使えるかを確認してください。ゲーム用 DirectX をオフにして試すこともできます。")
     if any(t in normalized for t in ("vulkan driver", "vk_error_", "failed to create vulkan")):
         return "Vulkan の処理に失敗しました。GPU ドライバーとゲーム用 DirectX の設定を確認してください。"
     if "winegl_initopenglinfo" in normalized or "failed to load libegl" in normalized:
