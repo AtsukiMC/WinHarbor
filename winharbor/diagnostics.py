@@ -9,7 +9,7 @@ from . import line_setup
 from .common import Problem, digest, file_identity
 from .pe_resources import description
 
-MSIX_HINT = ("MSIX の署名形式をこの Wine で確認できません（0x800B0003）。"
+MSIX_HINT = ("この形式のインストーラーは Wine で確認できません（MSIX の署名形式・0x800B0003）。"
              "ダウンロード済みの署名付き Win32 パッケージは WinHarbor で直接検証できます。")
 CLAUDE_HINT = ("このセットアップは MSIX を取得して Windows に登録します。Wine で署名形式を"
                "確認できない場合は、取得済みの MSIX を直接検証するか Linux 版を開いてください。")
@@ -18,8 +18,8 @@ MONO_HINT = ("このアプリで使う Wine Mono が見つかりません。「�
 XBOX_INSTALLER = re.compile(r"xbox(?:pc)?[ _-]?(installer|setup|install)(?: ?\(\d+\))?", re.IGNORECASE)
 DISCORD_SETUP = re.compile(r"discord[ _-]?setup(?: ?\(\d+\))?", re.IGNORECASE)
 LINE_INSTALLER = re.compile(r"line[ _-]?inst(?:aller)?(?: ?\(\d+\))?", re.IGNORECASE)
-LINE_HINT = ("LINE の小型セットアップは Wine のシステムファイルの署名を確認できず、"
-             "終了値 255 で止まることがあります。公式の本体入りセットアップをお試しください。")
+LINE_HINT = ("LINE の軽量インストーラーは Wine のシステムファイルの署名を確認できず、"
+             "途中で終了することがあります。公式の本体入り版をお試しください。")
 ASSISTED = {"claude", "discord", "line", "steam", "xbox", "msix-installer", "xbox-game"}
 INSTALLER = re.compile(r"(?i)(?:setup|installer|[-_ ]install)(?:[ ._\-()\d]|$)")
 
@@ -237,13 +237,13 @@ def explain(output, *, failed, prefix=None, path="", code=None, fingerprint=""):
     if "win_util.cc" in normalized and "0x7f" in normalized:
         return "この Windows API を使うには、新しい Wine が必要な場合があります。Wine 11 の環境を試してください。"
     if "bwrap:" in normalized:
-        return "ゲーム用 DLL の一時マウントに失敗しました。bubblewrap の実行権限とユーザー名前空間を確認してください。"
+        return "実行環境の権限設定を確認してください。ゲーム用 DLL の一時マウントに失敗しました（bubblewrap の実行権限・ユーザー名前空間）。"
     if "vkgetphysicaldevicesurfacecapabilities2khr" in normalized:
-        return ("Vulkan の描画先を確認できません。GLX が有効な X11 / Xwayland と GPU ドライバーを確認し、"
-                "ゲーム用 DirectX をオフにした場合も試してください。")
+        return ("GPU ドライバーと表示環境を確認し、ゲーム用 DirectX をオフにした場合も試してください。"
+                "描画先を確認できませんでした（Vulkan・GLX が有効な X11 / Xwayland）。")
     if any(t in normalized for t in ("vulkan driver", "vk_error_", "failed to create vulkan", "no adapters found",
                                     "winegl_initopenglinfo", "failed to load libegl", "no suitable device")):
-        return "描画ドライバーを初期化できません。Vulkan 対応 GPU とドライバー、ゲーム用 DirectX の設定を確認してください。"
+        return "GPU ドライバーとゲーム用 DirectX の設定を確認してください。描画ドライバーを初期化できませんでした（Vulkan 対応が必要）。"
     if any(t in normalized for t in ("wine32 is missing", "wine32:i386", "could not load kernel32.dll")):
         return "Wine の 32 bit 対応と環境の状態を確認してください。新しい 64 bit 環境でも試せます。"
     if "nodrv_createwindow" in normalized:

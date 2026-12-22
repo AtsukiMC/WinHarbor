@@ -107,7 +107,7 @@ class LaunchSettings:
                 current = "separate"
         options = {"auto": "Windows（初回に自動作成）"} if default["mode"] == "auto" else {}
         for item in self.app.envs.list():
-            suffix = "  ·  標準" if item["id"] == default.get("id") else ""
+            suffix = " ・ 標準" if item["id"] == default.get("id") else ""
             options[item["id"]] = item["name"] + suffix
         options["separate"] = "専用の環境を新しく作成"
         selector, selected = choice("実行環境", options, current)
@@ -117,7 +117,7 @@ class LaunchSettings:
     def _wine_option(self, game):
         if self.local_wine or not available("wine"):
             return None
-        detail = ("保存済みの Wine 11 を確認して再登録します。" if self.cached_wine else
+        detail = ("保存済みの Wine 11 をそのまま使います。" if self.cached_wine else
                   f"{components.wine_provider()} から {amount('wine')} を取得し、今後作る環境で使用します。")
         return toggle("新しい環境で Wine 11 を使用", game or not self.has_wine, detail)
 
@@ -157,7 +157,7 @@ class LaunchSettings:
             parts.append(f"ゲーム用 DirectX（{amount('directx')}）")
         notice = "と".join(parts) + "をダウンロードします。" if parts else ""
         if self.needs_wine() and self.cached_wine:
-            notice += "保存済みの Wine 11 を再登録します。"
+            notice += (" " if notice else "") + "保存済みの Wine 11 を使います。"
         self.downloads.set_label(notice)
         self.downloads.set_visible(bool(notice))
 
@@ -173,7 +173,7 @@ class FilePrompt(Form):
         height = 335 if installer else 410 + (75 if offer_menu else 0) + (80 if group and offer_menu else 0)
         if pending:
             height += 95
-        super().__init__(app, app.window, "Windows ファイルを開く", height=height)
+        super().__init__(app, app.window, "Windows アプリを開く", height=height)
         self.app = app
         self.info = info
         self.registered = registered

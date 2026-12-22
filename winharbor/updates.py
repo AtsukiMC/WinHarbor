@@ -42,7 +42,7 @@ def select(metadata):
         raise Problem("正式版のリリース情報を確認できません。")
     tag = metadata.get("tag_name")
     if not isinstance(tag, str) or not tag.startswith("v"):
-        raise Problem("更新のタグを確認できません。")
+        raise Problem("更新のバージョン情報を確認できません。")
     version = tag[1:]
     if _version(version) <= _version(VERSION):
         return None

@@ -73,7 +73,7 @@ def pending_label(selection, *, installer):
     else:
         summary = details(text(paths, selectable=True), title=f"{selection.title}を確認")
         if not installer:
-            message = f"{selection.title}をまとめて開きます。上書き保存すると Linux 上の元のファイルが変わります。"
+            message = f"{selection.title}をまとめて開きます。上書き保存すると、Linux 上の元のファイルが更新されます。"
     if not installer and not selection.folder and not selection.groups:
         message += " この種類のファイルは右クリックの候補に追加できません。"
     return box(summary, text(message, "dim-label"), gap=4)
