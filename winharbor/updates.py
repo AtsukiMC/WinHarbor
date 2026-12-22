@@ -19,7 +19,7 @@ from .common import Problem, unprivileged
 
 REPOSITORY = "AtsukiMC/WinHarbor"
 GH = "/usr/bin/gh"
-MAX_SIZE = 16 * 1024 * 1024
+MAX_SIZE = desktop.MAX_MANAGED_BYTES
 ACCESS = "更新を取得できません。インターネット接続を確認するか、時間をおいてもう一度お試しください。"
 
 
@@ -41,7 +41,7 @@ def select(metadata):
     if not isinstance(metadata, dict) or metadata.get("draft") is not False or metadata.get("prerelease") is not False:
         raise Problem("正式版のリリース情報を確認できません。")
     tag = metadata.get("tag_name")
-    if not isinstance(tag, str) or not tag.startswith("v"):
+    if not isinstance(tag, str) or not tag.isascii() or not tag.startswith("v"):
         raise Problem("更新のバージョン情報を確認できません。")
     version = tag[1:]
     if _version(version) <= _version(VERSION):
@@ -87,7 +87,7 @@ def _github(endpoint, *, limit, binary=False):
             raise Problem(ACCESS) from exc
         if not os.path.isfile(GH):
             if exc.code == 404:
-                raise Problem("配布ページが見つかりません。非公開版の更新には GitHub CLI でのログインが必要です。") from exc
+                raise Problem("更新ファイルが見つかりません。時間をおいて、もう一度お試しください。") from exc
             raise Problem(ACCESS) from exc
         data = _authenticated(path, accept, timeout, limit)
     except (OSError, HTTPException, ValueError) as exc:
@@ -110,7 +110,7 @@ def _authenticated(path, accept, timeout, limit):
             output.seek(0)
             return output.read(limit + 1)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise Problem(ACCESS + " 非公開版では GitHub CLI のログインと閲覧権限も確認してください。") from exc
+        raise Problem(ACCESS) from exc
 
 
 def latest():
@@ -126,7 +126,7 @@ def apply(release, jobs):
     if jobs.list(active=True):
         raise Problem("WinHarbor から起動したアプリを閉じてから更新してください。")
     program = desktop.destinations()["program"]
-    original = program.read_bytes() if program.is_file() else None
+    original = desktop.managed_snapshot(program)
     if latest() != release:
         raise Problem("配布内容が変わりました。もう一度更新を確認してください。")
     data = _github(f"assets/{release.asset_id}", limit=release.size, binary=True)
@@ -140,7 +140,7 @@ def apply(release, jobs):
             version = subprocess.check_output([*command, "--version"], timeout=10, stderr=subprocess.DEVNULL)
             if version.strip() != f"WinHarbor {release.version}".encode():
                 raise Problem("更新ファイルのバージョンが一致しません。")
-            if jobs.list(active=True) or (program.read_bytes() if program.is_file() else None) != original:
+            if jobs.list(active=True) or desktop.managed_snapshot(program) != original:
                 raise Problem("使用状況が変わりました。アプリを閉じて更新をやり直してください。")
             # Reuse the receipt checks, association preservation and rollback of install.
             subprocess.run([*command, "install"], check=True, capture_output=True, timeout=90)
