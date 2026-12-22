@@ -117,7 +117,8 @@ int present_program(const char *program, const char *marker)
         icon[i+2] = data[i];
         if (data[i]) has_icon = 1;
     }
-    custom_frame = !strcasecmp(program, "Discord.exe") || !strcasecmp(program, "Resolve.exe");
+    /* Discord under Wine can rely entirely on the desktop's close button. */
+    custom_frame = !strcasecmp(program, "Resolve.exe");
     if (!has_icon && !custom_frame) return 0;
     Display *d = XOpenDisplay(NULL);
     if (!d) return 1;
