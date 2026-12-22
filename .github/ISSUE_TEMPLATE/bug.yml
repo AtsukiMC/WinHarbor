@@ -1,0 +1,41 @@
+name: 不具合を報告する / Report a bug
+description: WinHarbor の動作について開発者に知らせる / Report a problem with WinHarbor
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **ここに書いた内容と添付ファイルは公開されます。** 個人情報を除いてください。
+        脆弱性や認証情報の漏えいは、[非公開の報告窓口](https://github.com/AtsukiMC/WinHarbor/security/advisories/new)へお願いします。
+
+        This is public. Remove personal information. [Report security issues privately](https://github.com/AtsukiMC/WinHarbor/security/advisories/new).
+  - type: textarea
+    id: problem
+    attributes:
+      label: 起きたこと / What happened?
+      description: WinHarbor でコピーした説明をここに貼り付けてください。手入力でも構いません。
+      placeholder: |
+        WinHarbor のバージョン / WinHarbor version
+        使用したアプリ / Windows app
+        試した操作、期待した結果、実際の動作 / Steps, expected and actual results
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: お使いの Linux / Linux distribution
+      placeholder: Ubuntu 24.04, Fedora 44, Arch Linux…
+  - type: textarea
+    id: attachments
+    attributes:
+      label: ログや画像（任意） / Optional attachments
+      description: |
+        ZIP は中身を確認してから添付してください。ファイルは添付した時点で GitHub にアップロードされます。
+        Check the ZIP before attaching it. Files are uploaded immediately when attached.
+  - type: checkboxes
+    id: public
+    attributes:
+      label: 公開前の確認 / Before posting
+      options:
+        - label: 本文と添付ファイルに公開できない情報が含まれていないことを確認しました。 / I checked the text and files for private information.
+          required: true
