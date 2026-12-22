@@ -13,16 +13,30 @@ from .common import Problem, private_dir
 ISSUES = "https://github.com/AtsukiMC/WinHarbor/issues/new"
 MAX_IMAGES = 5
 MAX_BYTES = 10 * 1024 * 1024
+MAX_TOTAL_BYTES = 20 * 1024 * 1024
+MAX_LOG_CHARS = 64_000
+
+
+def _tail(log):
+    # A partial first line can contain a credential without its identifying key.
+    if len(log) <= MAX_LOG_CHARS:
+        return log
+    marker = "[古いログを省略]\n"
+    start = log.find("\n", len(log) - MAX_LOG_CHARS + len(marker) - 1)
+    return marker + log[start + 1:] if start >= 0 else marker
 
 
 def redact(log):
     """Best effort only. The sender can edit the exact text before saving."""
-    log = log[-64000:].replace(str(Path.home()), "~")
-    log = re.sub(r"(?i)([a-z][a-z0-9+.-]*://)[^\s]+", r"\1[非表示]", log)
-    log = re.sub(r"(?im)^.*(?:authorization|cookie|password|passwd|secret|token|api[_-]?key|bearer\s).*$",
+    log = _tail(log).replace(str(Path.home()), "~")
+    # Avoid retrying a long URL scheme or mail address at every character.
+    log = re.sub(r"://\S+", "://[非表示]", log)
+    log = re.sub(r"(?im)^.*(?:authorization|cookie|password|passwd|secret|token|api[_-]?key|bearer\s"
+                 r"|(?:auth|login|device)[_-]?code|[?&]code=|session[_-]?id|\bgithub_pat_|\bgh[pousr]_).*$",
                  "[認証情報を含む行を省略]", log)
-    log = re.sub(r"(?i)([a-z]:[\\/]users[\\/]|/home/)[^\\/\s]+", r"\1[ユーザー]", log)
-    return re.sub(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[メール]", log)
+    log = re.sub(r"(?i)([a-z]:[\\/]users[\\/]|/home/)[^\\/\r\n]+", r"\1[ユーザー]", log)
+    log = re.sub(r"(?<![\w.+-])[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[メール]", log)
+    return _tail(log)
 
 
 def photo(path):
@@ -55,24 +69,32 @@ def photo(path):
     return encoded
 
 
+def check_images(images):
+    if len(images) > MAX_IMAGES or sum(map(len, images)) > MAX_TOTAL_BYTES:
+        raise Problem("画像は 5 枚、合計 20 MB までです。")
+
+
 def save(folder, description, log, images):
     if not description.strip():
         raise Problem("何が起きたかを入力してください。")
-    if len(images) > MAX_IMAGES or sum(map(len, images)) > 20 * 1024 * 1024:
-        raise Problem("画像は 5 枚、合計 20 MB までです。")
+    check_images(images)
     if len(log) > 100000 or len(description) > 20000:
         raise Problem("説明は 2 万文字、ログは 10 万文字以内にしてください。")
     body = f"WinHarbor {VERSION}\n\n{description.strip()}\n"
-    with tempfile.NamedTemporaryFile(dir=private_dir(folder), prefix="WinHarbor-", suffix=".zip",
-                                     delete=False) as out:
-        try:
+    path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=private_dir(folder), prefix="WinHarbor-", suffix=".zip",
+                                         delete=False) as out:
+            path = Path(out.name)
             with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr("report.txt", body)
                 if log.strip():
                     archive.writestr("log.txt", log)
                 for n, data in enumerate(images, 1):
-                    archive.writestr(f"image-{n}.png", data)
-        except Exception:
-            Path(out.name).unlink()
-            raise
-    return Path(out.name), body
+                    archive.writestr(f"image-{n}.png", data, compress_type=zipfile.ZIP_STORED)
+    except Exception:
+        # Buffered writes can fail on close even after ZipFile has succeeded.
+        if path is not None:
+            path.unlink(missing_ok=True)
+        raise
+    return path, body

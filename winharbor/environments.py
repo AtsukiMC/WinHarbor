@@ -100,11 +100,8 @@ class Environments:
         return self.store.get("environments", key)
 
     def preferred_runtime(self, db):
-        from .components import entry
-        local = entry(self.store, "wine")
-        row = db.execute("SELECT id FROM runtimes WHERE loader=? AND server=?",
-                         (str(local), str(local.with_name("wineserver")))).fetchone()
-        return row[0] if row else "system"
+        from .components import registered_wine
+        return registered_wine(self.store, db) or "system"
 
     def standard(self, *, db=None, create=False, runtime=None):
         """Resolve and, if requested, reserve one shared 64-bit prefix atomically."""

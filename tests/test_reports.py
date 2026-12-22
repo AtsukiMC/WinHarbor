@@ -1,7 +1,9 @@
 import tempfile
 import unittest
 import zipfile
+from contextlib import contextmanager
 from pathlib import Path
+from unittest.mock import patch
 
 from winharbor import reports
 from winharbor.common import Problem
@@ -27,9 +29,55 @@ class Reports(unittest.TestCase):
         for secret in ("123", "456", "example", "Alice", "abc"):
             self.assertNotIn(secret, clean)
 
+    def test_truncation_drops_the_rest_of_a_credential_line(self):
+        log = "Authorization: " + "x" * reports.MAX_LOG_CHARS + "private\n起動中"
+        clean = reports.redact(log)
+        self.assertNotIn("private", clean)
+        self.assertTrue(clean.endswith("起動中"))
+        self.assertNotIn("private", reports.redact(log.splitlines()[0]))
+
+    def test_user_names_with_spaces_and_authentication_details_are_not_shared(self):
+        log = ("C:\\Users\\Alice Smith\\file.txt\n/home/山田 太郎/file.txt\n"
+               "login_code=318729\ncallback?code=private\nsession-id: abc123\n"
+               "ghp_sample\nhttps://example.net/link\nexit code=255")
+        clean = reports.redact(log)
+        for secret in ("Smith", "太郎", "318729", "private", "abc123", "sample", "example"):
+            self.assertNotIn(secret, clean)
+        self.assertIn("file.txt", clean)
+        self.assertIn("exit code=255", clean)
+
+    def test_long_line_and_repeated_replacements_fit_in_the_preview(self):
+        line = "a" * reports.MAX_LOG_CHARS
+        self.assertEqual(reports.redact(line), line)
+        clean = reports.redact("token\n" * 10000 + "起動中")
+        self.assertLessEqual(len(clean), reports.MAX_LOG_CHARS)
+        self.assertTrue(clean.endswith("起動中"))
+
+    def test_close_failure_removes_only_the_incomplete_archive(self):
+        create = tempfile.NamedTemporaryFile
+
+        @contextmanager
+        def failing_close(**kwargs):
+            with create(**kwargs) as output:
+                yield output
+            raise OSError("disk full")
+
+        with tempfile.TemporaryDirectory() as root:
+            folder = Path(root) / "reports"
+            previous, _ = reports.save(folder, "前回", "", [])
+            with patch.object(tempfile, "NamedTemporaryFile", failing_close), self.assertRaises(OSError):
+                reports.save(folder, "今回", "ログ", [])
+            self.assertEqual([previous], list(folder.iterdir()))
+
     def test_never_follow_links(self):
         with tempfile.TemporaryDirectory() as root:
             link = Path(root) / "screen.png"
             link.symlink_to(Path("docs/images/welcome.png").resolve())
             with self.assertRaises(OSError):
                 reports.photo(link)
+
+    def test_attachment_size_limit_accounts_for_previous_photos(self):
+        with patch.object(reports, "MAX_TOTAL_BYTES", 5):
+            reports.check_images([b"abc", b"de"])
+            with self.assertRaises(Problem):
+                reports.check_images([b"abc", b"de", b"f"])

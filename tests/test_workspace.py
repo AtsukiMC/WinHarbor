@@ -1,5 +1,6 @@
 """Default routing, catalog upgrades, launch profiles and recovery from real installer log shapes."""
 
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -60,6 +61,39 @@ class StandardEnvironment(Case):
             self.assertEqual(old, self.envs.standard(create=True))
             with self.assertRaises(Problem):
                 self.envs.standard(create=True, runtime=managed["id"])
+
+    def test_unregistered_wine_can_be_verified_and_registered_without_downloading(self):
+        loader = components.entry(self.store, "wine")
+        (self.store.paths.data / "components").mkdir(mode=0o700)
+        shutil.copytree(self.tools, loader.parent)
+        (self.home / "version").write_text("11.0")
+        managed = components.register_wine(self.store)
+        self.assertEqual(components.registered_wine(self.store), managed["id"])
+        self.envs.unregister(managed["id"])
+        self.assertTrue(components.installed(self.store, "wine"))
+        self.assertIsNone(components.registered_wine(self.store))
+        with (patch.object(components, "check_platform"),
+              patch.object(components, "fetch", side_effect=AssertionError("unexpected download"))):
+            components.install(self.store, "wine", require_existing=True)
+        new = components.registered_wine(self.store)
+        self.assertNotEqual(managed["id"], new)
+        self.assertEqual(new, self.envs.standard(create=True)["runtime"])
+        loader.with_name("wineserver").unlink()
+        self.assertIsNone(components.registered_wine(self.store))
+
+    def test_missing_cached_wine_never_starts_an_unannounced_download(self):
+        with (patch.object(components, "check_platform"),
+              patch.object(components, "fetch", side_effect=AssertionError("unexpected download")),
+              self.assertRaisesRegex(Problem, "保存済み")):
+            components.install(self.store, "wine", require_existing=True)
+
+    def test_wine_setup_without_i386_explains_what_is_missing(self):
+        ubuntu = {"ID": "ubuntu", "VERSION_ID": "24.04"}
+        with (patch.object(components.platform, "machine", return_value="x86_64"),
+              patch.object(components.platform, "freedesktop_os_release", return_value=ubuntu),
+              patch.object(Path, "is_file", lambda path: path != Path("/lib/ld-linux.so.2")),
+              self.assertRaisesRegex(Problem, "libc6:i386")):
+            components.check_platform("wine")
 
     def test_explicit_choices_and_archive(self):
         first = self.apps.add(self.info)

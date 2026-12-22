@@ -1,7 +1,6 @@
 """Installer choices, signed Win32 package import and post-installation actions."""
 
 import os
-import shutil
 import time
 from pathlib import Path
 
@@ -35,7 +34,8 @@ from .widgets import (
     text,
     toggle,
 )
-from .workspace import amount, available, task
+from .wine import system_available
+from .workspace import amount, available, task, wine_help
 from .xbox import Xbox
 
 
@@ -179,10 +179,12 @@ class Installers:
             current = env["id"]
         field, selected = choice("インストール先", options, current)
         form.append(details(listing(field), title="インストール先を変更"))
-        needs_wine = (not components.installed(self.store, "wine") and not shutil.which("wine")
-                      and available("wine"))
+        needs_wine = not components.registered_wine(self.store) and not system_available()
+        cached_wine = components.installed(self.store, "wine")
         if needs_wine:
-            notice = text(f"新しい環境用に Wine 11（{amount('wine')}）も取得します。")
+            message = ("保存済みの Wine 11 を確認して再登録します。" if cached_wine else
+                       f"新しい環境用に Wine 11（{amount('wine')}）も取得します。")
+            notice = text(message if available("wine") else wine_help())
             def update(*_):
                 notice.set_visible(selected() in ("auto", "separate"))
             field.connect("notify::selected", update)
@@ -199,6 +201,8 @@ class Installers:
         def install():
             target = selected()
             environment = None if target in ("auto", "separate") else target
+            if needs_wine and not environment:
+                components.check_platform("wine")
             form.dismiss.set_label("閉じる")
 
             def prepare(progress):
@@ -206,7 +210,7 @@ class Installers:
                 # unannounced network download. Ask the user to reopen the offer.
                 info = line_setup.prepare(self.store, local=cached, progress=progress)
                 if needs_wine and not environment:
-                    components.install(self.store, "wine", progress=progress)
+                    components.install(self.store, "wine", progress=progress, require_existing=cached_wine)
                 return info
 
             def launch(info):
@@ -347,8 +351,10 @@ class Installers:
         field, selected = choice("追加先", options, defaults.get("id"))
         controls = listing(field)
         use_wine = None
-        if ("auto" in options and available("wine") and not components.installed(self.store, "wine")):
+        cached_wine = components.installed(self.store, "wine")
+        if "auto" in options and available("wine") and not components.registered_wine(self.store):
             use_wine = toggle("新しい環境に Wine 11 を使う", True,
+                              "保存済みの Wine 11 を確認して再登録します。" if cached_wine else
                               f"WineHQ の公式ファイルを取得します（{amount('wine')}）。")
             field.connect("notify::selected", lambda *_: use_wine.set_visible(selected() == "auto"))
             controls.append(use_wine)
@@ -359,10 +365,14 @@ class Installers:
             parts = []
             if needs_signatures:
                 parts.append(f"署名の確認用に osslsigncode（{amount('signatures')}）")
-            if use_wine and selected() == "auto" and use_wine.get_active():
+            wine = use_wine and selected() == "auto" and use_wine.get_active()
+            if wine and not cached_wine:
                 parts.append(f"アプリの起動用に Wine 11（{amount('wine')}）")
-            downloads.set_label("、".join(parts) + "を取得します。")
-            downloads.set_visible(bool(parts))
+            notice = "、".join(parts) + "を取得します。" if parts else ""
+            if wine and cached_wine:
+                notice += "保存済みの Wine 11 を再登録します。"
+            downloads.set_label(notice)
+            downloads.set_visible(bool(notice))
 
         if use_wine:
             use_wine.connect("notify::active", update_downloads)
@@ -379,12 +389,14 @@ class Installers:
         def add():
             target = selected()
             with_wine = target == "auto" and use_wine and use_wine.get_active()
+            if target == "auto" and not with_wine and not system_available() and not components.registered_wine(self.store):
+                raise Problem("詳細設定で Wine 11 の使用をオンにしてください。" if use_wine else wine_help())
 
             def work(progress):
                 if needs_signatures:
                     components.install(self.store, "signatures", progress=progress)
                 if with_wine:
-                    components.install(self.store, "wine", progress=progress)
+                    components.install(self.store, "wine", progress=progress, require_existing=cached_wine)
                 env = None if target == "auto" else target
                 if download:
                     return packages.install_claude(self.store, environment=env, progress=progress)

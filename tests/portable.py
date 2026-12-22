@@ -56,7 +56,8 @@ def main():
     destination = HOME / "展開 先"
     destination.mkdir()
     expected = {"LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/GUIDE.md",
-                "docs/TESTING.md", "docs/ARCHITECTURE.md", "docs/COMPATIBILITY.md", "docs/images/welcome.png",
+                "docs/QUICKSTART.en.md", "docs/TESTING.md", "docs/ARCHITECTURE.md", "docs/COMPATIBILITY.md",
+                "docs/images/welcome.png",
                 "dist/winharbor", "dist/manifest.json", "dist/SHA256SUMS"}
     with tarfile.open(PACKAGE, "r:gz") as tar:
         assert sorted(tar.getnames()) == sorted(f"{TOP}/{path}" for path in expected)

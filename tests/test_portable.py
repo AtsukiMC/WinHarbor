@@ -119,6 +119,36 @@ class Portable(Case):
         self.zip.write_bytes(raw)
         self.assertEqual("文字.exe", self.preview().select().path)
 
+    def test_unflagged_zip_names_are_consistent_from_discovery_to_reuse(self):
+        for encoding, folder in (("utf-8", "日本語アプリ"), ("utf-8", "Café"), ("cp437", "Café"),
+                                 ("cp932", "表計算")):
+            with self.subTest(encoding=encoding, folder=folder):
+                raw_name = folder.encode(encoding)
+                placeholder = "x" * len(raw_name)
+                self.write((placeholder + "/tool.exe", self.binary), (placeholder + "/data.ini", b"settings"),
+                           ("説明書.txt", b"readme"))
+                self.zip.write_bytes(self.zip.read_bytes().replace(placeholder.encode(), raw_name))
+                archive = self.preview()
+                expected = folder + "/tool.exe"
+                self.assertEqual((expected,), archives.program_names(self.zip, archive.identity))
+                self.assertEqual(expected, archive.select().path)
+                app = portable.add(self.store, archive)
+                path = Path(app["path"])
+                self.assertEqual(folder, path.parent.name)
+                self.assertEqual(b"settings", path.with_name("data.ini").read_bytes())
+                self.assertEqual(b"readme", (path.parent.parent / "説明書.txt").read_bytes())
+                self.assertEqual(app, portable.add(self.store, self.preview()))
+
+    def test_invalid_utf8_flag_and_decoded_collisions_are_rejected(self):
+        self.write(("日本.exe", self.binary))
+        self.zip.write_bytes(self.zip.read_bytes().replace("日本".encode(), b"\xff" * 6))
+        with self.assertRaises(Problem):
+            self.preview()
+        self.write(("Cafxx.exe", self.binary), ("café.EXE", self.binary))
+        self.zip.write_bytes(self.zip.read_bytes().replace(b"Cafxx", "Café".encode()))
+        with self.assertRaises(Problem):
+            self.preview()
+
     def test_path_escape_and_ambiguous_names(self):
         for name in ("../a", "/absolute", "a//a", ".\\file", "a/../../x", r"D:\a", r"\\host\file",
                      "saved.exe:ads", "NUL.txt", "CONIN$", "ConOut$.log", "Lpt¹", "NUL .txt", "COM².ini",

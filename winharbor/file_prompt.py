@@ -23,7 +23,7 @@ from .widgets import (
     toggle,
 )
 from .wine import system_available
-from .workspace import amount, available, task
+from .workspace import amount, available, task, wine_help
 
 
 def game_switch(store, enabled):
@@ -56,7 +56,8 @@ class LaunchSettings:
         selector, self.target = self._environment(env, game)
         self.directx = game_switch(app.store, game or bool(registered and registered["game"]))
         self.needs_directx = not components.installed(app.store, "directx")
-        self.local_wine = components.installed(self.app.store, "wine")
+        self.cached_wine = components.installed(app.store, "wine")
+        self.local_wine = components.registered_wine(app.store)
         self.has_wine = self.local_wine or system_available()
         self.wine = self._wine_option(game)
         self.preparation = text("")
@@ -78,14 +79,14 @@ class LaunchSettings:
         app, target = self.app, self.target()
         game, wine = self.directx.get_active(), self.needs_wine()
         if (run and target in ("auto", "separate") and not wine
-                and not components.installed(app.store, "wine") and not system_available()):
+                and not components.registered_wine(app.store) and not system_available()):
             raise Problem(self._wine_help())
 
         def install(progress):
             if game:
                 components.check_platform("directx")
             if wine:
-                components.install(app.store, "wine", progress=progress)
+                components.install(app.store, "wine", progress=progress, require_existing=self.cached_wine)
             if game:
                 prepare_graphics(app, target, progress)
 
@@ -116,8 +117,9 @@ class LaunchSettings:
     def _wine_option(self, game):
         if self.local_wine or not available("wine"):
             return None
-        return toggle("新しい環境で Wine 11 を使用", game or not self.has_wine,
-                      f"WineHQ から {amount('wine')} を取得し、今後作る環境で使用します。")
+        detail = ("保存済みの Wine 11 を確認して再登録します。" if self.cached_wine else
+                  f"WineHQ から {amount('wine')} を取得し、今後作る環境で使用します。")
+        return toggle("新しい環境で Wine 11 を使用", game or not self.has_wine, detail)
 
     def _toggle_directx(self, *_):
         if self.wine and self.directx.get_active():
@@ -130,8 +132,7 @@ class LaunchSettings:
     def _wine_help(self):
         if self.wine:
             return "起動には Wine が必要です。「詳細設定」で Wine 11 の使用をオンにしてください。"
-        return ("このパソコンでは Wine を自動で準備できません。"
-                "お使いの Linux に Wine と wineserver をインストールしてください。")
+        return wine_help()
 
     def _update_summary(self, *_):
         target = self.target()
@@ -150,12 +151,15 @@ class LaunchSettings:
         self.preparation.set_label(message)
         self.preparation.set_visible(bool(message))
         parts = []
-        if self.needs_wine():
+        if self.needs_wine() and not self.cached_wine:
             parts.append(f"WineHQ の Wine 11（{amount('wine')}）")
         if self.needs_directx and self.directx.get_active():
             parts.append(f"ゲーム用 DirectX（{amount('directx')}）")
-        self.downloads.set_label("と".join(parts) + "をダウンロードします。" if parts else "")
-        self.downloads.set_visible(bool(parts))
+        notice = "と".join(parts) + "をダウンロードします。" if parts else ""
+        if self.needs_wine() and self.cached_wine:
+            notice += "保存済みの Wine 11 を再登録します。"
+        self.downloads.set_label(notice)
+        self.downloads.set_visible(bool(notice))
 
 
 class FilePrompt(Form):

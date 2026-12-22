@@ -270,17 +270,17 @@ class Jobs:
             return processes.present(item, prefix)
 
     def present_existing(self, app):
-        """Reuse the newest matching launch for an application-menu click without documents."""
+        """Prefer the newest visible window; a later launcher may have no window of its own."""
         for job in self.list(active=True, environment=app["environment"]):
             if (job["kind"] == "exe" and job["phase"] == "running"
                     and job["app"] == app["id"] and job["path"] == app["path"]):
                 try:
-                    return self.present(job["id"])
+                    if self.present(job["id"]):
+                        return True
                 except Problem:
                     # A normal exit may win the race between listing and activation.
                     if self.get(job["id"])["phase"] == "running":
                         raise
-                    return False
         return False
 
     def stop(self, key, *, force=False):
@@ -299,10 +299,11 @@ class Jobs:
         latest = {}
         for item in recent:
             latest.setdefault((item["app"], item["path"], item["environment"]), item)
-        # A nonzero parent exit is already known while another program
-        # keeps the prefix busy. Expose the log without ending supervision.
+        # Some installers report a confirmed rollback despite returning zero.
+        # Show it even while another program keeps the shared prefix busy.
         return {key: job if details else (job["id"], job["code"]) for key, job in latest.items()
-                if job["phase"] in ("failed", "lost") or (job["phase"] == "draining" and job["code"])}
+                if job["phase"] in ("failed", "lost")
+                or (job["phase"] == "draining" and (job["code"] or job["error"]))}
 
     def list(self, *, active=False, environment=None, dependencies=False, limit=100):
         conditions, params = [], []
@@ -328,14 +329,24 @@ class Jobs:
             return decode_log(f.read(MAX_LOG + 65536))
 
     def report(self, key):
-        row = self.store.get("jobs", key)
-        output = self._read(key)
-        prefix = self.store.paths.prefix(row["environment"])
-        advice = explain(output, failed=bool(row["code"] or row["error"]), prefix=prefix, path=row["path"],
-                         code=row["code"], fingerprint=row["fingerprint"])
-        if not advice and not row["error"]:
-            advice = diskmark.measurement_note(output, row["code"], row["fingerprint"])
-        return {"id": key, "phase": row["phase"], "code": row["code"], "message": advice or row["error"],
+        row = self.get(key)
+        try:
+            output = self._read(key)
+        except FileNotFoundError:
+            # A lost worker may have lost its log too. Keep the catalog's
+            # interruption notice available to diagnose, even without output.
+            if row["phase"] != "lost":
+                raise
+            output = ""
+        message = row["error"]
+        # An interrupted supervisor isn't proof that the program failed.
+        if row["phase"] != "lost":
+            prefix = self.store.paths.prefix(row["environment"])
+            message = explain(output, failed=bool(row["code"] or message), prefix=prefix, path=row["path"],
+                              code=row["code"], fingerprint=row["fingerprint"]) or message
+            if not message:
+                message = diskmark.measurement_note(output, row["code"], row["fingerprint"])
+        return {"id": key, "phase": row["phase"], "code": row["code"], "message": message,
                 "output": output}
 
     def log(self, key):

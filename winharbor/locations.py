@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from . import drives
-from .common import Problem, checked_id, file_identity, unprivileged
+from .common import Problem, checked_id, file_identity, unprivileged, xdg
 
 KNOWN_FOLDERS = (
     ("Desktop", "デスクトップ"), ("Documents", "ドキュメント"), ("Downloads", "ダウンロード"),
@@ -14,6 +14,32 @@ KNOWN_FOLDERS = (
 )
 INVALID = re.compile(r'[/<>:"\\|?*\x00-\x1f]')
 RESERVED = re.compile(r"(?i)(?:con|prn|aux|nul|conin\$|conout\$|(?:com|lpt)[1-9¹²³]) *(?:\..*)?")
+
+
+def download_folder():
+    """Use the desktop's localized path without executing user-dirs.dirs as a shell script."""
+    try:
+        from gi.repository import GLib
+    except ImportError:
+        return None
+    if Path(GLib.get_user_config_dir()) != xdg("XDG_CONFIG_HOME", ".config"):
+        return None
+    value = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD)
+    return Path(value) if value and Path(value).is_absolute() else None
+
+
+def shared_folder(folder):
+    """Never treat the user's entire download area as a single application's assets."""
+    home = Path.home().resolve()
+    if folder in (home, Path("/"), Path("/tmp"), home / "Downloads", home / "ダウンロード"):
+        return True
+    configured = download_folder()
+    if configured is None:
+        return False
+    try:
+        return folder == configured or folder.samefile(configured)
+    except OSError:
+        return False
 
 
 def profile_path(prefix):

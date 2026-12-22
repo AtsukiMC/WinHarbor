@@ -87,9 +87,9 @@ def label(value):
 
 def arguments(values):
     if (not isinstance(values, (tuple, list))
-            or any(not isinstance(v, str) or "\0" in v for v in values)
+            or any(not isinstance(v, str) or re.search(r"[\0\ud800-\udfff]", v) for v in values)
             or sum(len(v.encode("utf-16le")) + 2 for v in values) > 64000):
-        raise Problem("引数には NUL を含まない文字列の配列（合計約 32000 文字以内）を指定してください。")
+        raise Problem("引数には NUL や不正な文字を含まない文字列の配列（合計約 32000 文字以内）を指定してください。")
     return list(values)
 
 

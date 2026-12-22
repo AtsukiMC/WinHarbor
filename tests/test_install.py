@@ -424,6 +424,20 @@ class Installation(Case):
         self.assertNotIn("MimeType=", entry)
         self.assertEqual(before, self.config.read_bytes())
 
+    def test_damaged_preferences_cannot_enable_quick_launch_on_update(self):
+        self.command("install", "--open-with", "--no-quick-open")
+        before = {path: path.read_bytes() for path in self.paths.values()}
+        record = self.store.paths.data / "installation.json"
+        settings = json.loads(record.read_text())
+        for value in (b"{", b"[" * 1200, b"\xff", json.dumps(dict(settings, quick="false")).encode(),
+                      json.dumps(dict(settings, advertise=1)).encode()):
+            with self.subTest(value=value[:30]):
+                record.write_bytes(value)
+                result = self.command("install", fail=True)
+                self.assertNotIn("Traceback", result.stderr)
+                self.assertEqual(record.read_bytes(), value)
+                self.assertEqual({path: path.read_bytes() for path in self.paths.values()}, before)
+
     def test_does_not_replace_unowned_program(self):
         path = self.paths["program"]
         path.parent.mkdir(parents=True)
@@ -491,7 +505,7 @@ class Installation(Case):
     def test_release_content_modes_and_manifest(self):
         top = f"WinHarbor-{VERSION}"
         package = ARCHIVE.parent / f"{top}-linux-x86_64.tar.gz"
-        docs = {"LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/GUIDE.md",
+        docs = {"LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/QUICKSTART.en.md", "docs/GUIDE.md",
                 "docs/ARCHITECTURE.md", "docs/COMPATIBILITY.md", "docs/TESTING.md", "docs/images/welcome.png"}
         files = docs | {"dist/winharbor", "dist/manifest.json", "dist/SHA256SUMS"}
         with tarfile.open(package, "r:gz") as archive:

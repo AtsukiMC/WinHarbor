@@ -16,6 +16,7 @@ from .widgets import (
     text,
     toggle,
 )
+from .wine import system_available
 
 NOTES = {
     "noto": "日本語が「□」と表示されるときに使います。Linux のフォント設定は変更しません。",
@@ -45,6 +46,17 @@ def available(key):
         return True
     except (OSError, Problem):
         return False
+
+
+def wine_help():
+    reason = ""
+    try:
+        components.check_platform("wine")
+    except Problem as exc:
+        reason = str(exc)
+    except OSError:
+        reason = "OS の情報を確認できません。"
+    return (reason or "このパソコンでは自動で準備できません。") + "Wine と wineserver を手動で導入する方法もあります。"
 
 
 def task(app, form, message, compute, done):
@@ -140,11 +152,14 @@ class Workspace:
         options = {}
         if default["mode"] == "auto":
             runtimes = self.dialogs.runtime_options()
-            local = components.entry(self.store, "wine")
-            recommended = next((r["id"] for r in self.envs.runtimes() if r["loader"] == str(local)), None)
+            recommended = components.registered_wine(self.store)
+            cached = components.installed(self.store, "wine")
             if not recommended and available("wine"):
                 recommended = "install"
-                runtimes = {"install": f"Wine 11.0（{amount('wine')}）", **runtimes}
+                note = "再登録" if cached else amount("wine")
+                runtimes = {"install": f"Wine 11.0（{note}）", **runtimes}
+            elif not recommended and not system_available():
+                form.append(text(wine_help(), "warning"))
             field, rt = choice("Windows 11 互換", runtimes, recommended)
             field.set_use_subtitle(True)
             controls.append(field)
@@ -163,12 +178,16 @@ class Workspace:
 
         def prepare():
             runtime = rt()
+            if default["mode"] == "auto" and runtime == "system" and not system_available():
+                if available("wine"):
+                    raise Problem("Wine が見つかりません。Wine 11.0 を選択してください。")
+                raise Problem(wine_help())
             extras = [key for key, switch in options.items() if switch.get_active()]
 
             def work(progress):
                 key = runtime
                 if runtime == "install":
-                    components.install(self.store, "wine", progress=progress)
+                    components.install(self.store, "wine", progress=progress, require_existing=cached)
                     key = components.register_wine(self.store)["id"]
                 for extra in extras:
                     components.install(self.store, extra, progress=progress)
@@ -301,7 +320,8 @@ class Workspace:
                 after()
 
         def start():
-            task(self.app, form, "確認中…", lambda progress: components.install(self.store, key, progress=progress), done)
+            task(self.app, form, "確認中…", lambda progress: components.install(
+                self.store, key, progress=progress, require_existing=installed), done)
         form.submit("確認" if installed else "準備する", start)
         form.present()
 
@@ -322,8 +342,7 @@ class Workspace:
                 continue
             title = "確認" if item["installed"] else "準備"
             detail = item["phase"] if item["installed"] else f"未導入  ·  {amount(key)}"
-            if key == "wine" and item["installed"] and not any(
-                    r["loader"] == item["path"] for r in self.envs.runtimes()):
+            if key == "wine" and item["installed"] and not components.registered_wine(self.store):
                 title, detail = "再登録", "ファイルあり  ·  未登録"
             control = button(title, self.app.guard(lambda k=key: self.component(k)))
             view.append(row(item["name"], detail, controls=(control,)))

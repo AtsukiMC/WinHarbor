@@ -4,7 +4,10 @@ import hashlib
 import json
 import os
 import platform
+from io import BytesIO
 from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request
 
 from support import ARCHIVE, Case
 
@@ -24,6 +27,50 @@ class Updates(Case):
     def setUp(self):
         super().setUp()
         os.environ["PATH"] = "/usr/bin:/bin"
+
+    def test_public_release_updates_without_gh_or_credentials(self):
+        data = ARCHIVE.read_bytes()
+        result = metadata(data)
+        with (patch.object(updates, "VERSION", "2.9.6"),
+              patch.object(updates, "GH", "/missing/gh"),
+              patch.object(updates, "_authenticated", side_effect=AssertionError("used credentials")),
+              patch.object(updates, "build_opener") as opener):
+            opener.return_value.open.side_effect = [BytesIO(json.dumps(result).encode()), BytesIO(data)]
+            updates.apply(updates.select(result), self.jobs)
+            for call, endpoint in zip(opener.return_value.open.call_args_list, ("latest", "assets/42"), strict=True):
+                request, = call.args
+                self.assertEqual(request.full_url, f"https://api.github.com/repos/AtsukiMC/WinHarbor/releases/{endpoint}")
+                self.assertFalse(request.has_header("Authorization"))
+        self.assertEqual(desktop.destinations()["program"].read_bytes(), data)
+
+    def test_only_access_errors_allow_authenticated_retry(self):
+        with (patch.object(updates, "GH", "/usr/bin/python3"),
+              patch.object(updates, "build_opener") as opener,
+              patch.object(updates, "_authenticated", return_value=b"private") as authenticated):
+            op = opener.return_value.open
+            op.side_effect = HTTPError("https://api.github.com", 404, "not found", {}, None)
+            self.assertEqual(updates._github("latest", limit=7), b"private")
+            authenticated.assert_called_once_with("repos/AtsukiMC/WinHarbor/releases/latest",
+                                                  "application/vnd.github+json", 20, 7)
+            authenticated.reset_mock()
+            op.side_effect = [TimeoutError(), HTTPError("https://api.github.com", 500, "error", {}, None),
+                              BytesIO(b"oversize")]
+            for _ in range(3):
+                with self.assertRaises(Problem):
+                    updates._github("latest", limit=7)
+            authenticated.assert_not_called()
+
+    def test_asset_redirects_are_limited_to_github_storage(self):
+        redirect = updates._AssetRedirect()
+        req = Request("https://api.github.com/", headers={"Accept": "application/octet-stream"})
+        url = "https://release-assets.githubusercontent.com/asset"
+        self.assertEqual(redirect.redirect_request(req, None, 302, "", {}, url).full_url, url)
+        for target in ("http://release-assets.githubusercontent.com/asset", url.replace(".com", ".com.invalid"),
+                       "https://other.example/asset", "https://user@objects.githubusercontent.com/asset"):
+            with self.assertRaises(Problem):
+                redirect.redirect_request(req, None, 302, "", {}, target)
+        with self.assertRaises(Problem):
+            redirect.redirect_request(Request("https://api.github.com/"), None, 302, "", {}, url)
 
     def test_release_selection(self):
         data = metadata(b"example")

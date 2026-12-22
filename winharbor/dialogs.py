@@ -300,7 +300,7 @@ class Dialogs:
     def quick_start(self, info, *, installer):
         """The file manager already selected the file. Prompt only when a decision remains."""
         env, record = self.apps.suggest(info)
-        if not env and not system_available() and not components.installed(self.store, "wine"):
+        if not env and not system_available() and not components.registered_wine(self.store):
             self.open_file(info, installer=installer)
             return
         form = self.form("アプリの起動", height=225, width=450)

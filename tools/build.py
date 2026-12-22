@@ -18,7 +18,7 @@ METADATA = runpy.run_path(str(BASE / "winharbor/__init__.py"))
 RELEASE = "WinHarbor-" + METADATA["VERSION"]
 TARGET = f"linux-{platform.machine()}"
 PACKAGE = f"{RELEASE}-{TARGET}.tar.gz"
-DOCS = ("LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/GUIDE.md",
+DOCS = ("LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/QUICKSTART.en.md", "docs/GUIDE.md",
         "docs/ARCHITECTURE.md", "docs/COMPATIBILITY.md", "docs/TESTING.md", "docs/images/welcome.png")
 MODULES = (
     "__init__", "apps", "archives", "associations", "browser", "chooser", "claude_links", "cli", "common", "components", "desktop",
@@ -118,6 +118,8 @@ def main():
                          "gameMode": ["Wine >= 11", "zstd", "Vulkan", "DXVK", "vkd3d-proton"],
                          "temporaryDllMounts": ["bubblewrap", "user namespaces"],
                          "documentShortcuts": ["desktop-file-utils"],
+                         "documentBadges": ["Nautilus 4", "python3-nautilus >= 4.0"],
+                         "privateUpdates": ["gh"],
                          "fileChooser": ["PyGObject", "GIO", "desktop-file-utils"],
                          "japanese": ["fontconfig", "Noto CJK or IPA fonts"],
                          "heroic": ["Heroic Games Launcher (native or Flatpak)"],

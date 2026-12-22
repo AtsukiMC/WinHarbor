@@ -55,7 +55,7 @@ class Archive:
         raise Problem("選択された実行ファイルは ZIP 内の候補にありません。")
 
 
-def _limit_directory(stream, size, *, discovery=False):
+def _directory_encoding(stream, size, *, discovery=False):
     # ZipFile reads and materializes the entire central directory on construction.
     # Limit it first, including the actual number of entries, even for a forged count.
     if size > MAX_COMPRESSED:
@@ -79,12 +79,31 @@ def _limit_directory(stream, size, *, discovery=False):
     stream.seek(offset)
     directory = stream.read(length)
     cursor = 0
+    unmarked = []
     for _ in range(total):
         if directory[cursor:cursor + 4] != b"PK\x01\x02":
             raise Problem("ZIP のファイル一覧を読み取れません。")
-        cursor += 46 + sum(struct.unpack_from("<HHH", directory, cursor + 28))
+        flags, = struct.unpack_from("<H", directory, cursor + 8)
+        name_size, extra, note = struct.unpack_from("<HHH", directory, cursor + 28)
+        cursor += 46
+        if not flags & 0x800:
+            name = directory[cursor:cursor + name_size]
+            if not name.isascii():
+                unmarked.append(name)
+        cursor += name_size + extra + note
     if cursor != length or len(directory) != length:
         raise Problem("ZIP のファイル一覧の件数が一致しません。")
+    # Choose one encoding for the whole archive. Guessing per file could
+    # split a program and its resources across differently named folders.
+    # zipfile always decodes explicitly marked names as UTF-8.
+    for encoding in ("utf-8", "cp932"):
+        try:
+            for name in unmarked:
+                name.decode(encoding)
+            return encoding
+        except UnicodeDecodeError:
+            continue
+    return "cp437"
 
 
 @contextmanager
@@ -97,9 +116,8 @@ def _source(path, expected=None, *, discovery=False):
         if not stat.S_ISREG(info.st_mode) or (expected and identity != expected):
             raise Problem(_CHANGED)
         try:
-            _limit_directory(stream, info.st_size, discovery=discovery)
-            # A ZIP's UTF-8 flag takes priority. Older Japanese Windows tools used CP932.
-            with zipfile.ZipFile(stream, metadata_encoding="cp932") as archive:
+            encoding = _directory_encoding(stream, info.st_size, discovery=discovery)
+            with zipfile.ZipFile(stream, metadata_encoding=encoding) as archive:
                 yield stream, archive, identity
         except (zipfile.BadZipFile, UnicodeError, NotImplementedError, zlib.error,
                 struct.error, EOFError, ValueError) as exc:
