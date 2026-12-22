@@ -59,7 +59,7 @@ def choose(path, label, stem, *, quick=False):
             return zip_preview(path, "dolphin")
         if quick:
             return direct_launch(path)
-        wait(lambda: visible("Windows ファイルを開く"))
+        wait(lambda: visible("Windows アプリを開く"))
         wait(lambda: find(Atspi.get_desktop(0), str(path), "label"))
         wait(lambda: find(Atspi.get_desktop(0), label, "push button"))
         time.sleep(0.3)

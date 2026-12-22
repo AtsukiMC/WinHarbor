@@ -92,7 +92,7 @@ def workflow():
     yield from wait(lambda: not chooser.status.get_visible())
     yield 200
     shot("choose-first", chooser)
-    yield from pick_from_gtk(program, chooser, "この PC から選ぶ…", "Windows ファイルを開く")
+    yield from pick_from_gtk(program, chooser, "この PC から選ぶ…", "Windows アプリを開く")
     form = dialog()
     offer = first(form, Adw.SwitchRow, OFFER)
     check("The initial review grants nothing and only suggests the chosen .txt format",

@@ -412,7 +412,7 @@ class Dialogs:
         share = toggle("同じフォルダー以下のアプリと環境を共有", bool(app["folder"]),
                        "未登録の補助アプリなどに適用します。アプリ専用フォルダーで使用してください。")
         trust = toggle("ファイルを開くときの確認を省略", False,
-                       "設定を変更して保存すると確認が再び有効になります。")
+                       "保存時に以前の許可が取り消されます。確認を省くには、もう一度オンにしてください。")
         game = game_switch(self.store, bool(app["game"]))
         def update_game(*_):
             game.set_visible(Path(path.get_text()).suffix.lower() == ".exe")

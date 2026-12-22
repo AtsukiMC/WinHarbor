@@ -95,7 +95,7 @@ def stamp(job):
 
 
 def job_subtitle(job):
-    code = f' ・ 異常終了（コード {job["code"]}）' if job["code"] is not None else ""
+    code = f' ・ 終了値 {job["code"]}' if job["code"] is not None else ""
     phase = phase_label(job)
     if job["phase"] == "running":
         code = ""  # The launcher can exit before its replacement window.
@@ -866,7 +866,7 @@ class Harbor(Adw.Application):
         elif (not running and app["path"] not in self.incompatible
               and (failure := failures.get((app["id"], app["path"], app["environment"])))):
             if diskmark.possible_window_close(failure):
-                subtitle = "前回は正常に終了しませんでした"
+                subtitle = f'前回の終了値 {failure["code"]}'
                 action, icon = "ログを表示", Page.LOGS.icon_name
             else:
                 subtitle = ("前回の実行でエラーが記録されました" if failure["code"]
