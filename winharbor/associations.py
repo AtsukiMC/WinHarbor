@@ -6,10 +6,17 @@ import stat
 from pathlib import Path
 
 from . import documents
-from .common import Problem
+from .common import Problem, xdg
+
+EMPTY_FILE = "application/x-zerosize"
 
 
 def _preference_paths(glib):
+    # GLib caches these paths on first use. Never treat another profile's
+    # defaults as permission to advertise new types in the current profile.
+    if (Path(glib.get_user_config_dir()) != xdg("XDG_CONFIG_HOME", ".config")
+            or Path(glib.get_user_data_dir()) != xdg("XDG_DATA_HOME", ".local/share")):
+        return
     # A desktop-specific list may override the general one. GIO below
     # determines precedence and checks whether the chosen app is installed.
     names = [name.lower() + "-mimeapps.list"
@@ -57,11 +64,26 @@ def chooser_types():
     The entry can still be found in All Applications for other file types.
     No paths, names or arbitrary strings from the config go into Exec or MimeType.
     """
+    allowed = {mime for mimes in documents.EXACT_TYPES.values() for mime in mimes}
+    return _with_defaults(allowed | {EMPTY_FILE})
+
+
+def shortcut_types(group):
+    # GIO cannot distinguish an empty .txt from any other empty file.
+    # Advertise the editor, but keep the extension check in Selection.authorized.
+    types = documents.mime_types(group)
+    if documents.covers(documents.groups(group), ".txt") and _with_defaults({EMPTY_FILE}, optional=True):
+        types += EMPTY_FILE + ";"
+    return types
+
+
+def _with_defaults(allowed, *, optional=False):
     try:
         from gi.repository import Gio, GLib
     except ImportError as exc:
+        if optional:
+            return ()
         raise Problem("Windows アプリを選ぶには PyGObject（python3-gi）が必要です。") from exc
-    allowed = {mime for mimes in documents.EXACT_TYPES.values() for mime in mimes}
     declared = _declared_defaults(_preference_paths(GLib), allowed)
     selected = []
     for mime, handlers in sorted(declared.items()):

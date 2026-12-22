@@ -185,6 +185,39 @@ class ChooserInstallation(Case):
         self.assertEqual(before, self.config.read_bytes())
         self.assertTrue(self.baseline.exists())
 
+    def test_empty_file_recommends_chooser_and_text_editor_without_changing_default(self):
+        mime = "application/x-zerosize"
+        self.command("install", "--open-with", "--choose-files")
+        self.command("app", "add", self.exe, "--documents", ".txt")
+        editor, = self.entry.parent.glob("*.App*.desktop")
+        self.assertNotIn(mime, editor.read_text())
+        self.config.write_text(f"[Default Applications]\n{mime}=baseline.desktop;\n")
+        before = self.config.read_bytes()
+        self.command("install", "--open-with", "--choose-files")
+        self.assertIn(f"MimeType={mime};", self.helper.read_text())
+        self.assertNotIn(mime, self.entry.read_text())
+        self.assertNotIn(mime, documents.mime_types(".txt"))
+        query = (
+            "from gi.repository import Gio; "
+            f"mime = '{mime}'; "
+            "print(Gio.AppInfo.get_default_for_type(mime, False).get_id()); "
+            "print(*(app.get_id() for app in Gio.AppInfo.get_recommended_for_type(mime)))"
+        )
+        current, *choices = subprocess.check_output(
+            ["/usr/bin/python3", "-I", "-c", query], text=True, timeout=8).split()
+        self.assertEqual(self.baseline.name, current)
+        self.assertIn(self.helper.name, choices)
+        self.assertIn(editor.name, choices)
+        self.assertIn("MimeType=text/plain;application/x-zerosize;", editor.read_text())
+        empty = self.home / "empty.png"
+        empty.touch()
+        with self.assertRaises(Problem):
+            documents.selected_file(".txt", empty)
+        with patch.object(associations, "_with_defaults") as lookup:
+            self.assertEqual("image/png;", associations.shortcut_types(".png"))
+            lookup.assert_not_called()
+        self.assertEqual(before, self.config.read_bytes())
+
     def test_document_chooser_does_not_require_auto_starting_windows_programs(self):
         self.command("install", "--choose-files")
         self.command("install")

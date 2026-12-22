@@ -91,6 +91,8 @@ def prepare():
         setup()
     baseline = ENTRY.parent / "test.baseline.desktop"
     types = ["text/plain", "text/markdown", "image/png", "image/jpeg", "application/pdf"]
+    if MODE == "choose-dual":
+        types.append("application/x-zerosize")
     baseline.write_text(baseline.read_text().replace("MimeType=", "MimeType=" + ";".join(types) + ";"))
     explicit = [key for key in types if not ONCE or key != MIME]
     CONFIG.write_text(CONFIG.read_text() + "".join(f"{key}={baseline.name};\n" for key in explicit))
@@ -421,7 +423,9 @@ def two_apps(first, second, baseline):
     entry, = [file for file in ENTRY.parent.glob("*.App*.desktop") if file != editor_entry]
     command("desktop-file-validate", entry)
     assert "Name=" + item["name"] + "\n" in entry.read_text()
-    assert "MimeType=text/plain;\n" in entry.read_text()
+    assert "MimeType=text/plain;application/x-zerosize;\n" in entry.read_text()
+    assert all(file.name in command("gio", "mime", "application/x-zerosize") for file in (entry, editor_entry))
+    assert "test.baseline.desktop" in default("application/x-zerosize")
     assert all(file.name in command("gio", "mime", MIME) for file in (entry, editor_entry))
     assert "test.baseline.desktop" in default(MIME) and CONFIG.read_bytes() == baseline
     assert len(cli("env", "list")) == 1
