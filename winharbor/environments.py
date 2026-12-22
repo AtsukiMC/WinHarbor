@@ -276,8 +276,8 @@ class Environments:
                            "(SELECT 'skip-links:' || id FROM apps WHERE environment=?)", (env["id"],))
                 for kind in ("hidden-program", "drive"):
                     db.execute("DELETE FROM preferences WHERE key GLOB ?", (kind + ":" + env["id"] + ":*",))
-                db.execute("DELETE FROM preferences WHERE key IN (?, ?)",
-                           ("home:" + env["id"], "fonts:" + env["id"]))
+                db.execute("DELETE FROM preferences WHERE key IN (?, ?, ?)",
+                           ("home:" + env["id"], "fonts:" + env["id"], "resolve-cuda:" + env["id"]))
                 self._menu(db, env, remove=True)
             if path:
                 shutil.rmtree(path)

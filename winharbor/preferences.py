@@ -2,9 +2,21 @@
 
 from pathlib import Path
 
-from . import VERSION, browser, desktop, downloads, packages
+from . import VERSION, browser, desktop, downloads, packages, report_view, updates
 from .common import Problem
-from .widgets import Form, GLib, alert, box, button, choice, listing, row, text, toggle
+from .widgets import (
+    Form,
+    GLib,
+    Gtk,
+    alert,
+    box,
+    button,
+    choice,
+    listing,
+    row,
+    text,
+    toggle,
+)
 from .workspace import task
 
 
@@ -95,9 +107,50 @@ class Preferences:
 
     def about(self):
         info = box(text("WinHarbor " + VERSION, "dim-label", "caption", hexpand=True), horizontal=True)
+        info.append(button("更新を確認", self.app.guard(self.check_updates)))
+        report = button("問題を報告", self.app.guard(lambda: report_view.show(self.app, self.app.window)),
+                        "dialog-warning-symbolic")
         if desktop.advertisement(self.store) is not None:
             info.append(button("アンインストール", self.app.guard(self.uninstall), style="flat"))
-        return info
+        return box(report, info)
+
+    def check_updates(self):
+        form = Form(self.app, self.app.window, "WinHarbor の更新", width=450, height=250)
+        form.dismiss.set_label("閉じる")
+        form.append(text(f"現在のバージョン　{VERSION}", "heading"))
+
+        def finished(_):
+            form.submit_button.set_visible(False)
+            form.dismiss.set_label("WinHarbor を終了")
+            form.append(text("更新が完了しました。アプリメニューから開き直すと新版を使えます。"))
+            form.connect("close-request", lambda *_: self.app.quit())
+
+        def ready(release):
+            if not release:
+                form.append(text("利用できる更新はありません。"))
+                return
+            form.append(text(f"バージョン {release.version} に更新できます。"),
+                        text("このアカウントのアプリメニューに新版をインストールします。"
+                             "設定は引き継がれます。システムのパッケージは変更しません。"))
+
+            def install():
+                form.set_deletable(False)
+                form.dismiss.set_sensitive(False)
+
+                def restore(*_):
+                    if not form.spinner.get_spinning():
+                        form.set_deletable(True)
+                        form.dismiss.set_sensitive(True)
+
+                form.spinner.connect("notify::spinning", restore)
+                task(self.app, form, "更新を取得して確認中…", lambda _: updates.apply(release, self.app.jobs), finished)
+
+            form.submit("更新する", install)
+
+        form.append(Gtk.LinkButton.new_with_label(
+            f"https://github.com/{updates.REPOSITORY}/releases/latest", "ブラウザーで配布ページを開く"))
+        form.present()
+        task(self.app, form, "GitHub で更新を確認中…", lambda _: updates.latest(), ready)
 
     def uninstall(self):
         def remove():

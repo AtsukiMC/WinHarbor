@@ -26,7 +26,7 @@ MODULES = (
     "environments", "file_prompt", "file_support", "folder_view", "fonts", "game_files", "game_scan", "games", "graphics",
     "heroic", "icons", "installers", "inventory", "jobs", "line_setup", "locations", "mimeapps", "packages",
     "pc", "pe_resources", "play", "portable", "portable_view", "portal", "preferences", "processes",
-    "protocols", "redistributables", "registry", "start_menu", "steam_runtime", "store", "ui", "widgets",
+    "protocols", "redistributables", "registry", "report_view", "reports", "resolve", "start_menu", "steam_runtime", "store", "ui", "updates", "widgets",
     "wine", "wine_mono", "workers", "workspace", "xbox",
 )
 ASSETS = ("Play.cmd", "Xbox.cmd", "icon.svg", "program.svg", "style.css", "winharbor.desktop.in")
@@ -41,22 +41,25 @@ def zipapp(output):
         os.environ.get("CC", "cc"), "-Os", "-s", "-Wall", "-Wextra", "-Werror",
         "-fPIE", "-pie", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
         "-Wl,-z,relro,-z,now", str(BASE / "tools/launcher.c"), str(BASE / "tools/windows.c"),
-        "-lX11", "-o", output,
+        str(BASE / "tools/presentation.c"), "-lX11", "-o", output,
     ], check=True)
     with output.open("rb") as program:
         if program.read(4) != b"\x7fELF":
             raise RuntimeError("The desktop launcher must be a Linux ELF executable")
-    adapter = output.parent / "diskmark.so"
+    adapters = {}
     if platform.machine() == "x86_64":
-        subprocess.run([
-            os.environ.get("CC", "cc"), "-O2", "-s", "-Wall", "-Wextra", "-Werror",
-            "-fPIC", "-shared", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
-            "-Wl,-z,relro,-z,now", str(BASE / "tools/diskmark.c"), "-o", adapter,
-        ], check=True)
-        files.append("winharbor/assets/diskmark.so")
+        for name in ("diskmark", "resolve"):
+            adapter = output.parent / f"{name}.so"
+            subprocess.run([
+                os.environ.get("CC", "cc"), "-O2", "-s", "-Wall", "-Wextra", "-Werror",
+                "-fPIC", "-shared", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
+                "-Wl,-z,relro,-z,now", str(BASE / f"tools/{name}.c"), "-o", adapter,
+            ], check=True)
+            adapters[f"winharbor/assets/{adapter.name}"] = adapter
+        files.extend(adapters)
     with zipfile.ZipFile(output, "a") as archive:
         for name in sorted(files):
-            content = (adapter if name == "winharbor/assets/diskmark.so" else BASE / name).read_bytes()
+            content = adapters.get(name, BASE / name).read_bytes()
             if name.endswith(".py"):
                 compile(content, name, "exec")
             archive.writestr(zipfile.ZipInfo(name), content, compress_type=zipfile.ZIP_DEFLATED)

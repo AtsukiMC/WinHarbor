@@ -121,3 +121,35 @@ def menu_icon(path):
             or any(value > 4 for value in rows[::stride])):
         return
     return PNG[:8] + _chunk(b"IHDR", header) + _chunk(b"IDAT", zlib.compress(rows, 2)) + _chunk(b"IEND", b"")
+
+
+def window_pixels(path):
+    """Convert the same validated menu artwork to EWMH's native ARGB words."""
+    import array
+
+    import gi
+    gi.require_version("GdkPixbuf", "2.0")
+    from gi.repository import GdkPixbuf, GLib
+
+    data = menu_icon(path)
+    if not data:
+        return None
+    loader = GdkPixbuf.PixbufLoader.new_with_type("png")
+    loader.set_size(64, 64)
+    try:
+        loader.write(data)
+        loader.close()
+    except GLib.Error:
+        return None
+    pix = loader.get_pixbuf()
+    if pix.get_width() != 64 or pix.get_height() != 64:
+        return None
+    rgba = pix.add_alpha(False, 0, 0, 0)
+    buf = rgba.get_pixels()
+    pixels = array.array("I")
+    for y in range(64):
+        start = y * rgba.get_rowstride()
+        for i in range(start, start + 256, 4):
+            r, g, b, a = buf[i:i + 4]
+            pixels.append(a << 24 | r << 16 | g << 8 | b)
+    return pixels.tobytes()

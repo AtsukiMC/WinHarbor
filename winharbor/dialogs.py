@@ -15,6 +15,8 @@ from . import (
     line_setup,
     packages,
     redistributables,
+    report_view,
+    resolve,
     wine_mono,
 )
 from .common import Problem, inspect_file, search_key
@@ -39,7 +41,6 @@ from .widgets import (
     details,
     entry,
     file_entry,
-    icon,
     listing,
     report_errors,
     row,
@@ -129,6 +130,7 @@ class Dialogs:
         if pending:
             form.append(text(f"「{pending.title}」を開く", "dim-label"))
         form.header.pack_end(button("ログを表示", lambda: self.log(job, parent=form)))
+        form.append(button("問題を報告", lambda: report_view.show(self.app, form, job), style="flat"))
         state = text("", "heading")
         advice = text("", selectable=True)
         form.append(state, advice)
@@ -302,7 +304,7 @@ class Dialogs:
             self.open_file(info, installer=installer)
             return
         form = self.form("アプリの起動", height=225, width=450)
-        form.append(box(icon("program.svg", 36), text(info.title, "title-3"), horizontal=True))
+        form.append(box(self.app.program_image(info.path, 36), text(info.title, "title-3"), horizontal=True))
         form.present()
         if not record and env and Path(info.path) == packages.claude_executable(self.store, env["id"]):
             # Removing a registration leaves the verified package on C:. Recover
@@ -325,7 +327,7 @@ class Dialogs:
     def open_file(self, info, *, game=False, installer=False, changed=False):
         FilePrompt(self.app, info, game=game, installer=installer, changed=changed).present()
 
-    def launch_record(self, form, record, info, *, installer=False, game=False, desktop=False, pending=None):
+    def launch_record(self, form, record, info, *, installer=False, game=False, desktop=False, pending=None, retry_gpu=False):
         def launch():
             # A setup is never a document handler. Keep its selection in memory
             # until the user confirms an installed program in the result window.
@@ -333,10 +335,51 @@ class Dialogs:
             job = self.jobs.run(record, expected=info, desktop=desktop, files=files)
             self.watch(form, job, installer=installer, game=game, pending=pending, review=(record, info))
 
+        if not retry_gpu and not pending and not installer and diagnostics.resolve_program(info.path):
+            prefix = self.store.paths.prefix(record["environment"])
+            key = record["environment"]
+            action = resolve.prompt(self.store, prefix, info)
+            if action == "prepare":
+                self.resolve_gpu(form, lambda: self.run_app(record, original=True, expected=info), key)
+                return
+            if action == "retry":
+                self.resolve_gpu(form, lambda: self.run_app(record, original=True, expected=info))
+                return
         if pending or installer or info.kind != "exe" or in_menu(self.store, record["id"]) is None:
             launch()
             return
         self.app.preferences.before_launch(form, record, launch)
+
+    def resolve_gpu(self, form, retry, key=None):
+        prompt = self.form("DaVinci Resolve", width=490, height=345)
+
+        def windows():
+            prompt.close()
+            retry()
+
+        if key:
+            size = sum(components.CATALOG[k].size for k in resolve.COMPONENTS
+                       if not components.installed(self.store, k))
+            download = f"Microsoft、Ubuntu、GitHub から最大 {size / 1_000_000:.1f} MB ダウンロードします。" if size else ""
+            prompt.append(text("映像処理に NVIDIA GPU を使う", "title-3"),
+                          text("Windows 版 Resolve で CUDA を使えるようにします。" + download),
+                          text("映像の再生に Microsoft のランタイムと DXVK を使います。同じ Windows 環境に "
+                               "nvapi64.dll を追加します。既存のファイルは上書きしません。"))
+
+            def start():
+                task(self.app, prompt, "GPU を準備中…",
+                     lambda progress: resolve.prepare(self.store, self.envs, key, progress),
+                     lambda _: windows())
+
+            prompt.append(button("準備して起動", lambda: prompt.invoke(start), style="suggested-action"),
+                          button("追加せずに起動", lambda: prompt.invoke(windows)))
+        else:
+            prompt.append(text("映像処理に使える GPU が見つかりませんでした", "title-3"),
+                          text("GPU の一覧が空のまま設定を保存しても起動できません。"
+                               "他の Windows アプリを閉じ、GPU ドライバーを確認してから再試行してください。"),
+                          button("もう一度起動", lambda: prompt.invoke(windows)))
+        prompt.present()
+        form.close()
 
     def run_app(self, app, *, original=False, expected=None, pending=None):
         record = self.store.get("apps", app["id"])
@@ -353,10 +396,11 @@ class Dialogs:
             self.app.installers.offer(info, kind)
             return
         form = self.form("アプリの起動", height=240, width=450)
-        form.append(box(icon("program.svg", 36), text(app["name"], "title-3"), horizontal=True))
+        form.append(box(self.app.program_image(info.path, 36), text(app["name"], "title-3"), horizontal=True))
         form.present()
         form.invoke(lambda: self.launch_record(form, record, info, installer=kind in ("setup", "msi"),
-                                               game=bool(record["game"]), pending=pending, desktop=bool(pending)))
+                                               game=bool(record["game"]), pending=pending, desktop=bool(pending),
+                                               retry_gpu=original))
 
     def edit_app(self, app):
         form = self.form("アプリ設定", height=505, width=550)
@@ -548,7 +592,7 @@ class Dialogs:
         form.submit("登録", save)
         form.present()
 
-    def program_controls(self, form, item, *, game=False, add_label="登録", menu=None, pending=None):
+    def program_controls(self, form, item, *, game=False, after_setup=False, menu=None, pending=None):
         if pending:
             def select():
                 self.app.folders.open_document(item, pending)
@@ -571,8 +615,9 @@ class Dialogs:
             self.saved(form, f"{item.name} を{location}一覧に追加しました")
 
         blocked = line_setup.client_prefix(self.store, item.path)
-        return (button("原因を確認" if blocked else "開く", lambda: form.invoke(launch)),
-                button("ゲームに追加" if game else add_label, lambda: form.invoke(add)))
+        return (button("原因を確認" if blocked else "起動", lambda: form.invoke(launch),
+                       style="suggested-action" if after_setup and not blocked else None),
+                button("ゲームに追加" if game else "一覧に追加", lambda: form.invoke(add)))
 
     def discover(self, env=None, *, product="", pending=None):
         environments = [env] if env else [e for e in self.envs.list() if e["phase"] == "ready"]
@@ -588,6 +633,8 @@ class Dialogs:
         warnings = []
         if pending:
             form.append(text(f"「{pending.title}」を開くアプリを選んでください。", "heading"))
+        else:
+            form.append(text("「起動」を押すと、次回からアプリ一覧で開けます。今は開かずに追加することもできます。"))
         form.append(search_entry)
         if len(options) > 1:
             form.append(details(listing(selector), title="検索範囲を変更"))
@@ -983,6 +1030,7 @@ class Dialogs:
                                  and any(tag in value["message"].casefold() for tag in ("dll", ".net", "visual c++")))
                 content.get_buffer().set_text(value["output"] or "まだ出力がありません。")
             self.app.background(lambda: self.jobs.report(job["id"]), display, failed=form.failure)
+        form.header.pack_end(button("問題を報告", lambda: report_view.show(self.app, form, job)))
         form.header.pack_end(button("再読込", lambda: form.invoke(update)))
         form.present()
         form.invoke(update)

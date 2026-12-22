@@ -7,6 +7,7 @@ from pathlib import Path
 
 from . import (
     DESKTOP_ID,
+    ICON_NAME,
     diagnostics,
     diskmark,
     documents,
@@ -105,6 +106,9 @@ def job_subtitle(job):
     return f'{stamp(job)}  {job["env_name"]}  ·  {phase}{code}'
 
 
+GLib.set_prgname(DESKTOP_ID)
+
+
 class Harbor(Adw.Application):
     def __init__(self, filename=None, failure=None, *, quick=False, document=None, choose_files=None):
         # Only the manager shares one window via the session bus. Independent
@@ -171,6 +175,7 @@ class Harbor(Adw.Application):
         with report_errors(self.activation_error):
             if Adw.get_minor_version() < 4 or Gtk.get_minor_version() < 10:
                 raise Problem("GTK 4.10 以上と libadwaita 1.4 以上が必要です。")
+            Gtk.Window.set_default_icon_name(ICON_NAME)
             css = Gtk.CssProvider()
             css.load_from_data(asset("style.css"))
             Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), css,
@@ -232,6 +237,7 @@ class Harbor(Adw.Application):
     def build(self):
         self.window = Adw.ApplicationWindow(application=self, title="WinHarbor",
                                             default_width=1024, default_height=680)
+        self.window.set_icon_name(ICON_NAME)
         self.window.set_size_request(340, 360)
         self.window.connect("notify::is-active", self._rescan_on_return)
         self.split = Adw.OverlaySplitView(min_sidebar_width=200, max_sidebar_width=350,
@@ -681,8 +687,8 @@ class Harbor(Adw.Application):
             self.search_box.set_text("")
             start = placeholder(
                 "Windows アプリを追加",
-                "ダウンロードしたアプリを選んでください。\n"
-                ".exe、.msi、.zip はドラッグでも開けます。", "icon.svg")
+                "ダウンロードしたファイルを選ぶと、起動やインストールに進めます。\n"
+                ".exe、.msi、.zip をここにドロップしても開けます。", "icon.svg")
             choose = button("アプリを選ぶ", self.guard(self.pick_program), "folder-open-symbolic",
                             style="suggested-action")
             choose.add_css_class("pill")
@@ -763,7 +769,7 @@ class Harbor(Adw.Application):
 
     def menu_row(self, program, *, duplicate=False):
         blocked = program.path in self.incompatible
-        launch = button("原因を確認" if blocked else "開く", self.guard(lambda: self.dialogs.open_program(program)),
+        launch = button("原因を確認" if blocked else "起動", self.guard(lambda: self.dialogs.open_program(program)),
                         "dialog-warning-symbolic" if blocked else "media-playback-start-symbolic",
                         compact=self.split.get_collapsed())
         more = button("アプリの詳細", self.guard(lambda: self.dialogs.program_details(program)),

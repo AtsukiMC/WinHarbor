@@ -260,3 +260,13 @@ CrystalDiskMark は読み書きの速度を測ります。CrystalDiskInfo のよ
 手動で Prefix を移動・差し替えた場合や、権限・レジストリの情報が一致しない場合は起動を止めます。古い環境を消して作り直す前に、レジストリと利用者のデータを保全してください。監視の中断はアプリの終了を保証しません。動作中の Prefix を別の Wine から同時に操作しないでください。
 
 Windows で予約された文字を含む名前、バックスラッシュや制御文字を含むパス、ネットワーク URI、配布元が不明なファイルは避けます。ハッシュやファイル形式の検査を通っても、安全なプログラムという意味ではありません。
+
+### DaVinci Resolve で「未対応の GPU 処理モード」と表示される
+
+Ubuntu 24.04（x86_64）で NVIDIA のドライバーを使っている場合は、他の Windows アプリを終了し、WinHarbor から **DaVinci Resolve** を開いて **準備して起動** を選びます。以降は同じ環境の Windows 版 Resolve を開くと自動で適用します。64 ビット版 Wine 11 以降と Vulkan が必要です。Resolve を使っている間、同じ Windows 環境の他のアプリは起動できません。
+
+初回に GitHub、Ubuntu、Microsoft から必要なファイルを取得します。DXVK と [nvidia-libs](https://github.com/SveSop/nvidia-libs) を使い、同じ環境の System32 に nvapi64.dll を追加します。このファイルは同じ環境の他のアプリからも見えます。既存ファイルは上書きしません。GPU の検出と動画の再生に必要な nvcuda.dll と ucrtbase.dll は、Resolve の起動時にだけ読み込みます。デスクトップで bubblewrap が使えない場合は、環境内の `C:\WinHarbor Resolve` に専用の起動フォルダーを作り、Wine 11 の動画再生用ランタイムを読み込む際に変換用のライブラリを使います。OS の権限設定を変更する必要はありません。Microsoft のインストーラーは実行しません。
+
+Windows 版 21.2.2 と RTX 5060 Ti で確認しました。AMD・Intel GPU、Studio 版、外部プラグインやすべての動画形式の動作は未確認です。
+
+**動画を書き出すとき** はクイックエクスポートの **ProRes 422 HQ** で動作を確認しました。容量は大きくなります。H.264 Master はこの構成では Windows Media Foundation のエンコーダーが初期化できず、書き出しに失敗しました。書き出し中にアプリが強制終了する原因となった OpenNI2 の深度カメラ用ドライバー（libPS1080）は、問題を確認した版に限り Resolve から見えなくします。システムのファイルは変更しません。

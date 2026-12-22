@@ -1,0 +1,67 @@
+"""Exercise the installed feedback dialog without sending any information."""
+
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gtk_flow import Gtk, app, check, children, click, dialog, main, page, shot, wait
+
+from winharbor import report_view
+
+
+def workflow():
+    yield 400
+    xid = str(app.window.get_surface().get_xid())
+    props = subprocess.check_output(["xprop", "-id", xid, "WM_CLASS", "_GTK_APPLICATION_ID",
+                                     "_NET_WM_ICON"], text=True, timeout=4)
+    check("Manager desktop identity and icon", props.count("io.github.winharbor.WinHarbor") >= 3
+          and "_NET_WM_ICON(CARDINAL)" in props)
+    page("設定")
+    yield 350
+    for widget in children(app.window):
+        if isinstance(widget, Gtk.ScrolledWindow):
+            adjustment = widget.get_vadjustment()
+            adjustment.set_value(adjustment.get_upper())
+    yield 450
+    shot("report-settings")
+    yield 350
+    click(app.body, "問題を報告")
+    form = dialog()
+    click(form, "報告ファイルを作成")
+    check("Empty description rejected", form.message.get_visible())
+    form.close()
+    job = {"id": "1" * 32, "started": 1797739200, "title": "サクラエディタ"}
+    with patch.object(app.jobs, "log", return_value="[WinHarbor] 起動中\n[WinHarbor] 実行中\ntoken=private"):
+        form = report_view.show(app, app.window, job)
+        yield from wait(lambda: not form.spinner.get_spinning())
+    fields = [w.get_buffer() for w in children(form) if isinstance(w, Gtk.TextView)]
+    fields[0].set_text("文書を開くと、文字が小さく表示されます。")
+    check("Credentials are omitted", "private" not in fields[1].props.text)
+    image = Path("winharbor/assets/icon.svg")
+    with patch.object(report_view, "choose_file", side_effect=lambda _, add, **kw: add([str(image)])):
+        click(form, "画像を追加")
+        yield from wait(lambda: not form.spinner.get_spinning())
+        check("Reject unsupported input", form.message.get_visible())
+    image = Path("docs/images/welcome.png")
+    with patch.object(report_view, "choose_file", side_effect=lambda _, add, **kw: add([str(image)])):
+        click(form, "画像を追加")
+        yield from wait(lambda: not form.spinner.get_spinning())
+        click(form, "外す")
+        click(form, "画像を追加")
+        yield from wait(lambda: not form.spinner.get_spinning())
+    yield 500
+    shot("report-ready", form)
+    click(form, "報告ファイルを作成")
+    yield 300
+    shot("report-saved", form)
+    path, = (app.store.paths.logs.parent / "reports").glob("*.zip")
+    with zipfile.ZipFile(path) as archive:
+        check("Only selected data saved", archive.namelist() == ["report.txt", "log.txt", "image-1.png"])
+        check("Exact preview saved", fields[1].props.text == archive.read("log.txt").decode())
+    form.close()
+
+
+main(workflow)

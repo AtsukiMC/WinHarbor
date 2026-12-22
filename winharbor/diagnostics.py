@@ -24,6 +24,29 @@ ASSISTED = {"claude", "discord", "line", "steam", "xbox", "msix-installer", "xbo
 INSTALLER = re.compile(r"(?i)(?:setup|installer|[-_ ]install)(?:[ ._\-()\d]|$)")
 
 
+def resolve_program(path):
+    return tuple(part.casefold() for part in Path(path).parts[-3:]) == (
+        "blackmagic design", "davinci resolve", "resolve.exe")
+
+
+def resolve_gpu_failure(prefix):
+    """Look only at the last GPU detection run, never a project's contents."""
+    from .locations import profile_path
+    log = profile_path(prefix) / "AppData/Roaming/Blackmagic Design/DaVinci Resolve/Support/logs/davinci_resolve.log"
+    try:
+        if log.resolve(strict=True) != log:
+            return False
+        with os.fdopen(os.open(log, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                return False
+            stream.seek(max(0, info.st_size - 512 * 1024))
+            tail = stream.read(512 * 1024).rpartition(b"Starting GPUDetect")[2]
+        return b"No matched GPUs found" in tail and b"Failed to select a valid compute API" in tail
+    except (OSError, RuntimeError):
+        return False
+
+
 def installer_file(path):
     if LINE_INSTALLER.fullmatch(Path(path).stem) or INSTALLER.search(Path(path).stem):
         return True

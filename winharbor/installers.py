@@ -17,7 +17,7 @@ from . import (
     packages,
     start_menu,
 )
-from .apps import Program, compatible, discovered_name
+from .apps import Program, compatible, discovered_name, setup_matches
 from .common import Problem, inspect_file
 from .document_view import MenuChoice
 from .jobs import WARNING
@@ -421,11 +421,12 @@ class Installers:
         if form.submit_button:
             form.submit_button.set_visible(False)
         subject = "ゲーム" if game else "アプリ"
-        title = "ファイルを開くアプリを選択" if pending else f"{subject}本体を探す"
+        title = "ファイルを開くアプリを選択" if pending else f"起動する{subject}を選択"
         form.set_title(title)
         form.header.set_title_widget(Adw.WindowTitle(title=title))
         form.dismiss.set_label("閉じる")
-        form.append(text(job["title"], "title-2"))
+        if pending:
+            form.append(text(job["title"], "title-2"))
         candidates = box(gap=10)
         form.append(candidates)
         if action := self.recovery(form, job):
@@ -443,51 +444,60 @@ class Installers:
             found = self.app.apps.recent_programs(env, job["started"])
             warnings = []
             hints = file_support.hints(self.store, [info.path for info in found], warnings)
-            return found, hints, warnings
+            programs = [Program(info, discovered_name(info), env["id"], env["name"]) for info in found]
+            if pending:
+                preferred = [item for item in programs if file_support.matches(
+                    item.path, pending.extensions, hints, infer=not pending.precise)]
+            else:
+                preferred = setup_matches(job["title"], programs)
+                if not preferred:
+                    preferred = [item for item in programs if file_support.recommendation(item.path, hints)]
+            paths = {item.path for item in preferred}
+            others = [item for item in programs if item.path not in paths]
+            if not preferred:
+                preferred, others = others, []
+            return preferred, others, hints, warnings
 
         def display(result, initial):
-            found, hints, warnings = result
+            primary, others, hints, warnings = result
             self.app.clear(candidates)
             for message in warnings:
                 candidates.append(text(message, "warning"))
-            # Quick opens start with a compact progress window. Give the result
-            # enough room to show the choices without requiring a manual resize.
-            form.set_default_size(620, 450 + 76 * min(len(found), 3))
-            if found:
-                candidates.append(text("新しいアプリの候補", "heading"))
-                primary, others = [], []
-                for item in found:
-                    if pending:
-                        suggested = file_support.matches(item.path, pending.extensions, hints, infer=not pending.precise)
-                    else:
-                        suggested = file_support.recommendation(item.path, hints)
-                    (primary if suggested else others).append(item)
-                if not primary:
-                    primary, others = others, []
+            tools.set_expanded(not primary or bool(pending))
+            height = 450 if pending or not primary else 315
+            form.set_default_size(620, height + 76 * min(len(primary), 3))
+            if primary:
                 if pending:
+                    candidates.append(text("新しいアプリの候補", "heading"))
                     candidates.append(text(f"「{pending.title}」を開くアプリを選んでください。"))
+                else:
+                    heading = f"「{primary[0].name}」を起動しますか？" if len(primary) == 1 else f"使いたい{subject}を選んでください"
+                    candidates.append(text(heading, "title-2"))
+                    add_label = "ゲームに追加" if game else "一覧に追加"
+                    candidates.append(text(f"起動すると、次回から一覧で開けます。今は開かない場合は「{add_label}」を選んでください。"))
                 menu = None
                 if not pending and desktop.installed(self.store):
-                    group = file_support.recommendation(primary[0].path, hints) if len(primary) == 1 else None
+                    group = file_support.recommendation(primary[0].path, hints) if len(primary) == 1 and not others else None
                     menu = MenuChoice(group, menu_title="選んだアプリを Linux のメニューにも追加")
-                    candidates.append(menu.widget)
-                programs = listing()
-                extras = listing()
                 root = self.store.paths.prefix(env["id"]) / "drive_c"
-                for index, info in enumerate((primary + others)[:4]):
-                    suggested = index < len(primary)
-                    item = Program(info, discovered_name(info), env["id"], env["name"])
-                    path = "C:\\" + str(Path(info.path).relative_to(root)).replace("/", "\\")
-                    controls = self.dialogs.program_controls(form, item, game=game, add_label="追加",
-                                                            menu=menu if suggested else None,
-                                                            pending=pending)
+
+                def make_row(item):
+                    path = "C:\\" + str(Path(item.path).relative_to(root)).replace("/", "\\")
+                    controls = self.dialogs.program_controls(form, item, game=game, after_setup=True,
+                                                            menu=menu, pending=pending)
                     option = row(item.name, path, controls=controls)
                     self.app.program_icon(option, item.path)
-                    (programs if suggested else extras).append(option)
-                candidates.append(programs)
-                if extras.get_first_child():
-                    candidates.append(details(extras, title="一緒に追加されたプログラム"))
-                candidates.append(text(f"目的の{subject}がなければ、セットアップが終わってからもう一度探してください。", "dim-label"))
+                    return option
+
+                self._program_list(candidates, primary, make_row)
+                if others:
+                    extra = box(gap=8)
+                    self._program_list(extra, others, make_row)
+                    candidates.append(details(extra, title=f"その他の候補（{len(others)}件）"))
+                if menu:
+                    candidates.append(menu.widget)
+                if job["phase"] == "draining" and initial:
+                    candidates.append(text("セットアップが続いている場合は、終了後にもう一度探してください。", "dim-label"))
             else:
                 empty = text(f"{subject}本体はまだ見つかりません。", "heading")
                 candidates.append(empty)
@@ -501,14 +511,36 @@ class Installers:
         def refresh(*, initial=False):
             task(self.app, form, "新しいアプリを探しています…", search, lambda result: display(result, initial))
 
-        all_apps = button("アプリを探す", lambda: form.invoke(discover), "edit-find-symbolic", style="flat")
-        all_apps.set_tooltip_text("以前にインストールしたアプリも含めて探します。")
-        form.append(button("もう一度探す", lambda: form.invoke(refresh), "view-refresh-symbolic"),
-                    button(f"{subject}本体を選ぶ…", lambda: form.invoke(browse), "folder-open-symbolic"),
-                    box(all_apps, button("ログを表示", lambda: self.dialogs.log(job, parent=form), style="flat"),
-                        horizontal=True))
+        all_apps = button("以前に入れたアプリも探す", lambda: form.invoke(discover), "edit-find-symbolic", style="flat")
+        tools = details(
+            button("もう一度探す", lambda: form.invoke(refresh), "view-refresh-symbolic"),
+            button(f"{subject}本体を選ぶ…", lambda: form.invoke(browse), "folder-open-symbolic"),
+            box(all_apps, button("ログを表示", lambda: self.dialogs.log(job, parent=form), style="flat"),
+                horizontal=True),
+            title=f"目的の{subject}が見つからないとき",
+        )
+        form.append(tools)
         self.app.refresh()
         refresh(initial=True)
+
+    @staticmethod
+    def _program_list(parent, programs, make_row):
+        # Keep icon loading bounded, including when a package installs many utilities.
+        view = listing()
+        parent.append(view)
+        shown = 0
+
+        def append_page():
+            nonlocal shown
+            for item in programs[shown:shown + 8]:
+                view.append(make_row(item))
+                shown += 1
+            more.set_visible(shown < len(programs))
+            more.set_label(f"さらに表示（残り{len(programs) - shown}件）")
+
+        more = button("さらに表示", append_page)
+        parent.append(more)
+        append_page()
 
     def _search_after_exit(self, form, key, empty, refresh, *, game, pending):
         # Another open application may keep the shared drive active. Poll only

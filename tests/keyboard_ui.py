@@ -94,7 +94,7 @@ def workflow():
     shot("welcome-dark")
     welcome = next(w for w in children(app.app_rows) if isinstance(w, Adw.StatusPage))
     check("Enlarging the window restores the icon and the original instructions",
-          welcome.get_paintable() and "ドラッグ" in welcome.get_description())
+          welcome.get_paintable() and ".exe、.msi、.zip をここにドロップしても開けます。" in welcome.get_description())
     for exe in ("probe.exe", "helper.exe"):
         cli("app", "add", Path("build/fixtures", exe).resolve())
     app.refresh()

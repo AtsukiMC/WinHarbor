@@ -48,6 +48,8 @@ _RELEASE = "https://github.com/"
 _UBUNTU = "https://archive.ubuntu.com/ubuntu/pool/main/"
 STEAM = "https://repo.steampowered.com/steam/"
 IPA = "https://archive.ubuntu.com/ubuntu/pool/universe/f/fonts-ipafont/"
+CUDA_HASH = "b8f55b5dd9540394821311ec6436bde56fba32021d3d3f821c65ac26483bf10a"
+NVAPI_HASH = "28c82bc5333abc50aad879b0a935b9eb2f36df5795376103f9e9241afbc568f8"
 CATALOG = {
     "noto": Component("日本語フォント（Noto CJK）", "noto-cjk-20230817",
                       "usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", (
@@ -82,6 +84,20 @@ CATALOG = {
                "vulkan-tools_1.3.275.0+dfsg1-1_amd64.deb", 298102,
                "994e429b5a4550b46c5bd9a938af1f60c4aa4890e08f661603b9518a8df824d1"),
     ), 4),
+    "ucrt": Component("Resolve 用 Microsoft Universal C Runtime", "resolve-ucrt-2019", "ucrtbase.dll", (
+        Source(_UBUNTU + "universe/c/cabextract/cabextract_1.11-2_amd64.deb", 24708,
+               "69dc460096e894154eb3746baa65e8bcb1e09dc360d5f33288525abdad9ca5c2"),
+        Source(_UBUNTU + "main/libm/libmspack/libmspack0t64_0.11-1.1ubuntu0.24.04.1_amd64.deb", 40156,
+               "7006693754e8430369195fade53c566eb0a97abe5638f105f8b707c368e56d22"),
+        Source("https://download.visualstudio.microsoft.com/download/pr/85d47aa9-69ae-4162-8300-e6b7e4bf3cf3/"
+               "52B196BBE9016488C735E7B41805B651261FFA5D7AA86EB6A1D0095BE83687B2/VC_redist.x64.exe", 14882064,
+               "52b196bbe9016488c735e7b41805b651261ffa5d7aa86eb6a1d0095be83687b2"),
+    ), 60),
+    "nvidia": Component("DaVinci Resolve 用 NVIDIA 連携", "nvidia-libs-1.0.5",
+                        "nvidia-libs-v1.0.5/x64/nvcuda.dll", (
+        Source(_RELEASE + "SveSop/nvidia-libs/releases/download/v1.0.5/nvidia-libs-v1.0.5.tar.xz",
+               2548432, "17d4fdfc59bdad4e8425fbd75df1f2828b8e7d6f1ef6434881be47447f78f8de"),
+    ), 30),
     "directx": Component("DXVK 3.2.1 と VKD3D-Proton 3.2", "dxvk-3.2.1-vkd3d-3.2",
                          "dxvk-3.2.1/x64/dxgi.dll", (
         Source(_RELEASE + "doitsujin/dxvk/releases/download/v3.2.1/dxvk-3.2.1.tar.gz", 18671440,
@@ -137,6 +153,21 @@ def fetch(source, target, progress, local=None):
             progress(received)
     if received != source.size or sha.hexdigest() != source.sha256:
         raise Problem(f"{source.name} のサイズまたは SHA-256 が一致しません。導入を中止しました。")
+
+
+def _extract_ucrt(package, stage):
+    # Never execute the installer. Only the x64 CRT goes into the component.
+    tools = package.parent / "tools"
+    extractor = tools / "usr/bin/cabextract"
+    libs = tools / "usr/lib/x86_64-linux-gnu"
+    verify_file(extractor, "e27a264a4e6b3687aeacdaacb5874e9b59dc1aa2bc7e6c2145d48ea3edf8be6e")
+    verify_file(libs / "libmspack.so.0.1.0", "58d0488d261f679de65b85f6ecf28b8ee80a161a01993104c58d9eb0f79553f6")
+    if (libs / "libmspack.so.0").resolve() != libs / "libmspack.so.0.1.0":
+        raise Problem("展開ツールのライブラリが一致しません。")
+    for source, name, dest in ((package, "a10", tools), (tools / "a10", "ucrtbase.dll", stage)):
+        subprocess.run([extractor, "-q", "-F", name, "-d", dest, source], check=True, timeout=30,
+                       stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                       env={"PATH": "/usr/bin:/bin", "LD_LIBRARY_PATH": str(libs)})
 
 
 def _unpack(package, stage):
@@ -217,11 +248,11 @@ def installed(store, key):
 def check_platform(key):
     if key not in ("fonts", "noto") and platform.machine() not in ("x86_64", "amd64"):
         raise Problem("この追加機能の配布物は x86_64 Linux 用です。")
-    if key in ("wine", "tpm", "vulkan"):
+    if key in ("wine", "tpm", "vulkan", "ucrt"):
         host = platform.freedesktop_os_release()
         if host.get("ID") != "ubuntu" or host.get("VERSION_ID") != "24.04":
             raise Problem("自動導入版は Ubuntu 24.04 専用です。お使いの OS 向けの配布物を使用してください。")
-    if key in ("steam", "wine", "tpm", "vulkan", "fonts", "noto") and not Path("/usr/bin/dpkg-deb").is_file():
+    if key in ("steam", "wine", "tpm", "vulkan", "fonts", "noto", "ucrt") and not Path("/usr/bin/dpkg-deb").is_file():
         raise Problem("この配布形式には dpkg-deb が必要です。")
     if key in ("steam", "wine") and not Path("/lib/ld-linux.so.2").is_file():
         raise Problem("32 bit 用の Linux ライブラリがありません。i386 対応を確認してください。")
@@ -266,6 +297,11 @@ def validate(stage, key):
                              ("swtpm/libswtpm_libtpms.so.0", "swtpm/libswtpm_libtpms.so.0.0.0")):
             if (libs / path).resolve() != libs / target:
                 raise Problem("仮想 TPM のライブラリのリンクが一致しません。")
+    if key == "ucrt":
+        verify_file(program, "51cbbde17a768930300236facd9738f54b7801e6715771ff8af90bfbe3fad44f")
+    if key == "nvidia":
+        verify_file(program, CUDA_HASH)
+        verify_file(program.with_name("nvapi64.dll"), NVAPI_HASH)
     if key == "directx":
         from .graphics import DLLS
         for relative, expected in DLLS.items():
@@ -310,7 +346,10 @@ def install(store, key, *, local=None, progress=lambda message: None):
                         fetch(source, package, report, local)
                         completed += source.size
                         progress(f"SHA-256 一致 · {source.name} を展開中…")
-                        _unpack(package, stage)
+                        if key == "ucrt" and package.suffix == ".exe":
+                            _extract_ucrt(package, stage)
+                        else:
+                            _unpack(package, Path(tmp) / "tools" if key == "ucrt" else stage)
                     validate(stage, key)
                     stage.rename(target)
             if key == "wine":

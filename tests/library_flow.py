@@ -105,7 +105,7 @@ def workflow():
     shot("library-search", search)
     check("Hidden programs remain available in global search",
           first(search, Adw.ActionRow, NAME) and not first(search, Gtk.Expander).get_expanded())
-    click(first(search, Adw.ActionRow, NAME), "開く")
+    click(first(search, Adw.ActionRow, NAME), "起動")
     marker = prefix / "drive_c/arguments.bin"
     yield from wait(lambda: marker.exists() and not app.jobs.list(active=True))
     record, = [entry for entry in cli("app", "list") if entry["path"] == str(target)]
@@ -161,7 +161,7 @@ def workflow():
     yield from wait(lambda: any(isinstance(w, Adw.ActionRow) and w.get_title() == NAME for w in children(prompt)))
     yield 200
     shot("open-installed", prompt)
-    click(first(prompt, Adw.ActionRow, NAME), "開く")
+    click(first(prompt, Adw.ActionRow, NAME), "起動")
     default_marker = default / "drive_c/arguments.bin"
     yield from wait(lambda: default_marker.is_file() and not app.jobs.list(active=True))
     check("The setup result opens the installed program directly on its own drive",
@@ -186,7 +186,7 @@ def workflow():
     yield 250
     shot("app-paths")
     marker.unlink()
-    click(first(app.app_rows, Adw.ActionRow, "Photo Viewer"), "開く")
+    click(first(app.app_rows, Adw.ActionRow, "Photo Viewer"), "起動")
     yield from wait(lambda: marker.is_file() and not app.jobs.list(active=True))
     check("The visible App Paths candidate ran in its original non-default prefix",
           marker.read_bytes() == b"\0\0" and any(a["path"] == str(registered) and a["environment"] == key
