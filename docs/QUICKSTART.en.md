@@ -29,7 +29,7 @@ To use the file manager, choose **メニューに追加** (Add to menu) and enab
 ## Update, report a problem or uninstall
 
 - **設定 → 更新を確認** checks for updates. Close Windows programs before applying one. In-app updates install a user copy that takes precedence over the system package. To update WinHarbor for everyone on this computer, install the latest package for your distribution.
-- **設定 → 問題を報告** prepares a local ZIP. Review the text, logs and images for private information before sharing. Nothing is submitted automatically. Keep sensitive details out of public issues.
+- **設定 → 問題を報告** prepares a local ZIP. Review the text, logs and images for private information before sharing. Nothing is submitted automatically. Paste your description into the [public bug form](https://github.com/AtsukiMC/WinHarbor/issues/new?template=bug.yml). Attaching a file uploads it immediately. Submit the issue on GitHub to finish. [Report vulnerabilities privately](https://github.com/AtsukiMC/WinHarbor/security/advisories/new).
 - **設定 → アンインストール** removes the user copy. Use your software manager to remove the system package as well if installed. Your apps, Windows environments and logs are retained.
 
 See the [Japanese user guide](GUIDE.md), [compatibility notes](COMPATIBILITY.md) and [safety notes](../SECURITY.md).

@@ -1,4 +1,4 @@
-"""Prepare a support request locally, then let the user choose where to send it."""
+"""Keep the report local until the user chooses what to share in GitHub."""
 
 from datetime import datetime
 from pathlib import Path
@@ -30,6 +30,17 @@ def editor(height):
     return area, field.get_buffer()
 
 
+def open_page(form, url):
+    # Never put the description, log, or a local path in the browser history.
+    def finished(launcher, result):
+        try:
+            launcher.launch_finish(result)
+        except GLib.Error:
+            form.failure(Problem(f"ブラウザーで次のページを開いてください。\n{url}"))
+
+    Gtk.UriLauncher.new(url).launch(form, None, finished)
+
+
 def show(app, parent, job=None):
     form = Form(app, parent, "問題を報告", width=580, height=650)
     field, description = editor(92)
@@ -47,8 +58,9 @@ def show(app, parent, job=None):
         view.set_visible(False)
         if key:
             def ready(value):
-                log.set_text(value)
-                view.set_visible(True)
+                if key == current():
+                    log.set_text(value)
+                    view.set_visible(True)
             task(app, form, "ログを読み込み中…", lambda _: reports.redact(app.jobs.log(key)), ready)
 
     selector.connect("notify::selected", load)
@@ -74,13 +86,14 @@ def show(app, parent, job=None):
             raise Problem("画像は 5 枚までです。")
         task(app, form, "画像を確認中…", lambda _: [(Path(p).name, reports.photo(p)) for p in paths], added)
 
-    form.append(text("どんな問題が起きましたか？", "heading"),
+    form.append(button("セキュリティの問題を非公開で報告", lambda: open_page(form, reports.SECURITY), style="flat"),
+                text("どんな問題が起きましたか？", "heading"),
                 text("使ったアプリ、直前の操作、起きたことを教えてください。"), field,
                 selector, view, photos,
                 button("画像を追加", lambda: choose_file(form, attach, programs=False, multiple=True,
                                                    title="スクリーンショットや写真を選択"), "list-add-symbolic"),
-                text("ログは編集できます。名前やパスワードなどが残っていないか、画像も含めて確認してください。"
-                     "作成したファイルは自動送信されません。", "dim-label"))
+                text("ここでは ZIP をこの PC に保存します。ログは編集できます。画像やログに個人情報が残っていないか確認してください。"
+                     "GitHub に投稿すると、内容は誰でも読めます。", "dim-label"))
 
     def saved(result):
         path, body = result
@@ -91,20 +104,37 @@ def show(app, parent, job=None):
 
         def open_issue():
             form.get_clipboard().set(body)
-            Gtk.UriLauncher.new(reports.ISSUES).launch(form, None, None)
+            open_page(form, reports.ISSUES)
 
         launcher = Gtk.FileLauncher.new(Gio.File.new_for_path(str(path)))
-        form.append(text("報告ファイルを保存しました", "title-3"), text(str(path), selectable=True),
-                    button("保存先を開く", lambda: launcher.open_containing_folder(form, None, None)),
-                    text("GitHub でタイトルを入力し、コピーした説明を貼り付けてください。"
-                         "画像やログを共有する場合は、保存した ZIP を本文にドラッグ＆ドロップしてから送信します。"),
-                    button("説明をコピーして GitHub を開く", open_issue, style="suggested-action"),
-                    text("投稿にはリポジトリへのアクセス権が必要です。", "dim-label"))
+
+        def folder_opened(source, result):
+            form.invoke(lambda: source.open_containing_folder_finish(result))
+
+        preview = scroll(text(body.strip(), selectable=True))
+        preview.set_vexpand(False)
+        preview.set_min_content_height(82)
+        form.append(text("この PC に保存しました。まだ送信していません", "title-3"),
+                    text("GitHub にログインして、タイトルを入力します。コピーした説明は「起きたこと」に貼り付けてください。"),
+                    preview,
+                    button("説明をコピーして GitHub を開く", lambda: form.invoke(open_issue), style="suggested-action"),
+                    text("ログや画像を送る場合は、下の ZIP の中身を確認してから添付してください。"
+                         "添付するとすぐにアップロードされ、誰でも閲覧できます。"),
+                    text(str(path), "dim-label", selectable=True),
+                    button("保存先を開く", lambda: launcher.open_containing_folder(form, None, folder_opened)),
+                    text("最後に GitHub で「Create」を押すと、報告が公開されます。"),
+                    button("報告済みの不具合を見る", lambda: open_page(form, reports.INBOX), style="flat"))
 
     def create():
         folder = app.store.paths.logs.parent / "reports"
-        result = reports.save(folder, description.props.text, log.props.text, list(images.values()))
-        saved(result)
+        # Snapshot GTK values on the main thread. Compression and disk I/O can take time.
+        body = description.props.text
+        if not body.strip():
+            raise Problem("何が起きたかを入力してください。")
+        preview = log.props.text if current() and view.get_visible() else ""
+        attachments = list(images.values())
+        task(app, form, "報告ファイルを保存中…",
+             lambda _: reports.save(folder, body, preview, attachments), saved)
 
     form.submit("報告ファイルを作成", create)
     form.present()

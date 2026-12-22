@@ -77,7 +77,8 @@ class Updates(Case):
         self.assertIsNone(updates.select(data))
         with patch.object(updates, "VERSION", "2.9.6"):
             self.assertEqual(updates.select(data).asset_id, 42)
-            for change in ({"tag_name": "v1/../../x"}, {"prerelease": True}, {"draft": True},
+            for change in ({"tag_name": "v1/../../x"}, {"tag_name": "v３.０.１"},
+                           {"prerelease": True}, {"draft": True},
                            {"assets": []}, {"assets": data["assets"] * 2}):
                 with self.subTest(change=change), self.assertRaises(Problem):
                     updates.select(dict(data, **change))
@@ -96,6 +97,50 @@ class Updates(Case):
             with patch.object(self.jobs, "list", return_value=[1]), self.assertRaises(Problem):
                 updates.apply(release, self.jobs)
         self.assertFalse(desktop.destinations()["program"].exists())
+
+    def test_update_rejects_links_pipes_and_oversize_files_before_contacting_github(self):
+        program = desktop.destinations()["program"]
+        program.parent.mkdir(parents=True, exist_ok=True)
+        untouched = self.home / "document"
+        untouched.write_text("saved")
+        with patch.object(updates, "latest") as query:
+            for kind in ("link", "pipe", "oversize"):
+                if kind == "link":
+                    program.symlink_to(untouched)
+                elif kind == "pipe":
+                    os.mkfifo(program)
+                else:
+                    with program.open("wb") as stream:
+                        stream.truncate(updates.MAX_SIZE + 1)
+                with self.subTest(kind=kind), self.assertRaises(Problem):
+                    updates.apply(None, self.jobs)
+                program.unlink()
+            query.assert_not_called()
+        self.assertEqual(untouched.read_text(), "saved")
+
+    def test_changed_update_destination_is_never_followed(self):
+        data = ARCHIVE.read_bytes()
+        program = desktop.destinations()["program"]
+        program.parent.mkdir(parents=True, exist_ok=True)
+        original = self.home / "unchanged"
+        original.write_bytes(b"identical bytes")
+        program.write_bytes(original.read_bytes())
+
+        def replace(*args, **kwargs):
+            program.unlink()
+            program.symlink_to(original)
+            return data
+
+        with patch.object(updates, "VERSION", "2.9.6"):
+            release = updates.select(metadata(data))
+            with (patch.object(updates, "latest", return_value=release),
+                  patch.object(updates, "_github", side_effect=replace),
+                  patch.object(updates.subprocess, "run") as install,
+                  patch.object(updates.subprocess, "check_output", return_value=f"WinHarbor {VERSION}".encode()),
+                  self.assertRaises(Problem)):
+                updates.apply(release, self.jobs)
+            install.assert_not_called()
+        self.assertEqual(original.read_bytes(), b"identical bytes")
 
     def test_install_verified_archive_and_icon(self):
         data = ARCHIVE.read_bytes()

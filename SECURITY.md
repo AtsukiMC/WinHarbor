@@ -35,7 +35,11 @@ WinHarbor は一般ユーザーの権限で Windows アプリを実行します�
 
 まず WinHarbor の版、Linux の種類、デスクトップ環境、Wine の版、個人情報を含まない最小限の再現手順を用意してください。認証用リンクやコード、Cookie、ユーザー名、個人のファイル名、メールアドレス、端末識別子を除いてください。実行ログ全体やブラウザーの画面にはこれらの情報が含まれることがあります。
 
-脆弱性や認証情報の漏えいに関わる詳細は公開の場に投稿しないでください。保守担当者と非公開で連絡できる方法を確認してから詳細を共有してください。
+通常の不具合は[報告フォーム](https://github.com/AtsukiMC/WinHarbor/issues/new?template=bug.yml)から投稿できます。添付したファイルは投稿の確定前に GitHub にアップロードされます。ログの自動処理ですべての個人情報を取り除けるわけではありません。ZIP の中身を確認し、不要な情報を除いてください。
+
+**脆弱性は [GitHub の非公開報告窓口](https://github.com/AtsukiMC/WinHarbor/security/advisories/new) からご連絡ください。** 公開の Issue に詳細を書かないでください。非公開の報告にも実際のパスワードやトークンを含めないでください。
+
+[Report a vulnerability privately](https://github.com/AtsukiMC/WinHarbor/security/advisories/new). Please include the affected version, impact and steps to reproduce. Omit credentials and personal data.
 
 ## アプリ内更新
 

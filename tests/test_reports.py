@@ -10,6 +10,19 @@ from winharbor.common import Problem
 
 
 class Reports(unittest.TestCase):
+    def test_reporting_links_match_the_github_template_and_guides(self):
+        root = Path(__file__).resolve().parents[1]
+        template = root / ".github/ISSUE_TEMPLATE/bug.yml"
+        self.assertIn("template=" + template.name, reports.ISSUES)
+        self.assertIn('labels: ["bug"]', template.read_text())
+        self.assertIn(reports.SECURITY, template.read_text())
+        for doc in ("README.md", "docs/GUIDE.md", "docs/QUICKSTART.en.md", "SECURITY.md"):
+            with self.subTest(doc=doc):
+                text = (root / doc).read_text()
+                self.assertIn(reports.ISSUES, text)
+                self.assertIn(reports.SECURITY, text)
+        self.assertIn(reports.INBOX, (root / "CONTRIBUTING.md").read_text())
+
     def test_private_archive_has_only_reviewed_content(self):
         with tempfile.TemporaryDirectory() as root:
             folder = Path(root) / "reports"
@@ -68,6 +81,23 @@ class Reports(unittest.TestCase):
             with patch.object(tempfile, "NamedTemporaryFile", failing_close), self.assertRaises(OSError):
                 reports.save(folder, "今回", "ログ", [])
             self.assertEqual([previous], list(folder.iterdir()))
+
+    def test_redact_coloured_secrets_url_fragments_and_session_details(self):
+        log = ("pass\x1b[31mword=hidden\x1b[0m\n#code=private\notp: 123456\n"
+               "session=secretvalue\neyJdemo.payload.signature\n/home/other user/document.txt\n"
+               "sk-sampleforlocaltests\n終了値 0")
+        preview = reports.redact(log)
+        for private in ("hidden", "private", "123456", "secretvalue", "payload", "other user", "sampleforlocal"):
+            self.assertNotIn(private, preview)
+        self.assertIn("document.txt", preview)
+        self.assertIn("終了値 0", preview)
+
+    def test_per_image_limit_also_applies_when_saving(self):
+        with tempfile.TemporaryDirectory() as root, patch.object(reports, "MAX_BYTES", 2):
+            folder = Path(root) / "reports"
+            with self.assertRaises(Problem):
+                reports.save(folder, "説明", "", [b"abc"])
+            self.assertFalse(folder.exists())
 
     def test_never_follow_links(self):
         with tempfile.TemporaryDirectory() as root:

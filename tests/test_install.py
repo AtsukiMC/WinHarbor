@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from support import ARCHIVE, PROJECT, Case
 
-from winharbor import DESKTOP_ID, VERSION
+from winharbor import DESKTOP_ID, VERSION, desktop
 from winharbor.common import Problem, inspect_file
 from winharbor.desktop import (
     archive_open,
@@ -437,6 +437,51 @@ class Installation(Case):
                 self.assertNotIn("Traceback", result.stderr)
                 self.assertEqual(record.read_bytes(), value)
                 self.assertEqual({path: path.read_bytes() for path in self.paths.values()}, before)
+
+    def test_publication_preserves_late_edits_and_reverts_earlier_writes(self):
+        record = self.home / "installation.json"
+        first = self.home / "first.desktop"
+        later = self.home / "later.desktop"
+        first.write_bytes(b"original")
+        later.write_bytes(b"previous")
+        changes = [(path, hashlib.sha256(path.read_bytes()).hexdigest(), (b"new", 0o644))
+                   for path in (first, later)]
+        replace = desktop._replace
+
+        def concurrent_edit(path, value, mode):
+            replace(path, value, mode)
+            if path == first and value == b"new":
+                later.write_bytes(b"edited by another app")
+
+        with patch.object(desktop, "_replace", side_effect=concurrent_edit), self.assertRaises(Problem):
+            desktop._publish(record, {}, changes)
+        self.assertEqual(first.read_bytes(), b"original")
+        self.assertEqual(later.read_bytes(), b"edited by another app")
+        self.assertFalse(record.exists())
+
+    def test_changed_receipt_stops_publication_without_replacing_the_new_record(self):
+        record = self.home / "installation.json"
+        record.write_bytes(b"{}")
+        shortcut = self.home / "demo.desktop"
+
+        def concurrent_edit():
+            record.write_bytes(b'{"advertise":true}')
+
+        with self.assertRaises(Problem):
+            desktop._publish(record, {}, [(shortcut, None, (b"new", 0o644))], verify=concurrent_edit)
+        self.assertEqual(record.read_bytes(), b'{"advertise":true}')
+        self.assertFalse(shortcut.exists())
+
+    def test_reject_oversize_or_invalid_receipts(self):
+        record = self.home / "installation.json"
+        for data in ({"shortcuts": {"bad": "0" * 64}}, {"hashes": {"program": []}}):
+            record.write_text(json.dumps(data))
+            with self.assertRaises(Problem):
+                desktop._receipt(record)
+        with record.open("wb") as stream:
+            stream.truncate(desktop.MAX_MANAGED_BYTES + 1)
+        with self.assertRaises(Problem):
+            desktop._receipt(record)
 
     def test_does_not_replace_unowned_program(self):
         path = self.paths["program"]

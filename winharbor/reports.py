@@ -10,7 +10,10 @@ from pathlib import Path
 from . import VERSION
 from .common import Problem, private_dir
 
-ISSUES = "https://github.com/AtsukiMC/WinHarbor/issues/new"
+REPOSITORY = "https://github.com/AtsukiMC/WinHarbor"
+ISSUES = REPOSITORY + "/issues/new?template=bug.yml"
+INBOX = REPOSITORY + "/issues?q=is%3Aissue+is%3Aopen+label%3Abug"
+SECURITY = REPOSITORY + "/security/advisories/new"
 MAX_IMAGES = 5
 MAX_BYTES = 10 * 1024 * 1024
 MAX_TOTAL_BYTES = 20 * 1024 * 1024
@@ -28,15 +31,20 @@ def _tail(log):
 
 def redact(log):
     """Best effort only. The sender can edit the exact text before saving."""
-    log = _tail(log).replace(str(Path.home()), "~")
+    # Strip terminal escapes before looking for keys split by colour sequences.
+    log = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", _tail(log))
+    log = log.replace(str(Path.home()) + "/", "~/")
     # Avoid retrying a long URL scheme or mail address at every character.
     log = re.sub(r"://\S+", "://[非表示]", log)
     log = re.sub(r"(?im)^.*(?:authorization|cookie|password|passwd|secret|token|api[_-]?key|bearer\s"
-                 r"|(?:auth|login|device)[_-]?code|[?&]code=|session[_-]?id|\bgithub_pat_|\bgh[pousr]_).*$",
+                 r"|(?:auth|login|device)[_-]?code|[?&#]code=|session[_-]?id|\bgithub_pat_|\bgh[pousr]_"
+                 r"|\b(?:session|key|sig|credential|otp)\s*[:=]|\bsk-[\w-]{12,}"
+                 r"|\beyJ[\w-]+\.[\w-]+\.[\w-]+).*$",
                  "[認証情報を含む行を省略]", log)
     log = re.sub(r"(?i)([a-z]:[\\/]users[\\/]|/home/)[^\\/\r\n]+", r"\1[ユーザー]", log)
     log = re.sub(r"(?<![\w.+-])[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}", "[メール]", log)
-    return _tail(log)
+    # Mask the home directory itself without exposing a longer, similarly named account.
+    return _tail(log.replace(str(Path.home()), "~"))
 
 
 def photo(path):
@@ -59,7 +67,10 @@ def photo(path):
             max(1, w * 2560 // max(w, h)), max(1, h * 2560 // max(w, h))) if max(w, h) > 2560 else None)
         loader.write(data)
         loader.close()
-        pixels = loader.get_pixbuf().apply_embedded_orientation()
+        pixels = loader.get_pixbuf()
+        if pixels is None:
+            raise Problem("画像を読み込めません。別の画像を選んでください。")
+        pixels = pixels.apply_embedded_orientation()
         # Re-encode pixels without filenames, EXIF coordinates or comments.
         encoded = bytes(pixels.save_to_bufferv("png", [], [])[1])
     except GLib.Error as exc:
@@ -70,6 +81,8 @@ def photo(path):
 
 
 def check_images(images):
+    if any(len(data) > MAX_BYTES for data in images):
+        raise Problem("画像は 1 枚 10 MB までです。")
     if len(images) > MAX_IMAGES or sum(map(len, images)) > MAX_TOTAL_BYTES:
         raise Problem("画像は 5 枚、合計 20 MB までです。")
 
@@ -78,7 +91,7 @@ def save(folder, description, log, images):
     if not description.strip():
         raise Problem("何が起きたかを入力してください。")
     check_images(images)
-    if len(log) > 100000 or len(description) > 20000:
+    if len(log) > 100_000 or len(description) > 20_000:
         raise Problem("説明は 2 万文字、ログは 10 万文字以内にしてください。")
     body = f"WinHarbor {VERSION}\n\n{description.strip()}\n"
     path = None

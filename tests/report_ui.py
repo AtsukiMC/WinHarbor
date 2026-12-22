@@ -9,7 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gtk_flow import Gtk, app, check, children, click, dialog, main, page, shot, wait
 
-from winharbor import report_view
+from winharbor import report_view, reports
 
 
 def workflow():
@@ -55,12 +55,27 @@ def workflow():
     yield 500
     shot("report-ready", form)
     click(form, "報告ファイルを作成")
-    yield 300
+    yield from wait(lambda: not form.spinner.get_spinning())
     shot("report-saved", form)
     path, = (app.store.paths.logs.parent / "reports").glob("*.zip")
     with zipfile.ZipFile(path) as archive:
         check("Only selected data saved", archive.namelist() == ["report.txt", "log.txt", "image-1.png"])
         check("Exact preview saved", fields[1].props.text == archive.read("log.txt").decode())
+    labels = [item.get_text() for item in children(form) if isinstance(item, Gtk.Label)]
+    check("Saving is clearly distinguished from posting", any("まだ送信していません" in v for v in labels))
+    with patch.object(report_view, "open_page") as opened:
+        click(form, "説明をコピーして GitHub を開く")
+        opened.assert_called_once_with(form, reports.ISSUES)
+        check("Only a fixed issue template goes into the browser URL",
+              reports.ISSUES == "https://github.com/AtsukiMC/WinHarbor/issues/new?template=bug.yml")
+        click(form, "報告済みの不具合を見る")
+        check("Open the bug inbox", opened.call_args.args[1] == reports.INBOX)
+    form.close()
+    form = report_view.show(app, app.window)
+    with patch.object(report_view, "open_page") as opened:
+        click(form, "セキュリティの問題を非公開で報告")
+        opened.assert_called_once_with(form, reports.SECURITY)
+        check("Security reports never use the public issue template", reports.SECURITY.endswith("/security/advisories/new"))
     form.close()
 
 

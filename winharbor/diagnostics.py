@@ -9,7 +9,7 @@ from . import line_setup
 from .common import Problem, digest, file_identity
 from .pe_resources import description
 
-MSIX_HINT = ("この形式のインストーラーは Wine で確認できません（MSIX の署名形式・0x800B0003）。"
+MSIX_HINT = ("Wine で MSIX の署名を確認できませんでした（0x800B0003）。"
              "ダウンロード済みの署名付き Win32 パッケージは WinHarbor で直接検証できます。")
 CLAUDE_HINT = ("このセットアップは MSIX を取得して Windows に登録します。Wine で署名形式を"
                "確認できない場合は、取得済みの MSIX を直接検証するか Linux 版を開いてください。")
@@ -237,15 +237,21 @@ def explain(output, *, failed, prefix=None, path="", code=None, fingerprint=""):
     if "win_util.cc" in normalized and "0x7f" in normalized:
         return "この Windows API を使うには、新しい Wine が必要な場合があります。Wine 11 の環境を試してください。"
     if "bwrap:" in normalized:
-        return "実行環境の権限設定を確認してください。ゲーム用 DLL の一時マウントに失敗しました（bubblewrap の実行権限・ユーザー名前空間）。"
+        return ("アプリの起動に必要な bubblewrap が動作しませんでした。"
+                "ログでアクセス権やユーザー名前空間に関するエラーを確認してください。")
     if "vkgetphysicaldevicesurfacecapabilities2khr" in normalized:
-        return ("GPU ドライバーと表示環境を確認し、ゲーム用 DirectX をオフにした場合も試してください。"
-                "描画先を確認できませんでした（Vulkan・GLX が有効な X11 / Xwayland）。")
-    if any(t in normalized for t in ("vulkan driver", "vk_error_", "failed to create vulkan", "no adapters found",
-                                    "winegl_initopenglinfo", "failed to load libegl", "no suitable device")):
-        return "GPU ドライバーとゲーム用 DirectX の設定を確認してください。描画ドライバーを初期化できませんでした（Vulkan 対応が必要）。"
-    if any(t in normalized for t in ("wine32 is missing", "wine32:i386", "could not load kernel32.dll")):
-        return "Wine の 32 bit 対応と環境の状態を確認してください。新しい 64 bit 環境でも試せます。"
+        return ("Vulkan の描画先を確認できませんでした。GPU ドライバーと、X11 または Xwayland で GLX が"
+                "使えるかを確認してください。ゲーム用 DirectX をオフにして試すこともできます。")
+    if any(t in normalized for t in ("vulkan driver", "vk_error_", "failed to create vulkan")):
+        return "Vulkan の処理に失敗しました。GPU ドライバーとゲーム用 DirectX の設定を確認してください。"
+    if "winegl_initopenglinfo" in normalized or "failed to load libegl" in normalized:
+        return "OpenGL を初期化できませんでした。GPU ドライバーと OpenGL・EGL のライブラリを確認してください。"
+    if "no adapters found" in normalized or "no suitable device" in normalized:
+        return "アプリが使用できる機器を検出できませんでした。ログで対象の機器と必要なドライバーを確認してください。"
+    if "wine32 is missing" in normalized or "wine32:i386" in normalized:
+        return "32 bit アプリを実行するための Wine の部品が見つかりません。32 bit 対応の Wine を選んでください。"
+    if "could not load kernel32.dll" in normalized:
+        return "Wine が kernel32.dll を読み込めませんでした。使用中の Wine と実行環境の設定を確認してください。"
     if "nodrv_createwindow" in normalized:
         return "画面に接続できません。X11 または Xwayland のあるデスクトップで起動してください。"
     if "webview2" in normalized:

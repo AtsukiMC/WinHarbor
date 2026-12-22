@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import sqlite3
+import stat
 import subprocess
 import tempfile
 import zipfile
@@ -14,11 +15,21 @@ from importlib.resources import files
 from pathlib import Path
 
 from . import DESKTOP_ID, ICON_NAME, VERSION, associations, documents, portal
-from .common import Problem, checked_id, label, locked, private_dir, unprivileged, xdg
+from .common import (
+    Problem,
+    checked_id,
+    file_identity,
+    label,
+    locked,
+    private_dir,
+    unprivileged,
+    xdg,
+)
 from .icons import menu_icon
 from .mimeapps import Preference
 from .protocols import check_scheme
 
+MAX_MANAGED_BYTES = 16 * 1024 * 1024
 CLAUDE_TYPE = "x-scheme-handler/claude"
 CLAUDE_DESKTOP = DESKTOP_ID + ".Claude.desktop"
 CHOOSER_DESKTOP = DESKTOP_ID + ".Choose.desktop"
@@ -142,17 +153,42 @@ def _check_session(settings):
         raise Problem("ブラウザーとの連携設定の記録を確認できません。")
 
 
-def _receipt(record):
-    if record.is_symlink() or record.exists() and not record.is_file():
-        raise Problem("インストール記録が通常ファイルではありません。")
+def managed_snapshot(path):
+    """Read an optional user installation file without following a link or blocking on a pipe."""
     try:
-        data = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
+        before = path.lstat()
+    except FileNotFoundError:
+        return None
+    if not stat.S_ISREG(before.st_mode):
+        raise Problem(f"通常のファイルではないため、変更せずに中止しました。\n{path}")
+    if before.st_size > MAX_MANAGED_BYTES:
+        raise Problem(f"ファイルが大きすぎるため、変更せずに中止しました。\n{path}")
+    with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
+        identity = file_identity(before)
+        if identity != file_identity(os.fstat(stream.fileno())):
+            raise Problem("確認中にファイルが変更されました。もう一度お試しください。")
+        data = stream.read(before.st_size + 1)
+        if len(data) != before.st_size or file_identity(path.lstat()) != identity:
+            raise Problem("読み込み中にファイルが変更されました。もう一度お試しください。")
+    return data, before.st_mode & 0o777
+
+
+def _receipt(record):
+    snapshot = managed_snapshot(record)
+    try:
+        data = json.loads(snapshot[0].decode("utf-8")) if snapshot is not None else {}
     except (ValueError, RecursionError) as exc:
         raise Problem("インストール記録を読み取れません。ファイルを確認してください。"
                       f"\n{record}") from exc
     if not isinstance(data, dict) or not all(isinstance(data.get(k, {}), dict)
                                              for k in ("shortcuts", "hashes", "browser", "documents", "shortcut_icons")):
         raise Problem("インストール記録を確認できません。")
+    for group in ("shortcuts", "hashes"):
+        for key, digest in data.get(group, {}).items():
+            if group == "shortcuts":
+                checked_id(key)
+            if not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest):
+                raise Problem("インストール記録のファイル情報が壊れています。")
     for key, digest in data.get("shortcut_icons", {}).items():
         if (checked_id(key) not in data.get("shortcuts", {}) or not isinstance(digest, str)
                 or not re.fullmatch("[a-f0-9]{64}", digest)):
@@ -184,23 +220,25 @@ def _receipt(record):
 
 
 def _owned(path, expected_hash):
-    if path.is_symlink() or (path.exists() and not path.is_file()):
-        raise Problem(f"既存のリンクやディレクトリを変更できません: {path}")
-    if path.exists():
-        if not expected_hash or _hash(content := path.read_bytes()) != expected_hash:
-            raise Problem(f"既存または変更済みのファイルを保護するため中止しました: {path}")
-        return content, path.stat().st_mode & 0o777
-    return None
+    original = managed_snapshot(path)
+    if original is not None and (not expected_hash or _hash(original[0]) != expected_hash):
+        raise Problem(f"既存または変更済みのファイルを保護するため中止しました: {path}")
+    return original
 
 
 def _publish(record, metadata, changes, *, verify=None, reserve=False):
     """Validate first, then commit the files and receipt, reversing in order on failure."""
     content = json.dumps(metadata, indent=2).encode() if metadata is not None else None
+    if content is not None and len(content) > MAX_MANAGED_BYTES:
+        raise Problem("インストール記録が大きすぎるため、変更を中止しました。")
+    receipt_before = managed_snapshot(record)
     if reserve:
+        if receipt_before is None:
+            raise Problem("インストール記録が見つかりません。")
         # Persist the recovery information *before* a temporary handler can
         # become the default. Interruption during cache refresh then leaves
         # enough information for the next invocation to undo just our edit.
-        changes = [(record, _hash(record.read_bytes()), (content, 0o600)), *changes]
+        changes = [(record, _hash(receipt_before[0]), (content, 0o600)), *changes]
     originals = {path: _owned(path, expected) for path, expected, _ in changes}
     old = dict(_sessions(_receipt(record)))
     new = dict(_sessions(metadata or {}))
@@ -211,7 +249,10 @@ def _publish(record, metadata, changes, *, verify=None, reserve=False):
         for scheme in old.keys() - new.keys():
             routes.switch(scheme, old[scheme], _link_path(scheme).stem, activating=False)
         for path, expected, replacement in changes:
-            if path.name == "mimeapps.list" and (expected is not None) != bool(_owned(path, expected)):
+            # Another application can edit these files without taking our lock.
+            if managed_snapshot(path) != originals[path]:
+                raise Problem(f"別の操作でファイルが変更されました。もう一度お試しください。\n{path}")
+            if path.name == "mimeapps.list" and (expected is not None) != (originals[path] is not None):
                 raise Problem("既定のアプリが変更されました。もう一度お試しください。")
             if replacement:
                 _replace(path, *replacement)
@@ -224,6 +265,8 @@ def _publish(record, metadata, changes, *, verify=None, reserve=False):
             routes.switch(scheme, new[scheme], _link_path(scheme).stem, activating=True)
         if reserve:
             return
+        if managed_snapshot(record) != receipt_before:
+            raise Problem("インストール記録が変更されました。もう一度お試しください。")
         if content is None:
             record.unlink()
         else:
