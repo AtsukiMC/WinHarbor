@@ -45,7 +45,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: AtsukiMC <234357904+AtsukiMC@users.noreply.github.com>
 Depends: python3 (>= 3.11), python3-gi, gir1.2-gtk-4.0 (>= 4.10), gir1.2-adw-1 (>= 1.4), libx11-6, libc6 (>= 2.34), desktop-file-utils
-Recommends: gh, xdg-utils
+Recommends: gh, xdg-utils, python3-nautilus (>= 4.0)
 Description: Manage Windows applications and documents on Linux
  WinHarbor manages Wine environments, application shortcuts and file handling
  for the current user. Wine and Windows applications are not bundled.

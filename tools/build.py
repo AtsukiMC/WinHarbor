@@ -29,7 +29,7 @@ MODULES = (
     "protocols", "redistributables", "registry", "report_view", "reports", "resolve", "start_menu", "steam_runtime", "store", "ui", "updates", "widgets",
     "wine", "wine_mono", "workers", "workspace", "xbox",
 )
-ASSETS = ("Play.cmd", "Xbox.cmd", "icon.svg", "program.svg", "style.css", "winharbor.desktop.in")
+ASSETS = ("Play.cmd", "Xbox.cmd", "icon.svg", "program.svg", "style.css", "winharbor.desktop.in", "winharbor_badges.py")
 
 
 def zipapp(output):

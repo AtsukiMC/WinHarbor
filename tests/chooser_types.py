@@ -27,7 +27,14 @@ def cli(*args):
 
 def main():
     preferences = config / "mimeapps.list"
-    baseline = b"[Default Applications]\ntext/plain=old.desktop;\napplication/zip=previous.desktop;\n"
+    # GNOME may already declare a system default for empty files. Supply a
+    # known handler so that the expected extra recommendation is deterministic.
+    handler = data / "applications/empty-test.desktop"
+    handler.parent.mkdir(parents=True, exist_ok=True)
+    handler.write_text("[Desktop Entry]\nType=Application\nName=Empty\nExec=/bin/true %f\n"
+                       "MimeType=application/x-zerosize;\n")
+    baseline = (b"[Default Applications]\ntext/plain=old.desktop;\napplication/zip=previous.desktop;\n"
+                b"application/x-zerosize=empty-test.desktop;\n")
     preferences.write_bytes(baseline)
     cli("install")
     executable = home / "自由なアプリ & %F.exe"
@@ -40,7 +47,8 @@ def main():
     subprocess.run(["desktop-file-validate", entry], check=True, timeout=6)
     info = Gio.DesktopAppInfo.new_from_filename(str(entry))
     expected = {mime for types in documents.EXACT_TYPES.values() for mime in types}
-    assert set(info.get_supported_types()) == expected
+    assert set(info.get_supported_types()) == expected | {"application/x-zerosize"}
+    assert Gio.AppInfo.get_default_for_type("application/x-zerosize", False).get_id() == handler.name
     assert len(expected) == 89 and len(documents.EXACT_TYPES) == 99
     for suffix, types in documents.EXACT_TYPES.items():
         doc = home / ("文書 & %F 原本" + suffix)
@@ -49,7 +57,7 @@ def main():
         assert any(Gio.content_type_equals(t, mime) for t in types), (suffix, mime)
         assert any(a.get_id() == entry.name for a in Gio.AppInfo.get_all_for_type(mime)), (suffix, mime)
         assert documents.selected_file(suffix, doc) == str(doc)
-    print("PASS GIO found all 99 file name extensions and their Windows shortcut (89 declared MIME types)")
+    print("PASS GIO found all 99 file name extensions and their Windows shortcut (89 format types plus empty files)")
     cli("app", "shortcut", record["id"], "--documents", "none")
     assert "MimeType=" not in entry.read_text()
     assert preferences.read_bytes() == baseline and not cli("status", "--all")
