@@ -198,7 +198,7 @@ def pick_from_gtk(path, parent, button, expected):
         check("The document picker preserved the exact file and requested only its format",
               dialog().pending.checked_paths() == [str(path)] and dialog().pending.precise)
         return
-    if expected == "Windows ファイルを開く":
+    if expected == "Windows アプリを開く":
         advanced = first(dialog(), Gtk.Expander)
         check("Technical settings are initially collapsed", not advanced.get_expanded())
         advanced.set_expanded(True)
@@ -208,7 +208,7 @@ def pick_from_gtk(path, parent, button, expected):
         advanced.set_expanded(True)
     check(f"Native file picker passed the exact path to {expected}",
           any(isinstance(w, Gtk.Label) and w.get_text() == str(path) for w in children(dialog())))
-    if expected in ("Windows ファイルを開く", "ZIP からアプリを追加"):
+    if expected in ("Windows アプリを開く", "ZIP からアプリを追加"):
         advanced.set_expanded(False)
 
 
@@ -244,7 +244,7 @@ def drag_from_gtk(file):
     yield from wait(lambda: any(isinstance(w, Form) and w.get_visible() for w in app.get_windows()), 8)
     form = dialog()
     check("Dropping one local file on the manager opens the exact path for approval",
-          form.get_title() == "Windows ファイルを開く"
+          form.get_title() == "Windows アプリを開く"
           and any(isinstance(w, Gtk.Label) and w.get_text() == str(file) for w in children(form))
           and not app.apps.list() and not app.jobs.list())
     form.close()
@@ -392,7 +392,7 @@ def exercise():
     form.close()
     page("アプリ")
     yield from pick_from_gtk(drive / "windows/system32/notepad.exe", app.body,
-                            "アプリを選ぶ", "Windows ファイルを開く")
+                            "アプリを選ぶ", "Windows アプリを開く")
     form = dialog()
     yield 250
     advanced = first(form, Gtk.Expander)
@@ -538,6 +538,10 @@ def exercise():
     # Only the display is simulated here. diskmark_flow exercises the real
     # benchmark and verifies the code returned when closing its window.
     from winharbor import diskmark
+    from winharbor.ui import job_subtitle
+    completed = dict(app.jobs.get(key), phase="done", code=0, error="")
+    check("Exit code zero is not reported as a crash",
+          job_subtitle(completed).endswith("終了 ・ 終了値 0"))
     failure = dict(app.jobs.get(key), fingerprint=diskmark.DISKMARK, code=115,
                    error=diskmark.measurement_note("", 115, diskmark.DISKMARK))
     last = {(probe["id"], probe["path"], probe["environment"]): failure}
@@ -881,7 +885,7 @@ def exercise():
         check("Matching Steam folder shows a choice before any launch", not steam_launch.called)
         click(form, "選択した EXE を Wine で開く")
         check("Manual Wine path remains available for Steam files",
-              dialog().get_title() == "Windows ファイルを開く" and not steam_launch.called)
+              dialog().get_title() == "Windows アプリを開く" and not steam_launch.called)
         dialog().close()
         steam_launch.return_value = {"phase": "起動を依頼しました"}
         app.dialogs.open_path(str(game))

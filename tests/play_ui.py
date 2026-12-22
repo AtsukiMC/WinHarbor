@@ -114,7 +114,7 @@ def workflow():
         click(scan, "検索")
         yield from wait(lambda: has_row(scan, "草原の旅"))
         click(first(scan, Adw.ActionRow, "草原の旅"), "選択")
-        yield from wait(lambda: dialog().get_title() == "Windows ファイルを開く")
+        yield from wait(lambda: dialog().get_title() == "Windows アプリを開く")
         opening = dialog()
         check("Selecting a candidate shows the actual file and awaits explicit confirmation",
               not web.called and not xbox.called and not launch.called and not cli("status")

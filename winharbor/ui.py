@@ -103,7 +103,7 @@ def job_subtitle(job):
             phase = "インストール中"
     elif job["phase"] == "draining" and job["code"] == 0:
         phase, code = "ほかの処理が続いています", ""
-    return f'{stamp(job)}  {job["env_name"]}  ·  {phase}{code}'
+    return f'{stamp(job)}  {job["env_name"]}  ・  {phase}{code}'
 
 
 GLib.set_prgname(DESKTOP_ID)
@@ -776,7 +776,7 @@ class Harbor(Adw.Application):
                       "view-more-symbolic", compact=True)
         subtitle = line_setup.ISSUE_TITLE if blocked else Path(program.path).name
         if duplicate:
-            subtitle += f"  ·  {program.env_name}"
+            subtitle += f"  ・  {program.env_name}"
         controls = [launch]
         if not blocked and (shortcut := self.shortcut_button(program, program.path)):
             controls.append(shortcut)
@@ -823,7 +823,7 @@ class Harbor(Adw.Application):
                 message = "アプリの保存先にアクセスできません"
                 action = button("再確認", self.refresh, "view-refresh-symbolic", compact=self.split.get_collapsed())
             if duplicate:
-                message += f'  ·  {app["env_name"]}  ·  {Path(app["path"]).name}'
+                message += f'  ・  {app["env_name"]}  ・  {Path(app["path"]).name}'
             item = row(app["name"], message, image="dialog-warning-symbolic", controls=(action, settings))
             item.set_tooltip_text(app["path"])
             return item
@@ -883,13 +883,13 @@ class Harbor(Adw.Application):
         elif not running and not subtitle and self.document_shortcuts is not None:
             if group := self.document_shortcuts.get(app["id"]):
                 labels = [documents.type_title(k) for k in documents.groups(group)]
-                subtitle = "ファイルの種類  ·  " + "、".join(labels[:2])
+                subtitle = "ファイルの種類  ・  " + "、".join(labels[:2])
                 if len(labels) > 2:
                     subtitle += f" ほか {len(labels) - 2} 種類"
             elif shortcut := self.shortcut_button(app, app["path"]):
                 controls.append(shortcut)
         if duplicate:
-            subtitle = "  ·  ".join(filter(None, (subtitle, app["env_name"])))
+            subtitle = "  ・  ".join(filter(None, (subtitle, app["env_name"])))
         item = row(app["name"], subtitle, controls=(*controls, settings))
         if running:
             # Activating the row itself must never shut down the app.
@@ -984,13 +984,13 @@ class Harbor(Adw.Application):
             view = listing()
             for env in envs:
                 state = "使用中" if env["id"] in active else ENV_PHASE[env["phase"]]
-                runtime = "システム" if env["runtime"] == "system" else env["runtime_name"]
-                subtitle = f'{WINDOWS[env["windows"]]}  ·  {ARCH[env["arch"]]}  ·  {runtime}  ·  {state}'
+                runtime = "システム標準の Wine" if env["runtime"] == "system" else env["runtime_name"]
+                subtitle = f'{WINDOWS[env["windows"]]}  ・  {ARCH[env["arch"]]}  ・  {runtime}  ・  {state}'
                 actions = [button("管理", self.guard(lambda e=env: self.dialogs.manage(e)))]
                 if env["phase"] == "ready":
                     actions.insert(0, button("アプリを探す", self.guard(lambda e=env: self.dialogs.discover(e)),
                                              "edit-find-symbolic", compact=True))
-                title = env["name"] + ("  ·  標準" if env["id"] == default else "")
+                title = env["name"] + ("  ・  標準" if env["id"] == default else "")
                 view.append(row(title, subtitle, image=Page.ENVIRONMENTS.icon_name, controls=actions))
             self.body.append(view)
         if deleted:
@@ -1003,7 +1003,7 @@ class Harbor(Adw.Application):
 
     def runtime_page(self):
         if not self.runtime_rows:
-            self.body.append(placeholder("確認中", "Wine と wineserver のバージョンを確認しています。",
+            self.body.append(placeholder("確認中", "Wine のバージョンを確認しています。",
                                          "content-loading-symbolic"))
             return
         self.body.append(text("利用できる Wine", "heading"))
@@ -1016,7 +1016,7 @@ class Harbor(Adw.Application):
                 controls.append(button("登録解除", self.guard(lambda r=runtime: self.dialogs.remove_runtime(r))))
             detail = runtime.get("error") or f'{runtime["loader"]}\n{runtime["server"]}'
             version = f'Wine {runtime["version"]}' if "version" in runtime else "使用不可"
-            view.append(row(f"{name}  ·  {version}", detail, controls=controls,
+            view.append(row(f"{name}  ・  {version}", detail, controls=controls,
                             image="dialog-warning-symbolic" if "error" in runtime else Page.RUNTIMES.icon_name))
         self.body.append(view)
         self.body.append(text("別の Wine を使うには、登録してから実行環境の作成時に選びます。"

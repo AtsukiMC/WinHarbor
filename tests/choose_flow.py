@@ -318,7 +318,7 @@ def open_first(doc, chosen):
         click(row.x, row.y + row.height // 2)
         wait(lambda: element(chosen.name))
     else:
-        wait(lambda: visible("Windows ファイルを開く"), 9)
+        wait(lambda: visible("Windows アプリを開く"), 9)
         wait(lambda: element(str(chosen)), 10)
     wait(lambda: element(doc.name), 10)
     assert not cli("app", "list") and not cli("env", "list")
@@ -402,7 +402,7 @@ def two_apps(first, second, baseline):
     wait(lambda: element("この PC から選ぶ…", "push button"))
     wait(lambda: element(TITLE))
     browse(program)
-    wait(lambda: visible("Windows ファイルを開く"), 12)
+    wait(lambda: visible("Windows アプリを開く"), 12)
     wait(lambda: element(str(program)) and element(second.name))
     enable("「別のアプリケーションで開く」に追加")
     press("追加して開く")
@@ -415,7 +415,7 @@ def two_apps(first, second, baseline):
         assert windows_app(first) == editor and first.read_bytes() == first_saved
 
     received(second)
-    wait(lambda: not visible("Windows ファイルを開く"))
+    wait(lambda: not visible("Windows アプリを開く"))
     assert second.read_bytes() == original
     records = cli("app", "list")
     assert len(records) == 2 and not any(record["trusted"] for record in records)
@@ -441,7 +441,7 @@ def two_apps(first, second, baseline):
     print("PASS second named entry received a different file with no path selection", flush=True)
 
     # X input focus alone may leave Wine's active window on the previous program.
-    wait(lambda: not visible("ファイルを開く") and not visible("Windows ファイルを開く"))
+    wait(lambda: not visible("ファイルを開く") and not visible("Windows アプリを開く"))
     time.sleep(0.7)
     command("xdotool", "windowfocus", "--sync", editor)
     command("xdotool", "mousemove", "--window", editor, "175", "125", "click", "1")

@@ -65,13 +65,13 @@ def main():
     for source, name in zip(("arguments.exe", "window64.exe"), files):
         shutil.copyfile(Path("build/fixtures", source), name)
         launch(name)
-    prompts = wait(lambda: (ids if len(ids := visible("Windows ファイルを開く").splitlines()) == 2 else None))
+    prompts = wait(lambda: (ids if len(ids := visible("Windows アプリを開く").splitlines()) == 2 else None))
     assert all(element(file.name) for file in files)
     main_pid = command("xdotool", "getwindowpid", original)
     assert len({main_pid, *(command("xdotool", "getwindowpid", window) for window in prompts)}) == 3
     for window in prompts:
         dismiss(window)
-    wait(lambda: not visible("Windows ファイルを開く"))
+    wait(lambda: not visible("Windows アプリを開く"))
     assert not cli("app", "list") and not cli("status", "--all")
     assert visible("WinHarbor") == original and defaults.read_bytes() == baseline
     print("PASS Two independent EXE prompts left the manager, catalog and defaults intact", flush=True)

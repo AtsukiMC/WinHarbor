@@ -257,7 +257,7 @@ def workflow():
     app.open_selection(first_doc)
     chooser = dialog()
     yield from wait(lambda: not chooser.busy_box.get_visible() and not chooser.status.get_visible())
-    yield from pick_from_gtk(renamed, chooser, "この PC から選ぶ…", "Windows ファイルを開く")
+    yield from pick_from_gtk(renamed, chooser, "この PC から選ぶ…", "Windows アプリを開く")
     form = dialog()
     capture.unlink()
     assert not first(form, Adw.SwitchRow, OFFER).get_active()

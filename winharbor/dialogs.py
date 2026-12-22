@@ -51,7 +51,7 @@ from .widgets import (
 from .wine import system_available
 from .workspace import amount, task
 
-ARCH = {"win64": "64 bit", "win32": "32 bit 専用"}
+ARCH = {"win64": "64 bit", "win32": "32 bit"}
 
 
 class Dialogs:
@@ -412,7 +412,7 @@ class Dialogs:
         share = toggle("同じフォルダー以下のアプリと環境を共有", bool(app["folder"]),
                        "未登録の補助アプリなどに適用します。アプリ専用フォルダーで使用してください。")
         trust = toggle("ファイルを開くときの確認を省略", False,
-                       "保存すると以前の許可は取り消されます。確認を省くにはもう一度オンにしてください。")
+                       "保存時に以前の許可が取り消されます。確認を省くには、もう一度オンにしてください。")
         game = game_switch(self.store, bool(app["game"]))
         def update_game(*_):
             game.set_visible(Path(path.get_text()).suffix.lower() == ".exe")
@@ -890,7 +890,7 @@ class Dialogs:
         for job in jobs:
             started = datetime.fromtimestamp(job["started"]).strftime("%m/%d %H:%M:%S")
             choose = button(label(job), self.app.guard(lambda item=job: select(item)))
-            entries.append(row(job["title"], f'{started} に起動 ・ {job["id"][:8]}', controls=(choose,)))
+            entries.append(row(job["title"], f'{started} に起動', controls=(choose,)))
         form.append(entries)
         form.present()
 
@@ -979,7 +979,7 @@ class Dialogs:
         def confirmed():
             self.app.background(lambda: self.envs.stop(key), lambda _: self.app.refresh())
         alert(self.app.window, "全アプリを強制停止しますか？",
-              f"「{name}」のアプリと子プロセスがすべて終了します。\n保存していない作業は失われます。",
+              f"「{name}」のアプリと関連する画面・処理がすべて終了します。\n保存していない作業は失われます。",
               confirm="強制停止", action=confirmed)
 
     def log(self, job, *, parent=None):

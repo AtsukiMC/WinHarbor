@@ -70,7 +70,7 @@ def choose(path, label, stem, *, quick=False):
             return zip_preview(path, "nautilus")
         if quick:
             return direct_launch(path)
-        wait(lambda: visible("Windows ファイルを開く"))
+        wait(lambda: visible("Windows アプリを開く"))
         wait(lambda: find(Atspi.get_desktop(0), str(path), "label"))
         submit = wait(lambda: find(Atspi.get_desktop(0), label, "push button"))
         time.sleep(0.35)
@@ -137,14 +137,14 @@ def main():
     launch(exe)
     wait(lambda: marker.stat().st_mtime_ns != original)
     wait(lambda: not cli("status"))
-    assert not visible("Windows ファイルを開く")
+    assert not visible("Windows アプリを開く")
     with exe.open("ab") as f:
         f.write(b"changed")
     launch(exe)
-    wait(lambda: visible("Windows ファイルを開く"))
+    wait(lambda: visible("Windows アプリを開く"))
     time.sleep(0.4)
     click(54, 28)  # cancel
-    wait(lambda: not visible("Windows ファイルを開く"))
+    wait(lambda: not visible("Windows アプリを開く"))
     assert len(cli("status", "--all")) == 2
     print("PASS trusted replay, changed executable confirmation and cancel", flush=True)
 
@@ -159,10 +159,10 @@ def main():
     with direct.open("ab") as file:
         file.write(b"update")
     launch(direct)
-    wait(lambda: visible("Windows ファイルを開く"))
+    wait(lambda: visible("Windows アプリを開く"))
     time.sleep(0.4)
     click(54, 28)
-    wait(lambda: not visible("Windows ファイルを開く"))
+    wait(lambda: not visible("Windows アプリを開く"))
     assert len(cli("status", "--all")) == 3
     print("PASS quick open detects changed bytes and allows cancellation", flush=True)
     command(APP, "install", "--no-quick-open")

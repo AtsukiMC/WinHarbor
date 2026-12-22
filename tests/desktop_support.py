@@ -128,7 +128,7 @@ def setup(*, kde=False):
 def direct_launch(path):
     """No simulated click is permitted after choosing WinHarbor."""
     wait(lambda: any(j["path"] == str(path) for j in cli("status", "--all")))
-    assert not visible("Windows ファイルを開く")
+    assert not visible("Windows アプリを開く")
     wait(lambda: not cli("status"), timeout=200)
     result, = (j for j in cli("status", "--all") if j["path"] == str(path))
     assert result["phase"] == "done" and len(result["fingerprint"]) == 64, result

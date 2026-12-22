@@ -73,7 +73,7 @@ def delayed_child(drive, key):
                  and w.get_label() == "目的のアプリが見つからないとき")
     tools.set_expanded(True)
     yield 250
-    yield from pick_from_gtk(viewer, form, PICK, "Windows ファイルを開く")
+    yield from pick_from_gtk(viewer, form, PICK, "Windows アプリを開く")
     confirm = dialog()
     click(confirm, "キャンセル")
     yield from wait(lambda: not confirm.get_visible())
@@ -168,7 +168,7 @@ def workflow():
     check("Setup and paths outside the selected drive are rejected without losing the selection",
           not capture.exists() and len(cli("app", "list")) == 1)
 
-    yield from pick_from_gtk(different, form, PICK, "Windows ファイルを開く")
+    yield from pick_from_gtk(different, form, PICK, "Windows アプリを開く")
     confirm = dialog()
     check("The native picker keeps the original document, with a new confirmation for the selected EXE",
           not form.get_visible() and confirm.pending == pending and confirm.options.target() == key
