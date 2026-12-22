@@ -14,6 +14,20 @@
 
 ## 導入
 
+### Linux ごとのインストール方法
+
+お使いの Linux に合ったパッケージを開くと、必要なソフトウェアも一緒にインストールできます。端末を使う場合は、ダウンロードしたファイルがあるフォルダーで、お使いの Linux に該当するコマンドだけを実行してください。`ファイル名` は実際の名前に置き換えます。
+
+| Linux | コマンド |
+| --- | --- |
+| Ubuntu 24.04、Debian 13 | `sudo apt install ./ファイル名.deb` |
+| Fedora | `sudo dnf install ./ファイル名.rpm` |
+| Arch Linux | `sudo pacman -U ./ファイル名.pkg.tar.zst` |
+
+管理者権限が必要なのは、PC 全体にパッケージをインストールするときです。WinHarbor は一般ユーザーで起動してください。管理者権限がない場合は、必要なソフトウェアがそろっていれば [tar.gz 版](#ユーザー単位でインストールする)を使えます。
+
+RPM 版と Arch Linux 版は開発版で追加しました。2.11.5 の配布ファイルには含まれません。[開発版のビルド方法](TESTING.md#linux-向けパッケージの作成)
+
 ### 更新と削除
 
 **自分のアカウントで更新する**
@@ -26,40 +40,41 @@
 
 **この PC の全ユーザー向けに更新する**
 
-[最新版の .deb](https://github.com/AtsukiMC/WinHarbor/releases/latest) を開いてインストールします。管理者権限が必要です。Ubuntu 24.04 では、ダウンロード先のフォルダーで `sudo apt install ./winharbor_2.11.5_amd64.deb` を実行する方法もあります。ファイル名はダウンロードした版に合わせてください。
+[ダウンロードページ](https://github.com/AtsukiMC/WinHarbor/releases/latest)から、インストール時と同じ形式の新しいパッケージを入手し、上の手順でインストールします。
 
 **アンインストールする**
 
 - 自分のアカウントに入れた WinHarbor は、**設定 → アンインストール** から削除します。
-- .deb でインストールした WinHarbor は、Ubuntu のソフトウェア管理画面から削除します。
+- PC 全体にインストールした場合は、Linux のソフトウェア管理画面で WinHarbor を削除します。端末を使う場合は Ubuntu・Debian で `sudo apt remove winharbor`、Fedora で `sudo dnf remove winharbor`、Arch Linux で `sudo pacman -R winharbor` を実行します。
 
-両方をインストールしている場合、自分のアカウントの分だけを削除すると、次回から .deb 版が起動します。どちらを削除しても Windows アプリのデータは残ります。
+両方をインストールしている場合、自分のアカウントの分だけを削除すると、次回から PC 全体にインストールした版が起動します。どちらを削除しても Windows アプリのデータは残ります。
 
 ### 必要なもの
 
-検証環境は x86_64 の Ubuntu 24.04.5 です。配布バイナリは glibc 2.34 以上と /proc が必要です。通常の CLI 起動に GTK は不要です。Windows の画面を表示する場合は X11 または Xwayland が必要です。
+配布ファイルは x86_64 Linux 向けです。glibc 2.34 以上と `/proc` が必要です。ARM64 や、標準で musl を使う Alpine Linux ではそのまま動きません。通常の CLI 起動に GTK は不要です。Windows の画面を表示する場合は X11 または Xwayland が必要です。
 
 | 用途 | 要件と Ubuntu のパッケージ例 |
 | --- | --- |
 | 本体 | `/usr/bin/python3` 3.11 以上、SQLite、zlib、X11 ライブラリ（`python3`、`libpython3-stdlib`、`libx11-6`） |
 | GUI・ファイルマネージャーからの確認 | PyGObject、GTK 4.10 以上、libadwaita 1.4 以上（`python3-gi`、`gir1.2-gtk-4.0`、`gir1.2-adw-1`）、`desktop-file-utils`、`shared-mime-info`、`libglib2.0-bin` |
 | ブラウザーでのログイン連携 | `python3-gi`、GIO、`xdg-utils`、`desktop-file-utils`。デスクトップで外部アプリを開けるブラウザー |
-| Windows アプリ | 同じ版の `wine` と `wineserver`。システム版の例は `wine`、`wine64`、`wine32:i386`。Ubuntu 24.04 では管理画面から WineHQ 11.0 も選択可能 |
+| Windows アプリ | WinHarbor が案内する Wine 11、または同じバージョンの `wine` と `wineserver` |
 | 日本語 | `fontconfig` と `fonts-noto-cjk`、`fonts-ipafont-gothic` など。WinHarbor にフォントを追加する場合は `dpkg-deb` が必要 |
 | 公式配布物の取得・署名検証 | `ca-certificates`、インターネット接続。deb 形式の展開に `dpkg-deb`。WineHQ 版と管理版 Steam ランチャーには i386 ローダーと関連ライブラリも必要 |
 | ゲーム用 DirectX | Wine 11 以上の win64、Vulkan 対応 GPU とドライバー、`zstd`。`bubblewrap` を使えない場合はゲーム専用のフォルダーを利用 |
 | Steam | Linux 版 Steam。Flathub 版の追加には x86_64、`flatpak`、デスクトップのポータル、外部通信、数 GB の空き容量が必要 |
 | Windows 仮想 PC（任意） | KVM、`qemu-system-x86`、`qemu-system-gui`、`ovmf` の Microsoft 鍵入り 4M 版、`swtpm`。ファイルの受け渡しには `xorriso` |
 
-Ubuntu 24.04 で「32 bit 用のライブラリがない」と表示された場合は、まず `dpkg --print-foreign-architectures` で `i386` の有無を確認します。PC 全体のパッケージを管理できる場合は、次の手順で Ubuntu 版の Wine と 32 bit 用の依存ライブラリをまとめて準備できます。追加されるパッケージと必要な容量を確認してから進めてください。
+### Windows アプリを動かすための準備
 
-```sh
-sudo dpkg --add-architecture i386
-sudo apt update
-sudo apt install wine wine64 wine32:i386
-```
+Wine をあらかじめインストールする必要はありません。初回に EXE または MSI を開くと、必要に応じてダウンロードの案内が表示されます。WinHarbor は次のいずれかを選び、確認後に自分のアカウントだけで使える場所に保存します。
 
-WinHarbor を開き直してアプリを選びます。上の操作でシステム版の Wine を使用できます。WineHQ 版を追加する場合は、起動前の「詳細設定」で Wine 11 を選びます。WinHarbor 自体を sudo で起動しないでください。
+- Ubuntu 24.04 で 32 bit ローダーと `dpkg-deb` が使える場合は WineHQ 版を選びます。32 bit アプリには対応するライブラリも必要です。
+- それ以外の対応環境では [Kron4ek が配布する Wine 11.0](https://github.com/Kron4ek/Wine-Builds/releases/tag/11.0)（約 73 MB）を使います。この版では **64 bit** のまま 32 bit アプリも開けます。Linux に 32 bit 用ライブラリを追加する必要はありません。
+
+既存の Windows 環境で使う Wine は変わりません。ターミナルから準備する場合は `winharbor component install wine` を実行します。
+
+tar.gz 版で画面が開かないときは、Python と GTK のバージョンを確認してください。Fedora では `python3-gobject`、`gobject-introspection`、`gtk4`、`libadwaita`、Arch Linux では `python-gobject`、`gtk4`、`libadwaita` が必要です。日本語が四角く表示される場合は、Linux に Noto Sans CJK などの日本語フォントを追加してください。
 
 追加機能は本体のアーカイブに含みません。必要なものだけを選んで導入します。WinHarbor は OS のパッケージ、ドライバー、信頼済み証明書、`binfmt_misc` を変更しません。
 

@@ -41,7 +41,7 @@ Windows 10 と Windows 11 の切り替えで変わるのは、Wine がアプリ�
 | Windows 仮想 PC | QEMU/KVM で [Windows 11](https://learn.microsoft.com/en-us/windows/whats-new/windows-11-requirements) 用の UEFI、仮想 TPM、仮想ディスクを用意する。ゲスト OS は同梱しない。Windows 本体やゲームの動作は未確認。GPU パススルー、3D アクセラレーション、物理 USB の転送はない |
 | ARM64、DOS、16 bit、スクリプト | 今回の対象外。CPU 形式の判定は `common.py` に集約。CPU 命令の変換やエミュレーションは行わない |
 
-[テスト記録](TESTING.md) には、実機・実バイナリを使った範囲と、代替データで確認した範囲を分けて記載しています。管理版 Wine 11 と Ubuntu 向けの追加ツールは Ubuntu 24.04 x86_64 に限定しています。Wine 以外の互換ランタイムの直接登録、Winetricks の自動実行、配布物の自動更新は行いません。
+[テスト記録](TESTING.md) には、実機・実バイナリを使った範囲と、代替データで確認した範囲を分けて記載しています。[Wine 11 の自動インストール](GUIDE.md#windows-アプリを動かすための準備)は Ubuntu 以外でも利用できます。仮想 TPM、GPU の確認用ツール、Resolve 用の Microsoft ランタイムを WinHarbor から自動で追加できるのは Ubuntu 24.04 だけです。ほかの Linux ではシステムの `swtpm` や `vulkaninfo` を利用できます。Wine 以外の互換ランタイムの直接登録、Winetricks の自動実行、配布物の自動更新は行いません。
 
 ## Linux のファイルを開いた Windows アプリ
 

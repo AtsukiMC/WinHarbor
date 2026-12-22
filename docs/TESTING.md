@@ -4,6 +4,31 @@
 
 過去の検証結果はバージョンごとに記載しています。以下の開発用コマンドにはソース一式が必要です。配布アーカイブに検証用の EXE、MSI、外部アプリ、Wine、テストスクリプトは含めていません。
 
+## Linux 別の動作確認
+
+開発版のテストでは、x86_64 の Ubuntu 24.04 上で各ディストリビューションのユーザー空間を分け、Xvfb で画面を表示しました。カーネルは共通です。各 OS をインストールした PC や、実際の GPU を使ったゲームの検証は含みません。
+
+| 環境 | 確認したこと |
+| --- | --- |
+| Ubuntu 24.04 | ビルド、単体テスト、GTK の起動確認画面とファイル選択 |
+| Debian 13、Fedora 44、Arch Linux | 管理画面の表示、メニュー登録、Kron4ek 版 Wine 11.0 を使った EXE・MSI の実行 |
+| Arch Linux | pacman でのパッケージのインストール、Wine のオンライン取得と 32 bit EXE の起動 |
+
+`tests/linux_wine.py` はローカルの配布ファイルを検証して一時ホームに Wine を導入します。64 bit の親から 32 bit の子、さらに cmd.exe を経由して孫を起動し、同じレジストリの値が読めるか確認します。MSI はインストールされたファイルの内容と起動結果の両方を調べます。再実行するには、`dist/winharbor --json component list` に表示された Wine の配布物を同じフォルダーに保存して `make test-linux-wine WINE_PACKAGES=/path/to/downloads` を実行してください。事前に取得が必要なファイルは実行環境により異なります。
+
+## Linux 向けパッケージの作成
+
+ソースのルートで下記のうち必要なコマンドを実行します。出力先は `dist/` です。[共通のビルド要件](#ビルドと通常のテスト)に加え、各形式の作成には `desktop-file-validate` と以下のツールが必要です。
+
+| コマンド | 配布形式 | 追加のツール |
+| --- | --- | --- |
+| `make build` | Linux 共通の実行ファイルと tar.gz | なし |
+| `make deb` | Debian、Ubuntu | dpkg-deb |
+| `make rpm` | Fedora | rpmbuild、rpm2cpio、cpio |
+| `make arch` | Arch Linux | makepkg、fakeroot、pacman、bsdtar、GNU tar、zstd |
+
+RPM と Arch Linux のパッケージは、ビルド後に中の実行ファイルを元のファイルと比較します。ELF 末尾の ZIP データが失われていればビルドは失敗します。別の Linux で Arch 版を作る場合、makepkg はビルド元の OS に Arch の依存パッケージを要求しません。インストール先で pacman が依存関係を確認します。
+
 ## 2.11.5 の検証範囲
 
 - `tests/test_updates.py` は公開版の応答を模擬し、GitHub CLI がない状態で検証からユーザー単位のインストールまで確認します。接続失敗や想定外の転送先、取得内容の不一致も検査します。
