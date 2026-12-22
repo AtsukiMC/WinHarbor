@@ -161,7 +161,7 @@ def plan(store, info):
 
 
 def _verify_publisher(store, path):
-    ca = Path("/etc/ssl/certs/ca-certificates.crt")
+    ca = components.system_ca_bundle()
     signer = components.authenticode(store, path, ca, ca, msix=False)
     if not signer.startswith("CN=Discord Inc.,O=Discord Inc.,"):
         raise Problem("Discord Inc. の署名を確認できないため、中止しました。")

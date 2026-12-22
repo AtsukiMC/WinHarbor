@@ -8,6 +8,19 @@ WinHarbor は、Linux で Windows 向けのアプリやゲームを使うため�
 
 ![WinHarbor の初回画面。「アプリを選ぶ」と「文書や画像を開く」から始められます](docs/images/welcome.png)
 
+## Linux 別のダウンロード
+
+[ダウンロードページ](https://github.com/AtsukiMC/WinHarbor/releases/latest)の **Assets** を開き、お使いの Linux に合うファイルを選んでください。対象は Intel または AMD の 64 ビット PC（x86_64）です。
+
+| お使いの Linux | ファイル名の末尾 | インストール方法 |
+| --- | --- | --- |
+| Ubuntu 24.04、Debian 13 | `_amd64.deb` | ファイルを開き、ソフトウェア管理画面で **インストール** を押します。 |
+| Fedora | `.x86_64.rpm` | ファイルを開き、ソフトウェア管理画面で **インストール** を押します。 |
+| Arch Linux | `-x86_64.pkg.tar.zst` | [pacman でインストール](docs/GUIDE.md#linux-ごとのインストール方法)します。 |
+| その他の Linux、自分のアカウントだけで使う場合 | `-linux-x86_64.tar.gz` | 展開して `dist` フォルダーの **winharbor** を開きます。 |
+
+[必要なソフトウェア](docs/GUIDE.md#必要なもの) · [動作を確認した環境](docs/TESTING.md#linux-別の動作確認)
+
 ## Ubuntu にインストールする
 
 Ubuntu 24.04（x86_64）で動作を確認しています。

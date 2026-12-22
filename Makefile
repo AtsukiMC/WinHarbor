@@ -5,7 +5,7 @@ CHOOSER_TESTS := test-choose test-choose-x86 test-choose-kde test-choose-image t
                  test-choose-msi test-choose-setup test-choose-once test-choose-dual \
                  test-choose-manager test-choose-manager-image
 
-.PHONY: build deb check lint test test-everyday fixtures test-wine test-offline test-mixed test-ui test-background test-desktop test-actions test-first-run \
+.PHONY: build deb rpm arch check lint test test-everyday fixtures test-wine test-linux-wine test-offline test-mixed test-ui test-background test-desktop test-actions test-first-run \
         test-kde test-package test-sevenzip test-wayland test-graphics test-game-install test-games \
         test-pc test-xbox test-msix test-links test-portal test-games-local test-games-portable test-upgrade test-upgrade-links test-mono test-mono-ui \
         test-redistributables test-xbox-cmd test-login-ui test-login-window test-login-chrome test-fileio test-stop test-stop-ui test-folders test-fonts test-directwrite test-font-ui test-game-ui test-heroic test-heroic-proton test-diskspd test-diskmark \
@@ -17,8 +17,8 @@ build:
 	$(PYTHON) -I tools/build.py
 	dist/winharbor --version
 
-deb: build
-	$(PYTHON) -I tools/deb.py
+deb rpm arch: build
+	$(PYTHON) -I tools/native.py $@
 
 check: lint test
 
@@ -31,6 +31,10 @@ test: build
 
 fixtures:
 	sh tools/build-fixtures.sh
+
+test-linux-wine: build fixtures
+	test -d "$(WINE_PACKAGES)"
+	sh tools/isolated.sh tests/linux_wine.py "$(WINE_PACKAGES)"
 
 test-wine: build fixtures
 	sh tools/isolated.sh tests/real_wine.py

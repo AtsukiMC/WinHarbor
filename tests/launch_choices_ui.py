@@ -24,7 +24,7 @@ from gtk_flow import (
     wait,
 )
 
-from winharbor import documents, wine
+from winharbor import components, documents, wine
 from winharbor.common import Problem, inspect_file
 from winharbor.file_prompt import FilePrompt
 from winharbor.jobs import WARNING
@@ -86,7 +86,7 @@ def review_files():
     form = dialog()
     yield 250
     check("First use shows both provider and size before expanding settings",
-          "WineHQ" in visible_text(form) and amount("wine") in visible_text(form)
+          components.wine_provider() in visible_text(form) and amount("wine") in visible_text(form)
           and not first(form, Gtk.Expander).get_expanded())
     shot("launch-download", form)
     form.options.directx.set_active(True)

@@ -3,8 +3,10 @@
 import argparse
 import json
 import os
+import platform
 import shlex
 import sqlite3
+import subprocess
 import sys
 from dataclasses import asdict
 from datetime import datetime
@@ -652,6 +654,35 @@ def _format(row):
                      if row.get(k) and not (k == "name" and row.get("id") == row[k]))
 
 
+def _desktop_requirements():
+    """Give people who launched the archive without a terminal a way forward."""
+    try:
+        host = platform.freedesktop_os_release()
+    except OSError:
+        host = {}
+    systems = {host.get("ID"), *host.get("ID_LIKE", "").split()}
+    if systems & {"debian", "ubuntu"}:
+        packages = "python3-gi、gir1.2-gtk-4.0、gir1.2-adw-1"
+    elif "fedora" in systems:
+        packages = "python3-gobject、gobject-introspection、gtk4、libadwaita"
+    elif "arch" in systems:
+        packages = "python-gobject、gtk4、libadwaita"
+    else:
+        packages = "PyGObject、GTK 4.10 以上、libadwaita 1.4 以上"
+    message = ("WinHarbor の画面を表示できません。Linux のソフトウェア管理画面で次のパッケージを"
+               "インストールまたは更新し、もう一度開いてください。\n\n" + packages)
+    if os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"):
+        for tool, *args in (("/usr/bin/zenity", "--error", "--no-markup", "--title=WinHarbor", "--text", message),
+                            ("/usr/bin/kdialog", "--title", "WinHarbor", "--error", message)):
+            if os.access(tool, os.X_OK):
+                try:
+                    subprocess.Popen([tool, *args], stdin=subprocess.DEVNULL, start_new_session=True)
+                    break
+                except OSError:
+                    continue
+    return message
+
+
 def main(argv=None):
     os.umask(0o077)
     argv = list(sys.argv[1:] if argv is None else argv)
@@ -711,7 +742,7 @@ def main(argv=None):
             try:
                 from .ui import launch
             except (ImportError, ValueError) as exc:
-                raise Problem(f"GTK 4、libadwaita と PyGObject が必要です: {exc}") from exc
+                raise Problem(f"{_desktop_requirements()}\n{exc}") from exc
             return launch(getattr(opts, "path", None), failure=failure, quick=getattr(opts, "quick", False),
                           document=document, show=getattr(opts, "show", None) if opts.group == "gui" else None,
                           choose_files=opts.files if opts.group == "open-with" else None)

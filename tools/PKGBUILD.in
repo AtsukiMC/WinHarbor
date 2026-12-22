@@ -1,0 +1,20 @@
+# The prebuilt payload is staged locally by tools/native.py. No network sources.
+pkgname=winharbor
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc='Manage Windows applications and documents on Linux'
+arch=('x86_64')
+url='https://github.com/AtsukiMC/WinHarbor'
+license=('MIT')
+depends=('glibc>=2.34' 'libx11' 'python>=3.11' 'python-gobject' 'gtk4>=4.10'
+         'libadwaita>=1.4' 'desktop-file-utils' 'shared-mime-info' 'fontconfig'
+         'libxext' 'libxrender' 'libxrandr' 'libxi' 'libxcursor' 'libxcomposite'
+         'freetype2' 'ca-certificates' 'xdg-utils' 'zstd')
+optdepends=('noto-fonts-cjk: Japanese text' 'vulkan-tools: GPU detection')
+options=('!strip' '!debug')
+PKGEXT='.pkg.tar.zst'
+
+package() {
+    cp -R --preserve=mode "$startdir/package/usr" "$pkgdir/"
+    install -Dm644 "$pkgdir/usr/share/doc/winharbor/LICENSE" "$pkgdir/usr/share/licenses/winharbor/LICENSE"
+}

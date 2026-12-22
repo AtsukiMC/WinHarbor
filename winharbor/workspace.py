@@ -21,9 +21,10 @@ from .wine import system_available
 NOTES = {
     "noto": "日本語が「□」と表示されるときに使います。Linux のフォント設定は変更しません。",
     "fonts": "日本語が「□」と表示されるときに、ゴシック体と明朝体を追加します。WinHarbor 内だけで使います。",
-    "wine": "WineHQ 公式の 32 / 64 bit 版です。既存の環境は変更しません。",
+    "wine": f"{components.wine_provider()} が配布する Wine です。64 bit 環境で 32 bit アプリも起動できます。",
     "signatures": "MSIX / AppX や依存ソフトの署名と内容を調べます。証明書が失効していないかオンラインで確認します。",
     "directx": "DirectX 8～12 を Vulkan で描画します。Wine 11 以上と Vulkan 対応の GPU が必要です。",
+    "ucrt": "DaVinci Resolve の動画再生に必要なファイルです。",
     "vulkan": "Ubuntu 公式の vulkaninfo を使います。GPU のドライバーや OS の設定は変更しません。",
     "steam": "Valve 公式の Linux 版ランチャーです。" + games.STEAM_FIRST_RUN,
     "tpm": "仮想 PC で Windows 11 を使うときに必要です。パソコン本体の TPM は変更しません。",
@@ -157,7 +158,7 @@ class Workspace:
             if not recommended and available("wine"):
                 recommended = "install"
                 note = "再登録" if cached else amount("wine")
-                runtimes = {"install": f"Wine 11.0（{note}）", **runtimes}
+                runtimes = {"install": f"Wine 11.0（{components.wine_provider()}、{note}）", **runtimes}
             elif not recommended and not system_available():
                 form.append(text(wine_help(), "warning"))
             field, rt = choice("Windows 11 互換", runtimes, recommended)
@@ -173,7 +174,7 @@ class Workspace:
             if not components.installed(self.store, key) and available(key):
                 options[key] = toggle(f"{title}（{amount(key)}）", key == "signatures", detail)
                 controls.append(options[key])
-        form.append(controls, text("公式サイトからダウンロードしたファイルを SHA-256 で確認し、"
+        form.append(controls, text("ダウンロードしたファイルを SHA-256 で確認し、"
                                    "このアカウントに保存します。初回は数分かかることがあります。", "dim-label"))
 
         def prepare():
@@ -308,7 +309,7 @@ class Workspace:
         form = self.dialogs.form("追加機能の準備", height=410)
         installed = components.installed(self.store, key)
         message = "導入済みのファイルを確認します。" if installed else (
-            f"公式の配布元から {amount(key)} を取得し、SHA-256 を照合してユーザー領域に展開します。")
+            f"配布元から {amount(key)} を取得し、SHA-256 を照合してユーザー領域に展開します。")
         form.append(text(item.title, "title-2"), text(NOTES[key]), text(message, "dim-label"),
                     text(str(components.directory(self.store, key)), "caption", "dim-label", selectable=True))
 
@@ -339,6 +340,8 @@ class Workspace:
                 detail = sources.get(client, "この PC で使える起動方法を確認します")
                 control = button("開く" if client else "準備", self.app.guard(lambda: self.app.library.launch("steam")))
                 view.append(row(item["name"], detail, controls=(control,)))
+                continue
+            if key in ("vulkan", "ucrt", "tpm", "fonts") and not item["installed"] and not available(key):
                 continue
             title = "確認" if item["installed"] else "準備"
             detail = item["phase"] if item["installed"] else f"未導入  ·  {amount(key)}"

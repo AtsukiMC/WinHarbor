@@ -50,6 +50,40 @@ STEAM = "https://repo.steampowered.com/steam/"
 IPA = "https://archive.ubuntu.com/ubuntu/pool/universe/f/fonts-ipafont/"
 CUDA_HASH = "b8f55b5dd9540394821311ec6436bde56fba32021d3d3f821c65ac26483bf10a"
 NVAPI_HASH = "28c82bc5333abc50aad879b0a935b9eb2f36df5795376103f9e9241afbc568f8"
+WINEHQ = Component("Wine 11.0（Ubuntu 24.04）", "wine-11-noble", "opt/wine-stable/bin/wine", (
+    Source(_WINE + "wine-stable_11.0.0.0~noble-1_amd64.deb", 2917734,
+           "04e7b4b995262c734019099d93277d8f219f7d180ebb65b5ccb3df7f97be1078"),
+    Source(_WINE + "wine-stable-amd64_11.0.0.0~noble-1_amd64.deb", 122823532,
+           "6cb835e2171b5572b17f1c06729735c2c7e40178239d7fa6c29ef14bd9b40d16"),
+    Source(_WINE + "wine-stable-i386_11.0.0.0~noble-1_i386.deb", 115573794,
+           "b322b50f9e8bd59687840d9a7bad10d70b12ef9bdb873298e858ff93a6205e56"),
+), 2050)
+WOW64 = Component("Wine 11.0（Kron4ek 版）", "wine-11-kron4ek-wow64", "wine-11.0-amd64-wow64/bin/wine", (
+    Source(_RELEASE + "Kron4ek/Wine-Builds/releases/download/11.0/wine-11.0-amd64-wow64.tar.xz",
+           73144724, "39574efa1132c3ca0d5c77dd2eddbe4a49cca0d6cc2c290ff4924493a1c40314"),
+), 950)
+
+
+def _noble():
+    try:
+        host = platform.freedesktop_os_release()
+    except OSError:
+        return False
+    return host.get("ID") == "ubuntu" and host.get("VERSION_ID") == "24.04"
+
+
+def wine_package():
+    # Freeze the choice for the lifetime of the process: the download must
+    # match the provider and size shown to the user before confirmation.
+    if _noble() and Path("/lib/ld-linux.so.2").is_file() and Path("/usr/bin/dpkg-deb").is_file():
+        return WINEHQ
+    return WOW64
+
+
+def wine_provider():
+    return "WineHQ" if CATALOG["wine"] is WINEHQ else "Kron4ek"
+
+
 CATALOG = {
     "noto": Component("日本語フォント（Noto CJK）", "noto-cjk-20230817",
                       "usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc", (
@@ -62,14 +96,7 @@ CATALOG = {
         Source(IPA + "fonts-ipafont-mincho_00303-21ubuntu1_all.deb", 4723808,
                "2b7fb094cc527b0283d7cebc077a25e629a09133da3e71b5fd709d286e4c7b76"),
     ), 60),
-    "wine": Component("Wine 11.0（Ubuntu 24.04）", "wine-11-noble", "opt/wine-stable/bin/wine", (
-        Source(_WINE + "wine-stable_11.0.0.0~noble-1_amd64.deb", 2917734,
-               "04e7b4b995262c734019099d93277d8f219f7d180ebb65b5ccb3df7f97be1078"),
-        Source(_WINE + "wine-stable-amd64_11.0.0.0~noble-1_amd64.deb", 122823532,
-               "6cb835e2171b5572b17f1c06729735c2c7e40178239d7fa6c29ef14bd9b40d16"),
-        Source(_WINE + "wine-stable-i386_11.0.0.0~noble-1_i386.deb", 115573794,
-               "b322b50f9e8bd59687840d9a7bad10d70b12ef9bdb873298e858ff93a6205e56"),
-    ), 2050),
+    "wine": wine_package(),
     "signatures": Component("署名検証（osslsigncode 2.16）", "signatures-2.16",
                             "osslsigncode-2.16-linux-amd64/osslsigncode", (
         Source(_RELEASE + "mtrojnar/osslsigncode/releases/download/2.16/osslsigncode-2.16-linux-amd64.tar.gz",
@@ -170,7 +197,7 @@ def _extract_ucrt(package, stage):
                        env={"PATH": "/usr/bin:/bin", "LD_LIBRARY_PATH": str(libs)})
 
 
-def _unpack(package, stage):
+def _unpack(package, stage, *, wine_aliases=False):
     # This accepts only archives from CATALOG after the full hash has matched.
     if package.suffix == ".deb":
         subprocess.run(["/usr/bin/dpkg-deb", "--extract", package, stage], check=True, timeout=240,
@@ -182,17 +209,31 @@ def _unpack(package, stage):
             subprocess.run(["/usr/bin/zstd", "-qdc", package], stdout=out, check=True, timeout=90,
                            stdin=subprocess.DEVNULL, env={"PATH": "/usr/bin:/bin"})
         package = unpacked
+    aliases = []
     with tarfile.open(package, "r:*") as tar:
         for item in tar:
             if item.isdir():
                 continue
             path = stage / item.name
-            if not item.isfile() or not path.resolve().is_relative_to(stage):
+            if not path.resolve().is_relative_to(stage):
+                raise Problem("配布アーカイブの展開先が不正です。")
+            # Only this pinned Wine build ships aliases. Defer them so no
+            # archive entry can ever be extracted through a newly created link.
+            if wine_aliases and item.issym() and item.linkname in {"wine", "winegcc", "winegcc.1"}:
+                aliases.append((path, item.linkname))
+                continue
+            if not item.isfile():
                 raise Problem("配布アーカイブに予期しない項目があります。")
             path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
             with tar.extractfile(item) as source, path.open("xb") as out:
                 shutil.copyfileobj(source, out)
             path.chmod(0o700 if item.mode & 0o111 else 0o600)
+
+    for alias, name in aliases:
+        target = alias.with_name(name)
+        if not target.is_file() or target.is_symlink():
+            raise Problem("Wine のリンク先を確認できません。")
+        alias.symlink_to(name)
 
 
 def verify_file(path, expected):
@@ -201,6 +242,17 @@ def verify_file(path, expected):
     with path.open("rb") as handle:
         if hashlib.file_digest(handle, "sha256").hexdigest() != expected:
             raise Problem(f"{path.name} の内容が変わりました。実行を中止します。")
+
+
+def system_ca_bundle():
+    # Never take the code-signing trust store from the launch environment.
+    for name in ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+                 "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem", "/etc/ssl/ca-bundle.pem",
+                 "/etc/ssl/cert.pem"):
+        path = Path(name)
+        if path.is_file():
+            return path
+    raise Problem("署名の検証に必要な Linux の CA 証明書がありません。")
 
 
 def authenticode(store, snapshot, ca, tsa, *, msix):
@@ -262,10 +314,16 @@ def registered_wine(store, db=None):
 def check_platform(key):
     if key not in ("fonts", "noto") and platform.machine() not in ("x86_64", "amd64"):
         raise Problem("この追加機能の配布物は x86_64 Linux 用です。")
-    if key in ("wine", "tpm", "vulkan", "ucrt"):
-        host = platform.freedesktop_os_release()
-        if host.get("ID") != "ubuntu" or host.get("VERSION_ID") != "24.04":
-            raise Problem("自動導入版は Ubuntu 24.04 専用です。お使いの OS 向けの配布物を使用してください。")
+    if key == "wine" and CATALOG[key] is WOW64:
+        try:
+            libc = os.confstr("CS_GNU_LIBC_VERSION")
+        except (OSError, ValueError):
+            libc = None
+        if not libc or not libc.startswith("glibc "):
+            raise Problem("この Wine には glibc が必要です。")
+        return
+    if key in ("wine", "tpm", "vulkan", "ucrt") and not _noble():
+        raise Problem("この追加機能の自動インストールには Ubuntu 24.04 が必要です。")
     if key in ("steam", "wine", "tpm", "vulkan", "fonts", "noto", "ucrt") and not Path("/usr/bin/dpkg-deb").is_file():
         raise Problem("この配布形式には dpkg-deb が必要です。")
     if key in ("steam", "wine") and not Path("/lib/ld-linux.so.2").is_file():
@@ -325,6 +383,10 @@ def validate(stage, key):
         verify_file(program, STEAM_SCRIPT_HASH)
         verify_file(program.with_name("bootstraplinux_ubuntu12_32.tar.xz"), STEAM_BOOTSTRAP_HASH)
     if key == "wine":
+        if CATALOG[key] is WOW64:
+            verify_file(program, "57c017cf62031e3e2b8f53ed0e43f2f1fe996b98f0e301224e9c5e1b31b1e56c")
+            verify_file(program.with_name("wineserver"),
+                        "bd03625bda94a12868a1bed83c14e66c652d863209d909a3b6f69775e244deea")
         wine = Wine.detect({"id": "local", "loader": str(program), "server": str(program.with_name("wineserver"))})
         if wine.version != "11.0":
             raise Problem("Wine 11.0 を確認できませんでした。")
@@ -366,7 +428,8 @@ def install(store, key, *, local=None, progress=lambda message: None, require_ex
                         if key == "ucrt" and package.suffix == ".exe":
                             _extract_ucrt(package, stage)
                         else:
-                            _unpack(package, Path(tmp) / "tools" if key == "ucrt" else stage)
+                            target_dir = Path(tmp) / "tools" if key == "ucrt" else stage
+                            _unpack(package, target_dir, wine_aliases=item is WOW64)
                     validate(stage, key)
                     stage.rename(target)
             if key == "wine":
@@ -384,7 +447,7 @@ def register_wine(store):
     server = loader.with_name("wineserver")
     if key := registered_wine(store):
         return store.get("runtimes", key)
-    return Environments(store).register("WineHQ 11.0 · WinHarbor", loader, server)
+    return Environments(store).register(f"{wine_provider()} 11.0 · WinHarbor", loader, server)
 
 
 def describe(store):

@@ -7,7 +7,7 @@ branch=$(git branch --show-current)
 version=${BASH_REMATCH[1]}
 tag=v$version
 commit=$(git rev-parse HEAD)
-git show HEAD:winharbor/__init__.py | grep -Fxq "VERSION = \"$version\"" || exit 0
+git show HEAD:winharbor/__init__.py | grep -Fx "VERSION = \"$version\"" >/dev/null || exit 0
 if [[ ${1:-} == --hook ]]; then
     git diff --quiet HEAD^ HEAD -- winharbor/__init__.py && exit 0
 fi
@@ -26,7 +26,7 @@ git archive "$commit" | tar -x -C "$work"
 (
     cd "$work"
     timeout 15m make check
-    timeout 3m make test-report-ui test-presentation deb
+    timeout 3m make test-report-ui test-presentation deb rpm arch
     cd dist
     sha256sum -c SHA256SUMS
     test "$(./winharbor --version)" = "WinHarbor $version"
@@ -34,7 +34,12 @@ git archive "$commit" | tar -x -C "$work"
     test "$(dpkg-deb -f "$deb" Version)" = "$version"
     dpkg-deb --fsys-tarfile "$deb" | tar -xO ./usr/bin/winharbor | cmp - winharbor
     cmp winharbor "WinHarbor-$version-linux-x86_64"
-    sha256sum "$deb" "WinHarbor-$version-linux-x86_64"{,.tar.gz} > "SHA256SUMS-$version"
+    rpm="winharbor-$version-1.x86_64.rpm"
+    rpm -K "$rpm"
+    test "$(rpm -qp --qf '%{VERSION}' "$rpm")" = "$version"
+    arch="winharbor-$version-1-x86_64.pkg.tar.zst"
+    tar --zstd -xOf "$arch" .PKGINFO | grep -Fx "pkgver = $version-1"
+    sha256sum "$deb" "$rpm" "$arch" "WinHarbor-$version-linux-x86_64"{,.tar.gz} > "SHA256SUMS-$version"
 )
 test "$(git rev-parse HEAD)" = "$commit"
 test "$(git branch --show-current)" = "$branch"
@@ -47,7 +52,7 @@ if [[ -z $(gh pr list -R "$repo" --base main --head "$branch" --json number --jq
     gh pr create -R "$repo" --base main --head "$branch" --title "WinHarbor $version" --body-file "$notes"
 fi
 cd "$work/dist"
-assets=("winharbor_${version}_amd64.deb" "WinHarbor-$version-linux-x86_64"{,.tar.gz} "SHA256SUMS-$version")
+assets=("winharbor_${version}_amd64.deb" "winharbor-$version-1.x86_64.rpm" "winharbor-$version-1-x86_64.pkg.tar.zst" "WinHarbor-$version-linux-x86_64"{,.tar.gz} "SHA256SUMS-$version")
 gh release create "$tag" -R "$repo" --target "$commit" --draft --title "WinHarbor $version" \
     --notes-file "$notes" "${assets[@]}"
 release_url=$(gh release view "$tag" -R "$repo" --json apiUrl --jq .apiUrl)

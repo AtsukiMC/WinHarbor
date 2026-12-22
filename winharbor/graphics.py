@@ -72,6 +72,10 @@ def _detect(store, *, timeout=12):
     program = Path("/usr/bin/vulkaninfo")
     if not os.access(program, os.X_OK):
         if not components.installed(store, "vulkan"):
+            try:
+                components.check_platform("vulkan")
+            except Problem as exc:
+                raise Problem("GPU の一覧を表示するには、Linux に vulkan-tools をインストールしてください。") from exc
             raise Problem("GPU の一覧を取得するには「ランタイム」で vulkaninfo を準備してください。")
         components.validate(components.directory(store, "vulkan"), "vulkan")
         program = components.entry(store, "vulkan")
