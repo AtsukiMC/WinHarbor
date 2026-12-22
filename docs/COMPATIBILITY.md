@@ -30,7 +30,7 @@ Windows 10 と Windows 11 の切り替えで変わるのは、Wine がアプリ�
 | 単体の Windows ゲーム | [DXVK](https://github.com/doitsujin/dxvk) で Direct3D 8～11、[VKD3D-Proton](https://github.com/HansKristian-Work/vkd3d-proton) で 12 の処理を検証。動作はタイトルごとに異なる。DirectX の旧版補助 DLL、動画コーデック、DRM などを個別に補う機能はない |
 | Steam | Linux クライアントに App ID と起動を渡す。[Proton](https://github.com/ValveSoftware/Proton) の取得・版管理・ゲーム別の環境は Steam に任せる。Linux 版、対応する Windows 版、非対応のゲームがある |
 | Heroic | Linux 版・Flatpak 版の導入済みゲームの一覧と起動を連携。手動で登録した Windows 版 OpenTTD の起動と保存を Wine 11 と GE-Proton11-19（UMU 1.4.4）で確認。Epic Games・GOG・Amazon Games の実アカウントでの取得・認証は未確認 |
-| Xbox PC アプリと PC Game Pass | [Xbox PC アプリ](https://www.xbox.com/ja-JP/xbox-on-pc/) に必要な Windows サービスは Wine では提供できない。利用者が用意したローカル Windows に Xbox アプリ・Microsoft Store・導入済みのゲームを開くための 仮想 CD を渡せる。ゲスト内の各製品の動作は未検証。クラウド利用は明示したリンクに限定 |
+| Xbox PC アプリと PC Game Pass | [Xbox PC アプリ](https://www.xbox.com/ja-JP/xbox-on-pc/) に必要な Windows サービスは Wine では利用できません。Windows をインストールした仮想 PC には、Xbox アプリや Microsoft Store、インストール済みのゲームを開くための仮想 CD を渡せます。仮想 PC 内での各製品の動作は未検証です。クラウドへの接続は専用のリンクを開いたときに限ります。 |
 | Visual C++ | [Microsoft Visual C++ v14](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist) の 14.52.37025 を x86 / x64 別に確認。古いランタイムを要求するアプリには製品指定の版が必要 |
 | .NET Framework | [Wine Mono](https://github.com/wine-mono/wine-mono#readme) は一部の .NET Framework 用アプリに対応。Wine 9.0、10.0、11.0 で Windows Forms の小さな検証用 EXE の起動と保存を確認。WPF、COM、AnyCPU は製品ごとに要確認 |
 | .NET 5 以降 | 必要な版とアーキテクチャのランタイムを用意する。Wine Mono は対象外。[Desktop Runtime 10.0.16](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) の署名検証は 2.3 で確認。セットアップ画面は 2.0 で確認 |
@@ -269,7 +269,7 @@ CrystalDiskMark は読み書きの速度を測ります。CrystalDiskInfo のよ
 
 ### 環境の破損、監視の中断と表示された
 
-手動で 実行環境 を移動・差し替えた場合や、権限・レジストリの情報が一致しない場合は起動を止めます。古い環境を消して作り直す前に、レジストリと利用者のデータを保全してください。監視の中断はアプリの終了を保証しません。動作中の 実行環境 を別の Wine から同時に操作しないでください。
+実行環境を手動で移動したり差し替えたりした場合や、権限・レジストリの情報が一致しない場合は起動を止めます。古い環境を消して作り直す前に、レジストリと利用者のデータを保全してください。監視の中断はアプリの終了を保証しません。動作中の実行環境を別の Wine から同時に操作しないでください。
 
 Windows で予約された文字を含む名前、バックスラッシュや制御文字を含むパス、ネットワーク URI、配布元が不明なファイルは避けます。ハッシュやファイル形式の検査を通っても、安全なプログラムという意味ではありません。
 
