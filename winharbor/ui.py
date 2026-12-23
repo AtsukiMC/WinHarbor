@@ -15,6 +15,7 @@ from . import (
     file_support,
     line_setup,
     packages,
+    report_view,
 )
 from .apps import Applications, unavailable_paths
 from .common import Problem, search_key
@@ -205,6 +206,7 @@ class Harbor(Adw.Application):
                 self.refresh_wine()
                 self.recover_links()
                 GLib.timeout_add(1100, self.tick)
+                report_view.watch(self)
 
     def choose_documents(self):
         if self.choose_files:

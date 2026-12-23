@@ -1,10 +1,13 @@
-"""Keep the report local until the user chooses what to share in GitHub."""
+"""Keep drafts local until the user chooses what and where to publish."""
 
+import logging
 from datetime import datetime
 from pathlib import Path
+from threading import Event
 
 from . import reports
 from .common import Problem
+from .inbox import Inbox, Login, unread
 from .widgets import (
     Form,
     Gdk,
@@ -95,6 +98,10 @@ def show(app, parent, job=None):
                 text("ここでは ZIP をこの PC に保存します。ログは編集できます。画像やログに個人情報が残っていないか確認してください。"
                      "GitHub に投稿すると、内容は誰でも読めます。", "dim-label"))
 
+    if Inbox(app.store.paths.logs.parent).origin:
+        form.content_box.insert_child_after(
+            button("公式サイトに報告する…", lambda: online(app, form, description.props.text)), field)
+
     def saved(result):
         path, body = result
         form.header.remove(form.submit_button)
@@ -141,3 +148,104 @@ def show(app, parent, job=None):
     if job:
         selector.set_selected(1)
     return form
+
+
+def online(app, parent, description=None):
+    """Review a separate public draft. No file paths, logs or photos enter this flow."""
+    client = Inbox(app.store.paths.logs.parent)
+    form = Form(app, parent, "報告と通知", width=530, height=510)
+    if not client.origin:
+        form.append(text("この版では公式サイトへの送信はまだ利用できません。「問題を報告」から GitHub に投稿できます。"))
+        form.present()
+        return
+
+    def refresh():
+        task(app, form, "報告を確認中…", lambda _: client.mine(), render)
+
+    def sign_in():
+        def ready(data):
+            if not data["configured"]:
+                raise Problem("このサイトでは GitHub ログインの準備ができていません。")
+            flow = Login(client.origin)
+            cancelled = Event()
+            form.connect("hide", lambda *_: cancelled.set())
+            open_page(form, flow.url)
+            task(app, form, "ブラウザーで GitHub にログインしてください。",
+                 lambda _: client.sign_in(flow, cancelled), lambda _: refresh())
+
+        task(app, form, "接続中…", lambda _: client.request("ready"), ready)
+
+    def render(account):
+        app.clear(form.content_box)
+        if not account:
+            form.append(text("GitHub でログインすると、公式サイトに不具合を報告できます。"
+                             "解決したときは WinHarbor でお知らせします。"),
+                        button("GitHub でログイン", lambda: form.invoke(sign_in), style="suggested-action"))
+            return
+        token = client.token()
+        form.append(box(text("@" + account["login"], hexpand=True),
+                        button("ログアウト", lambda: task(app, form, "ログアウト中…",
+                                                     lambda _: client.sign_out(), lambda _: refresh())),
+                        horizontal=True))
+        if description is not None:
+            title = Gtk.Entry(placeholder_text="例：ファイルを保存すると画面が閉じる", max_length=100)
+            area, body = editor(140)
+            body.set_text(description)
+
+            def publish():
+                data = {"title": title.get_text().strip(), "body": body.props.text.strip()}
+                if not data["title"] or not data["body"] or len(data["body"]) > 2000:
+                    raise Problem("件名と本文を入力してください。本文は 2,000 文字までです。")
+                task(app, form, "送信中…", lambda _: client.request("issues", data, token=token), sent)
+
+            def sent(result):
+                app.clear(form.content_box)
+                form.append(text(f"報告 #{result['id']} を公開しました。", "title-3"),
+                            text("解決すると「設定」の「報告と通知」に届きます。"),
+                            button("公式サイトを見る", lambda: open_page(form, client.origin + "/#known-issues")))
+
+            form.append(text("公式サイトに公開する内容", "heading"), title, area,
+                        text("件名と本文は誰でも読めます。個人情報やセキュリティの問題は書かないでください。"
+                             "ログ、画像、アカウント名は公開されません。"),
+                        button("件名と本文を公開する", lambda: form.invoke(publish), style="suggested-action"))
+        else:
+            items = account["items"]
+            form.append(text("自分の報告" if items else "まだ報告はありません。", "heading"),
+                        button("最新の状態を確認", refresh))
+            for item in items:
+                label = "未解決" if not item["resolved"] else ("解決済み" if item["seen"] else "解決済み・新着")
+                form.append(text(f"{label}　#{item['id']}　{item['title']}"))
+            ids = unread(items)
+            if ids:
+                task(app, form, "既読にしています…",
+                     lambda _: client.request("seen", {"ids": ids}, token=token), lambda _: None)
+
+    form.append(button("再読み込み", refresh))
+    form.present()
+    refresh()
+
+
+def watch(app):
+    client = Inbox(app.store.paths.logs.parent)
+    if not client.origin:
+        return
+    announced = set()
+
+    def received(account):
+        if not account or not app.window:
+            return
+        ids = set(unread(account["items"]))
+        if ids - announced:
+            app.notify(f"報告した不具合が {len(ids)} 件解決しました。", action="確認する",
+                       callback=lambda: online(app, app.window))
+        announced.update(ids)
+
+    def check():
+        if not app.window or not app.window.get_visible():
+            return GLib.SOURCE_REMOVE
+        if client.path.exists():
+            app.background(client.mine, received, failed=lambda exc: logging.getLogger(__name__).info("報告の確認を延期: %s", exc))
+        return GLib.SOURCE_CONTINUE
+
+    check()
+    GLib.timeout_add_seconds(300, check)

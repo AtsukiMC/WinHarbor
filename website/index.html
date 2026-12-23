@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>WinHarbor — いつもの Windows アプリを、Linux でも。</title>
+    <meta
+      name="description"
+      content="WinHarbor は、Windows アプリやゲームを Linux で使うための無料のオープンソースソフトウェアです。インストール方法、使い方、対応環境をご紹介します。"
+    />
+    <meta name="theme-color" content="#e4ebec" />
+    <link rel="icon" href="assets/icon.svg" />
+    <script src="preferences.js"></script>
+    <link rel="preload" href="assets/Manrope.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="main.js"></script>
+    <script defer src="issues.js"></script>
+  </head>
+  <body id="top">
+    <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- Retain the golden sails above the night palette. -->
+      <filter id="sail-light" color-interpolation-filters="sRGB" x="0%" y="0%" width="100%" height="100%">
+        <feColorMatrix
+          type="matrix"
+          values="1.24 0 -1.24 0 -.38
+                                              0 1.1 -1.1 0 -.28
+                                              0 0 0 0 0
+                                              0 0 0 1 0"
+        />
+      </filter>
+      <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5" /></symbol>
+      <symbol id="x-logo" viewBox="0 0 24 24">
+        <path fill="currentColor" stroke="none" fill-rule="evenodd"
+          d="M1 2h6.6l5.7 7.6L20 2h2.4l-8 9L23 22h-6.6l-6.1-8.1L3.1 22H.7l8.5-9.6ZM4.6 3.8 17.3 20.2h2.1L6.7 3.8Z" />
+      </symbol>
+      <symbol id="outside" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13" /></symbol>
+
+      <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></symbol>
+      <symbol id="git" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12 .5a12 12 0 0 0-3.8 23.38c.6.11.82-.26.82-.58v-2.2c-3.34.72-4.04-1.42-4.04-1.42-.54-1.4-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.84 2.8 1.31 3.48 1 .1-.78.42-1.31.76-1.61-2.66-.3-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.67 1.66.25 2.88.13 3.18a4.63 4.63 0 0 1 1.23 3.22c0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.1.81 2.22v3.27c0 .32.22.7.83.58A12 12 0 0 0 12 .5"
+        />
+      </symbol>
+    </svg>
+    <div class="cover">
+      <header class="wrap">
+        <a class="brand" href="#top"><img src="assets/icon.svg" alt="" />WinHarbor</a>
+        <nav id="links" aria-label="メイン" data-label="Main">
+          <a href="#features"><span data-en="Features">機能</span></a
+          ><a href="#start"><span data-en="Guide">使い方</span></a
+          ><a href="#faq"><span class="full-label" data-en="FAQ">よくある質問</span><span class="short-label">FAQ</span></a>
+          <a href="#known-issues" aria-label="既知の不具合" data-label="Known issues">
+            <span class="full-label" data-en="Known issues">既知の不具合</span><span class="short-label" data-en="Issues">不具合</span>
+          </a>
+          <div class="social">
+            <a href="https://github.com/AtsukiMC/WinHarbor" aria-label="GitHub">
+              <svg aria-hidden="true"><use href="#git" /></svg>
+            </a>
+            <a href="https://x.com/AtsukiMC" aria-label="X (@AtsukiMC)">
+              <svg aria-hidden="true"><use href="#x-logo" /></svg>
+            </a>
+          </div>
+        </nav>
+        <div class="preferences">
+          <button type="button" class="preference" id="language" aria-label="Switch to English">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9.5" />
+              <ellipse cx="12" cy="12" rx="4" ry="9.5" />
+              <path d="M3 12h18" />
+            </svg>
+            <span id="language-code" aria-hidden="true"></span>
+          </button>
+          <button type="button" class="preference" id="theme" aria-label="表示モードを切り替える">
+            <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
+            </svg>
+            <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 14A9.5 9.5 0 0 1 10 3a9.5 9.5 0 1 0 11 11Z" />
+            </svg>
+          </button>
+        </div>
+        <button class="pill dark" data-download>
+          <svg><use href="#down" /></svg><span data-en="Download">ダウンロード</span>
+        </button>
+        <button id="menu" aria-controls="links" aria-expanded="false" aria-label="メニュー" data-label="Menu">
+          <span></span><span></span>
+        </button>
+      </header>
+      <main class="hero wrap">
+        <h1>
+          <span data-en="Windows apps on">Windows アプリを、</span><br /><span class="word"
+            >Linux<svg aria-hidden="true" viewBox="0 0 212 17" preserveAspectRatio="none">
+              <path d="M2 12Q82 -5 209 7Q118 6 7 16Z" />
+              <path d="M40 15Q116 3 202 11Q139 9 40 15Z" /></svg></span
+          ><span data-en="">でも。</span>
+        </h1>
+        <div class="actions">
+          <button class="pill gold" data-download>
+            <svg><use href="#down" /></svg><span data-en="Free download">無料でダウンロード</span>
+          </button>
+          <button id="watch"><b data-en="Watch video">紹介動画を見る</b></button>
+        </div>
+      </main>
+    </div>
+
+    <section id="features" class="wrap">
+      <div class="features">
+        <a href="#start" data-show="0">
+          <svg viewBox="0 0 72 64" aria-hidden="true">
+            <rect x="9" y="11" width="54" height="39" rx="6" fill="#bfdaf1" />
+            <rect x="5" y="7" width="54" height="39" rx="6" fill="white" />
+            <path d="M5 19h54M12 13h1m5 0h1m5 0h1" />
+            <path d="M13 26h12v12H13z" fill="#fcce25" />
+            <path d="m34 26 31 12-12 5 8 11-7 5-8-12-6 10Z" fill="#ffcd12" />
+          </svg>
+          <h2><span data-en="Right-click to launch">右クリックで起動</span></h2>
+          <p>
+            <span data-en="Open downloaded EXE and MSI files directly from your file manager."
+              >ダウンロードした EXE や MSI を、ファイル一覧からそのまま開けます。</span
+            >
+          </p>
+        </a>
+        <a href="#start" data-show="2">
+          <svg viewBox="0 0 72 64" aria-hidden="true">
+            <path d="M12 9h28l12 12v33H12Z" fill="#c1daef" transform="rotate(-10 32 32)" />
+            <path d="M16 6h26l12 12v37H16Z" fill="white" />
+            <path d="M42 6v13h12M23 23h14m-14 8h16m-16 8h8" />
+            <path fill="#ffcc00" d="m36 45 22-24 8 7-22 24-11 4Z" />
+            <path d="m55 25 7 7M36 45l8 7" />
+          </svg>
+          <h2><span data-en="Edit files in place">ファイルを直接編集</span></h2>
+          <p>
+            <span data-en="Open and save files on Linux with your favorite Windows apps."
+              >Linux 上の文書や画像を、いつもの Windows アプリで開いて保存。</span
+            >
+          </p>
+        </a>
+        <a href="#start" data-show="3">
+          <svg viewBox="0 0 72 64" aria-hidden="true">
+            <path d="M17 17h40l-3-6H20Z" fill="#ffcd12" />
+            <path
+              d="M23 18C12 16 8 23 6 37L4 47Q4 60 15 54l12-11h18l12 11q11 6 11-7l-2-10c-2-14-6-21-17-19Z"
+              fill="#c1daef"
+            />
+            <path
+              d="M23 15C12 13 8 20 6 34L4 44Q4 57 15 51l12-11h18l12 11q11 6 11-7l-2-10c-2-14-6-21-17-19Z"
+              fill="white"
+            />
+            <path d="M18 22h6v5h5v6h-5v5h-6v-5h-5v-6h5Z" fill="#ffcd12" />
+            <circle cx="46" cy="32" r="4" fill="#ffcd12" />
+            <circle cx="56" cy="25" r="4" fill="#ffcd12" />
+            <path d="M34 21h4" />
+          </svg>
+          <h2><span data-en="One game library">ゲームをまとめて検索</span></h2>
+          <p>
+            <span data-en="Find and launch games from your PC, Steam and Heroic in one place."
+              >PC 内のゲームも、Steam や Heroic のゲームも同じ画面から起動できます。</span
+            >
+          </p>
+        </a>
+        <a href="#start" data-show="4">
+          <svg viewBox="0 0 72 64" aria-hidden="true">
+            <circle cx="38" cy="34" r="20" fill="#c1daef" stroke="none" />
+            <circle cx="36" cy="31" r="18" fill="#ffcf18" />
+            <path
+              d="m28 31 6 6 11-12M60 23C54 2 24-2 13 22m-1-11 1 12 11-3M12 39c6 21 36 25 47 1m1 11-1-12-11 3"
+              stroke-width="3"
+            />
+          </svg>
+          <h2><span data-en="In-app updates">アプリ内で更新</span></h2>
+          <p>
+            <span data-en="Check for updates in Settings or include logs when reporting a problem."
+              >設定画面から更新を確認。困ったときはログを添えて報告できます。</span
+            >
+          </p>
+        </a>
+      </div>
+    </section>
+    <section id="start">
+      <div class="wrap">
+        <div class="guide-heading">
+          <h2><span data-en="How to use WinHarbor">WinHarbor の使い方</span></h2>
+          <a class="more" href="https://github.com/AtsukiMC/WinHarbor/blob/main/docs/GUIDE.md"
+            ><span data-en="Read the full guide">詳しい使い方を読む</span><svg><use href="#outside" /></svg
+          ></a>
+        </div>
+        <div class="guide">
+          <div class="steps">
+            <button data-file="01-setup" aria-pressed="true">
+              <span data-en="Launch a Windows app">Windows アプリを起動する</span>
+            </button>
+            <button data-file="02-zip" aria-pressed="false">
+              <span data-en="Add an app from a ZIP">ZIP からアプリを追加する</span>
+            </button>
+            <button data-file="03-editor" aria-pressed="false">
+              <span data-en="Edit files on Linux">Linux のファイルを編集する</span>
+            </button>
+            <button data-file="04-games" aria-pressed="false">
+              <span data-en="Find and launch games">ゲームを探して起動する</span>
+            </button>
+            <button data-file="05-support" aria-pressed="false">
+              <span data-en="Updates and bug reports">更新と問題の報告</span>
+            </button>
+          </div>
+          <div class="example">
+            <div class="player">
+              <video
+                autoplay
+                muted
+                loop
+                playsinline
+                disablepictureinpicture
+                disableremoteplayback
+                poster="assets/01.webp"
+                src="assets/01-setup.mp4"
+                aria-label="Windows アプリを起動する"
+              ></video>
+            </div>
+            <div aria-live="polite">
+              <p>
+                <span
+                  data-en="Choose an EXE or MSI file in WinHarbor. To launch files by right-clicking, add WinHarbor to the Open With menu in your file manager."
+                  >初回は「アプリを選ぶ」から EXE や MSI
+                  を開きます。「メニューに追加」で「ファイルを開く候補に追加」をオンにすると、右クリックの「別のアプリケーションで開く」から
+                  WinHarbor を選べます。</span
+                >
+              </p>
+              <p hidden>
+                <span
+                  data-en="Drag a portable app’s ZIP file into WinHarbor. Check the executable, then choose Add and Open to extract and register the app."
+                  >ポータブル版の ZIP を WinHarbor
+                  にドラッグします。アプリ本体を確認し、「追加して開く」を押すと、自動で展開して一覧に登録します。</span
+                >
+              </p>
+              <p hidden>
+                <span
+                  data-en="Enable Open with a Windows app in the menu settings. Right-click a file and choose your editor. Saving updates the original file on Linux."
+                  >「メニューに追加」で「Windows
+                  アプリで開く」を追加します。文書や画像を右クリックしてアプリを選ぶと、元のファイルに直接保存できます。</span
+                >
+              </p>
+              <p hidden>
+                <span
+                  data-en="Add local games under Games or search Steam and Heroic. Epic Games, GOG and Amazon Games titles use Heroic. The racing scene is illustrative."
+                  >「ゲーム」から PC にあるゲームを追加できます。Steam と Heroic のゲームも検索できます。Epic
+                  Games、GOG、Amazon Games のタイトルは Heroic 経由です。映像のレースはイメージです。</span
+                >
+              </p>
+              <p hidden>
+                <span
+                  data-en="Check for updates in Settings. To report a problem, collect logs and screenshots and check them for personal information before sharing."
+                  >「設定」の「更新を確認」で新しいバージョンを確認できます。不具合があれば「問題を報告」からログや画像をまとめ、個人情報が含まれていないか確認してから共有してください。</span
+                >
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="faq" class="wrap">
+      <div>
+        <h2><span data-en="FAQ">よくある質問</span></h2>
+        <img class="beacon" src="assets/beacon.svg" alt="" loading="lazy" />
+      </div>
+      <div>
+        <details name="faq">
+          <summary>
+            <span data-en="Do I need to set up Windows or Wine?">Windows や Wine の準備は必要ですか？</span>
+          </summary>
+          <p>
+            <span
+              data-en="Usually, you do not need to install Windows or configure Wine yourself. Downloads may take a few minutes the first time you open an app."
+              >通常は Windows のインストールも、Wine
+              の手動設定も必要ありません。初回は必要なファイルのダウンロードに数分かかることがあります。</span
+            >
+          </p>
+        </details>
+        <details name="faq">
+          <summary>
+            <span data-en="Which Linux distributions can I use?">どの Linux で使えますか？</span>
+          </summary>
+          <p>
+            <span
+              data-en="Packages are available for Ubuntu 24.04, Debian 13, Fedora and Arch Linux on 64-bit Intel and AMD PCs (x86_64)."
+              >Intel・AMD の 64 ビット PC（x86_64）向けです。Ubuntu 24.04、Debian 13、Fedora、Arch Linux
+              用のパッケージがあります。</span
+            >
+          </p>
+        </details>
+        <details name="faq">
+          <summary>
+            <span data-en="Can I run every Windows app and game?">すべてのアプリやゲームが動きますか？</span>
+          </summary>
+          <p>
+            <span
+              data-en="Compatibility depends on the title and your hardware. Some apps require Windows-only drivers or unsupported anti-cheat software."
+              >対応状況はタイトルや PC の構成によって異なります。Windows
+              専用のドライバーや一部のアンチチートを必要とするソフトには制限があります。</span
+            >
+            <a href="https://github.com/AtsukiMC/WinHarbor/blob/main/docs/COMPATIBILITY.md"
+              ><span data-en="Check compatibility">対応状況を確認する</span></a
+            >
+          </p>
+        </details>
+        <details name="faq">
+          <summary>
+            <span data-en="Can Windows apps access my Linux files?"
+              >Windows アプリは Linux のファイルにアクセスできますか？</span
+            >
+          </summary>
+          <p>
+            <span
+              data-en="Yes. Wine does not provide a security sandbox. Only open apps from sources you trust."
+              >はい。Wine
+              の実行環境はセキュリティ用のサンドボックスではありません。信頼できる配布元のアプリだけを開いてください。</span
+            >
+          </p>
+        </details>
+        <details name="faq">
+          <summary><span data-en="Is WinHarbor free?">無料で使えますか？</span></summary>
+          <p>
+            <span
+              data-en="Yes. WinHarbor is free and open source under the MIT license. Some apps and games require a separate purchase or subscription."
+              >WinHarbor は MIT
+              ライセンスのオープンソースソフトウェアです。無料で利用できます。アプリやゲームの利用には、別途購入や契約が必要な場合があります。</span
+            >
+          </p>
+        </details>
+      </div>
+    </section>
+    <section id="known-issues" class="wrap" aria-labelledby="issues-title">
+      <div>
+        <h2 id="issues-title" data-en="Known issues">既知の不具合</h2>
+        <span class="issues-version" data-en="Reported in WinHarbor">アプリから届いた報告</span>
+        <div id="issue-account"></div>
+      </div>
+      <div>
+        <div class="issue-tabs">
+          <button id="pending" aria-pressed="true" data-en="Open">未解決</button>
+          <button id="resolved" aria-pressed="false" data-en="Resolved">解決済み</button>
+        </div>
+        <p id="issue-status" role="status"></p>
+        <div id="issue-list"></div>
+        <button id="issue-more" hidden data-en="Show more">さらに表示</button>
+        <div class="issue-links">
+          <a class="more" href="https://github.com/AtsukiMC/WinHarbor/blob/main/docs/COMPATIBILITY.md"><span data-en="Compatibility guide (Japanese)">ほかの症状と対処法</span><svg><use href="#outside" /></svg></a>
+          <a class="more" href="https://github.com/AtsukiMC/WinHarbor/issues?q=is%3Aissue%20is%3Aopen%20label%3Abug"><span data-en="Open bugs on GitHub">GitHub で未解決のバグを見る</span><svg><use href="#outside" /></svg></a>
+        </div>
+      </div>
+    </section>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="#top"><img src="assets/icon.svg" alt="" />WinHarbor</a>
+        <div class="social">
+          <a href="https://github.com/AtsukiMC/WinHarbor" aria-label="GitHub">
+            <svg aria-hidden="true"><use href="#git" /></svg>
+          </a>
+          <a href="https://x.com/AtsukiMC" aria-label="X (@AtsukiMC)">
+            <svg aria-hidden="true"><use href="#x-logo" /></svg>
+          </a>
+        </div>
+      </div>
+    </footer>
+    <dialog id="download" aria-labelledby="title">
+      <button class="close" aria-label="閉じる" data-label="Close">
+        <svg><use href="#close" /></svg>
+      </button>
+      <img src="assets/icon.svg" alt="" width="52" height="52" />
+      <h2 id="title">WinHarbor 3.0.0</h2>
+      <p>
+        <span data-en="Choose your Linux distribution.">お使いの Linux に合うファイルを選んでください。</span
+        ><br /><span data-en="For 64-bit Intel and AMD PCs (x86_64)"
+          >Intel・AMD の 64 ビット PC 向け（x86_64）</span
+        >
+      </p>
+      <div class="packages">
+        <a href="https://github.com/AtsukiMC/WinHarbor/releases/download/v3.0.0/winharbor_3.0.0_amd64.deb"
+          >Ubuntu 24.04 / Debian 13 <small>.deb</small><svg><use href="#down" /></svg
+        ></a>
+        <a href="https://github.com/AtsukiMC/WinHarbor/releases/download/v3.0.0/winharbor-3.0.0-1.x86_64.rpm"
+          >Fedora <small>.rpm</small><svg><use href="#down" /></svg
+        ></a>
+        <a
+          href="https://github.com/AtsukiMC/WinHarbor/releases/download/v3.0.0/winharbor-3.0.0-1-x86_64.pkg.tar.zst"
+          >Arch Linux <small>.pkg.tar.zst</small><svg><use href="#down" /></svg
+        ></a>
+        <a
+          href="https://github.com/AtsukiMC/WinHarbor/releases/download/v3.0.0/WinHarbor-3.0.0-linux-x86_64.tar.gz"
+          ><span data-en="Install for my account">ユーザー単位で使う</span><small>.tar.gz</small
+          ><svg><use href="#down" /></svg
+        ></a>
+      </div>
+      <a class="more" href="https://github.com/AtsukiMC/WinHarbor/releases/latest"
+        ><span data-en="Installation instructions and latest release">インストール手順と最新のリリース</span
+        ><svg><use href="#outside" /></svg
+      ></a>
+    </dialog>
+    <dialog id="cinema" aria-label="WinHarbor 紹介動画" data-label="WinHarbor video">
+      <button class="close" aria-label="閉じる" data-label="Close">
+        <svg><use href="#close" /></svg>
+      </button>
+      <video
+        controls
+        playsinline
+        preload="none"
+        src="assets/film.mp4"
+        aria-label="WinHarbor 紹介動画"
+        data-label="WinHarbor video"
+      ></video>
+    </dialog>
+  </body>
+</html>

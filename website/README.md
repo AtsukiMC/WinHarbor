@@ -1,0 +1,39 @@
+# WinHarbor 公式サイト
+
+HTML、CSS、JavaScript のサイトと、同じオリジンで動く報告用の Python サーバーです。静的ファイルだけでは報告一覧やログインは使えません。
+
+## ローカルで確認する
+
+リポジトリのルートで次のコマンドを実行します。Python 3.12 と SQLite 3.35 以降を使用します。
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r issue_service/requirements.txt
+mkdir -p build
+export WH_ORIGIN=http://127.0.0.1:4173
+export WH_DATABASE="$PWD/build/inbox.sqlite3"
+.venv/bin/python -m issue_service.server
+```
+
+http://127.0.0.1:4173/#known-issues にアクセスします。認証設定がない場合は閲覧専用です。動画とサムネイルは Git の管理外です。サイト配布用 ZIP の `website/assets/` から MP4 6 本と `01.webp` ～ `05.webp` を同じ場所に配置します。
+
+## GitHub ログインと解決通知
+
+- [GitHub OAuth App](https://github.com/settings/developers) にサイトの URL と、末尾に `/auth/callback` を付けたコールバック URL を登録します。ローカルと本番で登録を分けます。認証用に公開プロフィールだけを取得します。
+- サーバー起動前に `WH_CLIENT_ID` と `WH_CLIENT_SECRET` をサーバー専用の環境変数として渡してください。秘密情報はサイト、アプリ、リポジトリには入れません。ブラウザーのセッションは最大 24 時間、アプリのセッションは最大 30 日です。GitHub のトークンは永続化しません。
+- 別の端末で `make build` の後、`WINHARBOR_REPORT_ORIGIN=http://127.0.0.1:4173 dist/winharbor` を実行します。配布時は `WH_BUILD_REPORT_ORIGIN=https://実際のドメイン make build` で、サイトの接続先をアプリに組み込みます。未設定の版は外部に問い合わせません。
+- 報告の件名と本文は公開情報です。報告とアカウント ID、投稿日時、解決日時、既読日時を SQLite に保存します。解決操作は GitHub の数値 ID 234357904（@AtsukiMC）の Web セッションだけに許可します。GitHub Issues や手元の ZIP は取り込みません。
+- 本番では `WH_ORIGIN` を公開 HTTPS オリジンに設定し、リバースプロキシから Host を保って 127.0.0.1 の `WH_PORT`（既定 4173）に転送してください。DB は公開ディレクトリの外に永続化し、バックアップと権限を管理します。OAuth コールバックのクエリや認証ヘッダーを記録せず、ログインへのアクセス制限や公開報告の削除依頼窓口も用意してください。
+- 検証は `.venv/bin/python -m unittest issue_service.test_inbox` と、ビルド後に `sh tools/isolated.sh tests/inbox_ui.py` で行います。いずれも実際の GitHub アカウントや公開データにはアクセスしません。
+
+## 配置と保守
+
+- 公開用には `index.html`、`style.css`、`main.js`、`issues.js`、`preferences.js`、`assets/` を同じ階層に配置します。MP4 の範囲リクエストに対応した配信環境を推奨します。
+- 新版リリース時には `index.html` のバージョン表示と 4 種類のダウンロード先を GitHub Releases の添付ファイルと照合し、対応環境も更新してください。
+- 動画を差し替えるときは、プレビュー画像も確認します。紹介動画は音声付きで手動再生します。操作例の5本は音声トラックのない MP4 を使い、操作バーを表示せず自動で繰り返し再生します。メインビジュアルはサイト用に生成した帆船のイラストです。
+
+## 表示設定
+
+ヘッダーの地球アイコンで日本語と英語を、太陽または月のアイコンでライトとダークを切り替えます。初回はブラウザの優先言語のうち最初に対応する言語（該当なしなら英語）と、端末の配色設定を使います。手動の選択はブラウザ内だけに保存します。動画内の日本語は切り替わりません。
+
+日本語の本文に対応する英訳は `index.html` の `data-en`、操作ラベルの英訳は `data-label` に記載します。
