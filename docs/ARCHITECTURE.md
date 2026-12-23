@@ -20,7 +20,7 @@
 | ファイル | 責務 |
 | --- | --- |
 | `__main__.py`、`winharbor/__init__.py` | プログラムの入口、バージョンとデスクトップ ID |
-| `winharbor/cli.py` | コマンドの解釈、JSON、進捗、終了値、ファイルマネージャーからの振り分け |
+| `winharbor/cli.py`、`cli_parser.py`、`cli_commands.py` | コマンドの解釈、JSON、進捗、終了値、ファイルマネージャーからの振り分け |
 | `winharbor/common.py` | ユーザー権限とパスの検証、PE・MSI の識別、ファイルの同一性、ロック |
 | `winharbor/store.py` | SQLite の初期化、参照整合性、読み書きとスキーマ版の確認 |
 | `winharbor/apps.py` | 登録、設定、共有範囲の解決、導入済み EXE の候補検索 |
@@ -28,6 +28,10 @@
 | `winharbor/archives.py`、`portable.py`、`portable_view.py` | ZIP の事前検査、展開と登録、選択・確認画面 |
 | `winharbor/environments.py` | Prefix の所有関係、ランタイム登録、排他制御、初期化、削除と復元 |
 | `winharbor/wine.py` | Wine の検出、プロセス環境、Windows の版設定、EXE / MSI の実行、サーバーの待機・停止 |
+| `winharbor/launch.py` | 起動時のファイル照合、アプリ別の[互換処理](ADAPTERS.md)、関連付けの準備 |
+| `winharbor/app_list.py`、`dependency_view.py` | アプリ一覧と追加コンポーネントの画面 |
+| `winharbor/i18n.py` | gettext による表示言語の選択。翻訳対象は表示文字列に限定 |
+| `winharbor/log_storage.py` | 終了した実行ログの集計と利用者の選択に基づく削除 |
 | `winharbor/jobs.py` | 実行要求、独立した監視プロセス、状態遷移、ログの収集 |
 | `winharbor/processes.py`、`tools/windows.c` | 同じ起動に属するプロセスの確認、ウィンドウの表示・終了要求、個別の強制停止 |
 | `winharbor/diskmark.py`、`tools/diskmark.c` | 既知の CrystalDiskMark と DiskSpd の照合、測定ファイルの直接 I/O と診断 |
@@ -205,6 +209,7 @@ Wine のローダーとサーバーについて、数値の版と解決後のパ
 - [Shared MIME-info](https://specifications.freedesktop.org/shared-mime-info/latest/) の登録を利用し、手元の MIME データベースを置き換えない。`--open-with` は EXE・MSI・MSIX・AppX・両バンドル向けの種類を宣言する。利用者が選んだ場合に限り `--zip` で `application/zip`、`--text-files` で `text/plain` と `text/markdown` を加える。一般のバイナリや OLE 文書全般は宣言しない。
 - [アプリが扱う MIME 型の宣言](https://specifications.freedesktop.org/desktop-entry/latest/mime-types.html)と[既定のアプリの指定](https://specifications.freedesktop.org/mime-apps-spec/latest/default.html)を分ける。文書の候補追加で `mimeapps.list` は編集しない。既定がない場合はデスクトップ側の自動選択に影響し得る。WinHarbor 自体の文書の候補とアプリ別の候補は互いに独立している。
 - GUI で「ファイルを開く候補に追加」を選んだ場合と `install --open-with` では `MimeType` を付ける。ユーザー用アプリケーションディレクトリのキャッシュを更新する。メニューだけの登録では省略する。[既定アプリの決定規則](https://specifications.freedesktop.org/mime-apps-spec/latest/default.html) により、明示的な既定がなければ候補の追加で自動選択が変わる場合がある。ファイルの候補登録では `mimeapps.list`、システム設定、`binfmt_misc` に触れない。
+- 新規登録では起動確認を省略しない。以前の選択は更新後も維持する。
 - `desktop --quick` とインストール記録の両方で直接起動が有効な場合、選択した EXE・MSI の構造と登録を確認し、今回の選択に限り起動する。初回も監視プロセスが直前に SHA-256 を記録する。前回起動した同じ登録・パスの記録、または利用者が許可したハッシュと異なる場合は確認画面を出す。直接起動しただけでは個別ショートカットの確認は省略しない。特別な導入方法が必要なファイルは専用の案内に進む。
 - [XDG Base Directory 仕様](https://specifications.freedesktop.org/basedir/latest/) に合わせ、アプリのデータとログを分離する。相対パスの XDG 変数は無視する。インストール対象は所有記録とハッシュを照合し、変更済みの既存ファイルがあれば作業前に止める。ファイルごとに同じディレクトリ内で置き換え、途中の I/O 失敗時は元の内容を戻す。複数ファイルにまたがる電源断への原子性はない。
 - 個別ショートカットの `Exec` に渡すアプリ固有の値は 32 桁の ID だけ。ファイル名、表示名や引数をコマンドとして埋め込まない。保存したハッシュが合わないメニュー項目は保護する。削除済みに移した環境の項目は `NoDisplay` で隠し、復元時に再表示する。

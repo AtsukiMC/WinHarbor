@@ -554,7 +554,9 @@ class Installation(Case):
         top = f"WinHarbor-{VERSION}"
         package = ARCHIVE.parent / f"{top}-linux-x86_64.tar.gz"
         docs = {"LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/QUICKSTART.en.md", "docs/GUIDE.md",
-                "docs/ARCHITECTURE.md", "docs/COMPATIBILITY.md", "docs/TESTING.md", "docs/images/welcome.png"}
+                "docs/ARCHITECTURE.md", "docs/COMPATIBILITY.md", "docs/TESTING.md", "docs/images/welcome.png",
+                "docs/COMPATIBILITY.en.md", "website/assets/welcome-en.png", "docs/RELEASING.md",
+                "docs/TESTING-HISTORY.md", "docs/ADAPTERS.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md"}
         files = docs | {"dist/winharbor", "dist/manifest.json", "dist/SHA256SUMS"}
         with tarfile.open(package, "r:gz") as archive:
             self.assertCountEqual(archive.getnames(), [f"{top}/{path}" for path in files])

@@ -1,35 +1,117 @@
-# WinHarbor on Linux
+# Get started with WinHarbor
 
-WinHarbor launches Windows desktop apps through Wine. The interface is currently in Japanese. The labels below match the buttons you'll see. Start with a Windows program you trust. Wine applications can access your Linux files with your account's permissions.
+Run a Windows desktop app on Linux, edit a local file with it, or launch a game. WinHarbor uses Wine for Windows programs. Choose an app or installer and WinHarbor will offer to set up Wine if you need it.
 
-[Download WinHarbor](https://github.com/AtsukiMC/WinHarbor/releases/latest) · [日本語](../README.md)
+[Download WinHarbor](https://github.com/AtsukiMC/WinHarbor/releases/latest) · [Compatibility and troubleshooting](COMPATIBILITY.en.md) · [日本語の使い方ガイド](GUIDE.md) · [README](../README.md)
 
-## Install
+![WinHarbor on first launch, with buttons to choose an app or open documents and images](../website/assets/welcome-en.png)
 
-On x86-64 Linux, choose the package for your distribution in [Releases](https://github.com/AtsukiMC/WinHarbor/releases/latest). Open the `.deb` on Ubuntu 24.04 or Debian 13, or the `.rpm` on Fedora. On Arch Linux, use `sudo pacman -U ./filename.pkg.tar.zst` with the downloaded filename. Then launch **WinHarbor** from the applications menu as a regular user.
+## Install on Linux
 
-The Linux archive requires glibc 2.34 or later.
+Choose a file under **Assets** on the [latest release](https://github.com/AtsukiMC/WinHarbor/releases/latest). The downloads are for 64-bit Intel and AMD PCs (x86-64).
 
-For a user-only installation, extract the Linux tar.gz archive into a new directory, open the extracted folder and run `./dist/winharbor install --open-with --no-quick-open --choose-files`. This registers file-manager actions and keeps launch confirmation on. You'll need Python 3.11 or later, PyGObject, GTK 4.10+, libadwaita 1.4+, X11 or XWayland, desktop-file-utils and a Japanese font such as Noto Sans CJK.
+| Linux distribution | File ending | Installation |
+| --- | --- | --- |
+| Ubuntu 24.04 or Debian 13 | `_amd64.deb` | Open the package in your software manager and select **Install**. |
+| Fedora | `.x86_64.rpm` | Open the package in your software manager and select **Install**. |
+| Arch Linux | `-x86_64.pkg.tar.zst` | From the download folder, run `sudo pacman -U ./filename.pkg.tar.zst` with the actual filename. |
+| Other compatible distributions or a single user | `-linux-x86_64.tar.gz` | Follow the [archive instructions](#use-the-linux-archive). |
+
+Open **WinHarbor** from the Linux applications menu as a regular user. Only the system package installer needs administrator privileges. Never run WinHarbor or a Windows app with `sudo`.
+
+To switch languages, go to **Settings → Display language** (**設定 → 表示言語**), choose **English** or **日本語**, then close and reopen WinHarbor. **System default** follows your locale. Messages from Wine and third-party apps may use a different language.
+
+### Use the Linux archive
+
+Look for the archive ending in `-linux-x86_64.tar.gz` under **Assets**. Extract it into a new folder. Open a terminal in the extracted folder containing `README.md` and run the following commands.
+
+```sh
+(cd dist && sha256sum -c SHA256SUMS)
+./dist/winharbor gui
+```
+
+Stop if the checksum check fails. The included checksums can detect corruption. Get the archive itself from the official release page.
+
+You can try the app from this folder. To keep a copy in your account and register it with your desktop, choose **Add to menu** in WinHarbor. The [file manager settings](#launch-from-your-file-manager) let you choose which file types to offer.
+
+The archive needs glibc 2.34 or later, `/proc`, Python 3.11 or later at `/usr/bin/python3`, SQLite, zlib and X11 libraries. For the desktop interface, install PyGObject, GTK 4.10 or later, libadwaita 1.4 or later, GIO tools, `desktop-file-utils` and `shared-mime-info`. To display Windows apps, you need X11 or XWayland. Downloads require an internet connection and up-to-date CA certificates.
 
 ## Open your first app
 
-1. Click **アプリを選ぶ** (Choose app) or **アプリを追加** (Add app). Select an EXE, MSI or portable ZIP.
-2. Review the file and any proposed downloads. On supported systems, WinHarbor can download Wine 11 for your account. On Ubuntu 24.04 with the 32-bit loader and dpkg-deb, the download comes from WineHQ. Other supported setups use the [Kron4ek WoW64 build](https://github.com/Kron4ek/Wine-Builds/releases/tag/11.0). Leave the environment set to 64-bit even for 32-bit Windows apps with this build.
-3. Click **起動** (Run), **インストール** (Install) or **追加して開く** (Add and open). Let installers finish before selecting the installed program. Some installers add utilities alongside the main app.
+1. Click **Choose app** on the welcome screen, or **Add app** if you already have apps. Select your download. You can also drop it onto the window.
+2. Check the filename, location and any proposed downloads. Wine setup can take a few minutes the first time.
+3. Follow the instructions for the type of download you selected.
 
-For a portable EXE, keep its original folder. For a ZIP, WinHarbor extracts its own copy. Compatibility depends on the application, Wine version and hardware. Windows drivers, some anti-cheat systems and Microsoft Store services can prevent an app or game from working.
+| Download | What to do |
+| --- | --- |
+| Standalone EXE | Select **Launch**. Keep the executable and its companion files in their original folder. |
+| EXE or MSI installer | Select **Install** and complete the setup wizard. When it finishes, select **Launch** or **Add to list** next to the main program. You can ignore extra utilities you don’t need. |
+| Portable ZIP | Check the proposed executable and select **Add and open**. WinHarbor extracts its own copy. After it opens successfully, you can use the app without the ZIP. |
 
-## Open a document with a Windows app
+Next time, select the app in **Apps**. If an installer finished but the app is missing, choose **Find installed apps**. Select the installed program from the results.
 
-Use **文書や画像を開く** (Open documents or images). Select a document, then choose an installed app or use **この PC から選ぶ** to locate the app on disk. Saving in the Windows app can change the original Linux file.
+> Windows apps can access your files and network with your Linux account’s permissions. Use software from publishers you trust. Separate Wine environments keep settings apart but do not protect your files from a malicious app.
 
-To use the file manager, choose **メニューに追加** (Add to menu) and enable **ファイルを開く候補に追加** and **「Windows アプリで開く」を追加**. Click **追加**. Then right-click a file and choose **Open With → Open with a Windows app (WinHarbor)**. File managers can assign separate defaults to empty files and files containing text.
+### Where Wine comes from
 
-## Update, report a problem or uninstall
+If you need Wine, WinHarbor offers to download Wine 11 for your account. Review the source and size before approving. WinHarbor checks the files against the hashes in its [component catalog](https://github.com/AtsukiMC/WinHarbor/blob/main/winharbor/components.py).
 
-- **設定 → 更新を確認** checks for updates. Close Windows programs before applying one. In-app updates install a user copy that takes precedence over the system package. To update WinHarbor for everyone on this computer, install the latest package for your distribution.
-- **設定 → 問題を報告** prepares a local ZIP. Review the text, logs and images for private information before sharing. Nothing is submitted automatically. Paste your description into the [public bug form](https://github.com/AtsukiMC/WinHarbor/issues/new?template=bug.yml). Attaching a file uploads it immediately. Submit the issue on GitHub to finish. [Report vulnerabilities privately](https://github.com/AtsukiMC/WinHarbor/security/advisories/new).
-- **設定 → アンインストール** removes the user copy. Use your software manager to remove the system package as well if installed. Your apps, Windows environments and logs are retained.
+- On Ubuntu 24.04 with a 32-bit loader and `dpkg-deb`, WinHarbor selects WineHQ. Running 32-bit programs may also require 32-bit libraries.
+- On other supported configurations it selects the [Kron4ek WoW64 build](https://github.com/Kron4ek/Wine-Builds/releases/tag/11.0). Keep the environment set to 64-bit even for 32-bit apps with this build.
+- If you supply Wine yourself, use matching versions of `wine` and `wineserver` from a trusted source. Existing environments keep their own Wine selection.
 
-See the [Japanese user guide](GUIDE.md), [compatibility notes](COMPATIBILITY.md) and [safety notes](../SECURITY.md).
+## Launch from your file manager
+
+Right-click an EXE or MSI and choose **Open With → WinHarbor**. You can do this while WinHarbor is closed. If it isn’t listed, open WinHarbor and use the option available on your system.
+
+- **Add to menu** — enable **Add to Open With** and choose **Add**.
+- **Settings → File manager → Settings** — enable **Open EXE and MSI files with WinHarbor** and choose **Add to Open With** or **Save**.
+
+When you first set this up, WinHarbor asks you to confirm before an EXE or MSI starts. Turn on **Launch immediately** only if you want to skip that prompt for files opened this way. Check this switch after upgrading if you previously enabled quick launch. **Also handle ZIP files** adds a separate option for archives. You still review the contents before adding an app.
+
+## Edit a Linux file with a Windows app
+
+For a one-time edit, select **Open documents or images** in **Apps**. Pick a local file, choose the app and select **Open**. Saving in the Windows app updates the original file. Try a copy first if you’re unsure whether the app preserves the file format.
+
+To make your editor available directly in the file manager, follow these steps.
+
+1. Enable **Add “Open with a Windows app”** in the same menu settings as above.
+2. Right-click a document, then choose **Open With → Open with a Windows app (WinHarbor)**.
+3. Pick a registered app or choose **Browse this PC…** to select an EXE you downloaded.
+4. Enable **Add to Open With** and select **Add and open**. For a one-time test, leave the switch off and select **Open**.
+
+The editor now appears as an option for the selected file types. To make it the default, use your file manager’s file properties. If you haven’t set a default, Linux may choose a different app when the list of options changes.
+
+Use **Folders** to find the corresponding Linux and Windows locations. Shared folders point to the same files. To locate a Windows path such as `C:\Program Files`, press **Ctrl+L** in **Folders**, enter the path and press **Enter**.
+
+## Play a game
+
+- For a local Windows game, go to **Games → Windows games → Choose file**. Use **Search folder** if you’re unsure which EXE to start. Review any proposed graphics components before installing them.
+- For games installed through Steam or Heroic on Linux, choose a title in **Games**. Its launcher handles sign-in, updates and compatibility settings.
+
+Check [game and graphics requirements](COMPATIBILITY.en.md#games-and-graphics) for Vulkan, Proton, Xbox and anti-cheat restrictions.
+
+## Close an app and check its logs
+
+Save your work, then close the app normally. If it stays open, use **Show** in **Apps** to look for a save prompt or **Stop** to request that it quit. Check **Activity** for processes that are still running. Forcing an app to stop can discard unsaved work.
+
+Use **View details** after a failed launch, or open **Settings → Logs** for earlier runs. In **Settings → Manage logs**, choose how long to keep logs.
+
+- **Keep all logs** is the default. To remove older logs, select 7, 30 or 90 days under **Keep logs for**, click **Save** and confirm the deletion. WinHarbor checks again on subsequent launches, at most once a day.
+- **Delete logs now** removes logs from completed runs after confirmation. Logs for running apps, launch history and app data stay in place.
+
+### Report a problem
+
+Open **Settings → Report a problem**, describe what happened and add any relevant logs or screenshots. **Save report ZIP** creates a local file. Nothing is posted automatically.
+
+Check the contents and remove personal information, login links, codes and credentials before sharing. Paste the steps into the [public bug form](https://github.com/AtsukiMC/WinHarbor/issues/new?template=bug.yml). Attaching a file uploads it immediately, even before you submit the issue. [Report security vulnerabilities privately](https://github.com/AtsukiMC/WinHarbor/security/advisories/new).
+
+## Update or uninstall
+
+**In the portable or user installation**, open **Settings → Check for updates**. When an update is available, save your work, close Windows apps and select **Update**. Quit WinHarbor and reopen it from the Linux applications menu. This installs a user copy that takes precedence over any system package.
+
+**In a system installation**, use the release page button. Install the new package for your distribution from [Releases](https://github.com/AtsukiMC/WinHarbor/releases/latest). WinHarbor will not install a separate copy when you check for updates from the system package.
+
+To remove a user installation, close the Windows apps you started and select **Settings → Uninstall → Remove**. If a system package is also installed, it becomes available again. Remove it separately with your Linux software manager. Windows environments, app data and logs remain on disk.
+
+[Compatibility and troubleshooting](COMPATIBILITY.en.md) · [Full guide in Japanese](GUIDE.md) · [Safety notes in Japanese](../SECURITY.md)

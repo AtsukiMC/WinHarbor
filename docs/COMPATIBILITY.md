@@ -118,7 +118,7 @@ WinHarbor をメニューに追加し、アプリを一度起動して閉じた�
 - [公式の Chrome 版](https://chromewebstore.google.com/detail/line/ophjlpahpchlmihnnnihgmmeilfjmjjc?hl=ja) は Linux に対応しています。[提供終了の告知](https://help.line.me/line/smartphone?contentId=200001456&lang=ja) に合わせて、2027 年 1 月 26 日（日本時間）以降は WinHarbor 内の配布ページへのボタンを表示しません。拡張機能のインストールやログインは自動で行いません。
 - [32 bit 版は更新サポートが終了](https://help.line.me/line/desktop/?contentId=10002433&lang=ja)しています。検証した旧版はログイン画面に進みましたが、入力前から一時的にログインできない旨のエラーが出たため、切り替え先には使っていません。
 
-[WineHQ にも別の版で同じ症状の報告](https://list.winehq.org/hyperkitty/list/wine-bugs%40list.winehq.org/thread/3JDF4ACJN23JWB67IFVPT34E5LTB4X2Q/)があります。[検証に使用した版と範囲](TESTING.md#windows-版-line)も参照してください。
+[WineHQ にも別の版で同じ症状の報告](https://list.winehq.org/hyperkitty/list/wine-bugs%40list.winehq.org/thread/3JDF4ACJN23JWB67IFVPT34E5LTB4X2Q/)があります。[検証に使用した版と範囲](TESTING-HISTORY.md#windows-版-line)も参照してください。
 
 ### LINE のセットアップが終了値 255 で閉じる
 
@@ -249,7 +249,7 @@ Ubuntu 24.04 の GNOME Shell 46 と AppIndicators の組み合わせでは、通
 
 ### Linux の文書が Windows から見えない
 
-文書を WinHarbor の「アプリ」にドロップして使いたい本体を選びます。アプリが起動引数を受け取れない場合は、「フォルダー」で Windows 側のパスをコピーして、アプリ内の「開く」へ貼り付けます。別の場所に同名の文書を作らないように、初めは試し書き用のファイルで保存結果を確認してください。Wine のメモ帳と [Windows 版 Notepad++](TESTING.md#windows-版-notepad-で-linux-の文書を編集する) で、Linux の元のファイルを上書きできることを確認しました。Windows 版 Claude での実際のログインやファイル編集、Cowork の動作は未確認です。
+文書を WinHarbor の「アプリ」にドロップして使いたい本体を選びます。アプリが起動引数を受け取れない場合は、「フォルダー」で Windows 側のパスをコピーして、アプリ内の「開く」へ貼り付けます。別の場所に同名の文書を作らないように、初めは試し書き用のファイルで保存結果を確認してください。Wine のメモ帳と [Windows 版 Notepad++](TESTING-HISTORY.md#windows-版-notepad-で-linux-の文書を編集する) で、Linux の元のファイルを上書きできることを確認しました。Windows 版 Claude での実際のログインやファイル編集、Cowork の動作は未確認です。
 
 ### CrystalDiskMark の読み取り速度が SSD の仕様を超える
 
@@ -265,7 +265,7 @@ CrystalDiskMark は読み書きの速度を測ります。CrystalDiskInfo のよ
 
 直接 I/O を指定しない場合の比較では、[CrystalDiskMark が使う DiskSpd](https://github.com/hiyohiyo/CrystalDiskMark/blob/master/DiskBench.cpp) を使い、Wine 9 と 11 の直接起動・WinHarbor 経由の両方で比較しました。メモリーに読んでおいた小さなファイルでは、何十 GB も読み取れたのにそのプロセスのディスクからの読み取り量は増えませんでした。[Windows のバッファー制御](https://learn.microsoft.com/en-us/windows/win32/fileio/file-buffering)と Linux の [O_DIRECT](https://man7.org/linux/man-pages/man2/open.2.html) の違いにも注意が必要です。
 
-この条件での高い数値は物理 SSD の転送速度や異常を示しません。WinHarbor 固有の速度変化を示す証拠もありません。書き込み値の原因や個別のドライブの健康状態はこの試験では判定できません。[比較方法と範囲](TESTING.md#ファイルの読み取りを比較する)を参照してください。
+この条件での高い数値は物理 SSD の転送速度や異常を示しません。WinHarbor 固有の速度変化を示す証拠もありません。書き込み値の原因や個別のドライブの健康状態はこの試験では判定できません。[比較方法と範囲](TESTING-HISTORY.md#ファイルの読み取りを比較する)を参照してください。
 
 ### 環境の破損、監視の中断と表示された
 

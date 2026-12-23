@@ -1,5 +1,9 @@
 # 安全に使うために
 
+[Report vulnerabilities privately](https://github.com/AtsukiMC/WinHarbor/security/advisories/new). Include the affected version, OS and steps to reproduce. Remove credentials and personal information. Security fixes target the latest stable release. Wine apps run with your permissions and can modify Linux files. Run trusted programs only.
+
+**Report service operators** — The server source in v3.1.0 included public report listing. Upgrade to the current server code before deploying. Check that anonymous requests to the inbox API return HTTP 401. The standard desktop creates local reports and does not send them automatically.
+
 WinHarbor は一般ユーザーの権限で Windows アプリを実行します。Wine 上のソフトも Linux 側の文書、ネットワーク、同じ環境のほかのアプリへアクセスできます。環境を分けても、悪意のあるプログラムからファイルを保護できません。アプリは公式サイトなど、信頼できる配布元から入手してください。
 
 ## アプリを開く前に
@@ -44,3 +48,9 @@ WinHarbor は一般ユーザーの権限で Windows アプリを実行します�
 ## アプリ内更新
 
 更新は手動で開始します。AtsukiMC/WinHarbor の正式版を GitHub API に匿名で問い合わせ、同じリリースのファイル ID を使って取得します。認証が必要な場合に限り、インストール済みの GitHub CLI を使用します。更新前に版番号とファイルサイズ、GitHub が返す SHA-256 を照合します。認証情報を WinHarbor に保存しません。独立した電子署名は使用していないため、配布元の GitHub アカウントとリリース管理者を信頼する必要があります。更新処理は管理者権限を要求しません。
+
+## 報告とログの管理
+
+v3.1.0 タグのサーバーには公開用の一覧 API が含まれます。そのまま公開せず、現行版に更新し、未ログインで一覧 API が 401 を返すことを確認してください。現行の通常版は報告用 ZIP を端末に保存します。GitHub Issues に投稿した内容は公開されます。旧版の管理者用受信箱には届きません。
+
+ログは初期状態では自動削除しません。設定の「ログの管理」で保存期間を選択できます。自動削除の対象は終了した実行ログです。起動履歴、端末に保存した報告 ZIP、外部に投稿した内容は残ります。配布ファイルの確認方法と信頼する配布元については[リリース手順（英語）](docs/RELEASING.md)をご覧ください。
