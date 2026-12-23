@@ -56,6 +56,9 @@ def prepare(store, envs, key, progress):
     env = store.get("environments", key)
     if not graphics.supports_directx(env["arch"], envs.wine(env).version):
         raise Problem("Windows 版 Resolve で GPU を使うには 64 ビット版の Wine 11 以降が必要です。")
+    # Check the entire plan before downloading any part of it.
+    for component in COMPONENTS:
+        components.check_platform(component)
     for component in COMPONENTS:
         components.install(store, component, progress=progress)
     with envs.maintenance(key) as (current, prefix):

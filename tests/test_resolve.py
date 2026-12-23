@@ -30,6 +30,22 @@ class Resolve(Case):
         self.source.write_bytes(b"verified")
         self.sha = hashlib.sha256(b"verified").hexdigest()
 
+    def test_runtime_uses_the_correct_ubuntu_archives(self):
+        tools = components.CATALOG["ucrt"].sources[:2]
+        self.assertEqual([item.url.rsplit("/", 1)[0] for item in tools], [
+            "https://archive.ubuntu.com/ubuntu/pool/universe/c/cabextract",
+            "https://archive.ubuntu.com/ubuntu/pool/main/libm/libmspack",
+        ])
+
+    def test_unavailable_crt_prevents_all_downloads(self):
+        with (patch.object(graphics, "supports_directx", return_value=True),
+              patch.object(components, "_noble", return_value=False),
+              patch.object(components, "install") as install):
+            env = self.envs.create("Editor")
+            with self.assertRaisesRegex(Problem, "Ubuntu 24.04"):
+                resolve.prepare(self.store, self.envs, env["id"], None)
+            install.assert_not_called()
+
     def test_only_target_program_on_nvidia(self):
         with patch.object(Path, "is_file", return_value=True):
             self.assertTrue(resolve.supported(self.info))
