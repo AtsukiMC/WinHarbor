@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  LC_ALL: C.UTF-8
+
+jobs:
+  checks:
+    name: Checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install build and desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gettext libx11-dev desktop-file-utils shared-mime-info xdg-utils \
+            shellcheck python3-venv python3-gi python3-pil gir1.2-gtk-4.0 gir1.2-adw-1 \
+            xauth xvfb x11-utils xdotool dbus-daemon librsvg2-common fonts-noto-cjk \
+            adwaita-icon-theme gsettings-desktop-schemas libglib2.0-bin zstd rpm cpio
+          /usr/bin/python3 -m venv .venv
+          .venv/bin/pip install ruff==0.17.8 -r issue_service/requirements.txt
+      - name: Lint, build and run the unit tests
+        run: make check RUFF=.venv/bin/ruff
+      - name: Test the website and report service
+        run: |
+          for file in website/*.js; do node --check "$file"; done
+          .venv/bin/ruff check --isolated issue_service
+          .venv/bin/python -m unittest discover -s issue_service -t . -v
+      - name: Exercise the desktop dialogs on a private display
+        run: |
+          make test-report-ui test-presentation
+          sh tools/isolated.sh tests/inbox_ui.py
+          sh tools/isolated.sh tests/update_ui.py
+      - name: Build and validate native packages
+        run: |
+          SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)
+          export SOURCE_DATE_EPOCH
+          make deb rpm
+          (cd dist && sha256sum -c SHA256SUMS && rpm -K ./*.rpm)
+
+  wine:
+    name: Wine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Wine and Windows cross-compilers
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential gettext libx11-dev desktop-file-utils shared-mime-info xdg-utils \
+            wine wine64 wine32:i386 fonts-wine fonts-noto-cjk libgl1:i386 libgl1 \
+            gcc-mingw-w64-i686-posix gcc-mingw-w64-x86-64-posix wixl \
+            xauth xvfb dbus-daemon python3-gi libglib2.0-bin
+      - name: Build test EXEs and MSIs and run under Wine
+        run: make test-wine
