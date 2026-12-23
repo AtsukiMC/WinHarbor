@@ -1,6 +1,6 @@
 const menu = document.querySelector("#menu");
 const nav = document.querySelector("#links");
-const guide = document.querySelector(".example video");
+const guide = document.querySelector("#demo");
 const steps = Array.from(document.querySelectorAll(".steps button"));
 const descriptions = document.querySelectorAll(".example p");
 
@@ -28,7 +28,7 @@ function bindDialog(selector, dialog) {
       if (trigger.matches("a") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
       dialog.showModal();
       event.preventDefault();
-      guide.pause();
+      syncPlayback();
     };
   });
   dialog.addEventListener("close", syncPlayback);
@@ -61,10 +61,12 @@ function selectGuide(index) {
   const list = button.parentElement;
   list.scrollLeft = button.offsetLeft - list.offsetLeft - 12;
   guide.setAttribute("aria-label", button.textContent.trim());
-  guide.poster = "assets/" + button.dataset.file.slice(0, 2) + ".webp";
+  const file = button.dataset.file;
+  const suffix = "?v=" + guide.dataset.revision;
+  guide.poster = "assets/" + file.slice(0, 2) + ".webp" + suffix;
   const track = guide.querySelector("track");
-  if (track) track.src = "assets/" + button.dataset.file + ".vtt";
-  guide.src = "assets/" + button.dataset.file + ".mp4";
+  if (track) track.src = "assets/" + file + ".vtt" + suffix;
+  guide.src = "assets/" + file + ".mp4" + suffix;
   syncPlayback();
 }
 steps.forEach((button, i) => (button.onclick = () => selectGuide(i)));
@@ -111,52 +113,63 @@ theme.onclick = () => {
 preferences.dark.addEventListener("change", refreshTheme);
 refreshTheme();
 
-const playback = document.querySelector("#playback");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-let wantsPlayback = !reducedMotion.matches;
-let visible = false;
-
-function updateButton() {
-  const label = guide.paused ? playback.dataset.play : playback.dataset.pause;
-  playback.setAttribute("aria-label", label);
-  playback.title = label;
-  playback.classList.toggle("playing", !guide.paused);
-}
+const players = Array.from(document.querySelectorAll(".player"), setupPlayer);
 
 function syncPlayback() {
-  if (!visible || document.hidden || document.querySelector("dialog[open]") || !wantsPlayback) {
-    guide.pause();
-    return;
+  players.forEach((sync) => sync());
+}
+
+function setupPlayer(container) {
+  const video = container.querySelector("video");
+  const button = container.querySelector(".playback");
+  let wantsPlayback = !reducedMotion.matches;
+  let visible = false;
+
+  function updateButton() {
+    const label = video.paused ? button.dataset.play : button.dataset.pause;
+    button.setAttribute("aria-label", label);
+    button.title = label;
+    button.classList.toggle("playing", !video.paused);
   }
-  guide.play().catch((error) => {
-    // Switching clips cancels the previous play. Autoplay can also be blocked.
-    if (error.name !== "AbortError") updateButton();
+
+  function sync() {
+    if (!visible || document.hidden || document.querySelector("dialog[open]") || !wantsPlayback) {
+      video.pause();
+      return;
+    }
+    video.play().catch((error) => {
+      // Switching clips cancels the previous play. Autoplay can also be blocked.
+      if (error.name !== "AbortError") updateButton();
+    });
+  }
+
+  button.onclick = () => {
+    wantsPlayback = video.paused;
+    sync();
+  };
+  video.addEventListener("play", updateButton);
+  video.addEventListener("pause", updateButton);
+  video.addEventListener("emptied", updateButton);
+  video.addEventListener("error", () => { button.hidden = true; });
+  video.addEventListener("loadstart", () => { button.hidden = video.controls; });
+  reducedMotion.addEventListener("change", () => {
+    if (reducedMotion.matches) wantsPlayback = false;
+    sync();
   });
+
+  if ("IntersectionObserver" in window) {
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(video);
+    video.controls = false;
+    updateButton();
+    button.hidden = false;
+  }
+  return sync;
 }
 
-playback.onclick = () => {
-  wantsPlayback = guide.paused;
-  syncPlayback();
-};
-guide.addEventListener("play", updateButton);
-guide.addEventListener("pause", updateButton);
-guide.addEventListener("emptied", updateButton);
-guide.addEventListener("error", () => { playback.hidden = true; });
-guide.addEventListener("loadstart", () => { playback.hidden = false; });
 document.addEventListener("visibilitychange", syncPlayback);
-reducedMotion.addEventListener("change", () => {
-  if (reducedMotion.matches) wantsPlayback = false;
-  syncPlayback();
-});
-
-if ("IntersectionObserver" in window) {
-  const observer = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    syncPlayback();
-  });
-  observer.observe(guide);
-  guide.controls = false;
-  updateButton();
-  playback.hidden = false;
-}
 root.classList.add("enhanced");

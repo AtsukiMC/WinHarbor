@@ -84,6 +84,22 @@ The editor now appears as an option for the selected file types. To make it the 
 
 Use **Folders** to find the corresponding Linux and Windows locations. Shared folders point to the same files. To locate a Windows path such as `C:\Program Files`, press **Ctrl+L** in **Folders**, enter the path and press **Enter**.
 
+## Open a file set
+
+**Available on the development branch. Not included in 3.2.0.**
+
+For a photo shoot, you might open the plan in a PDF reader, a reference photo in an image viewer and your notes in a text editor. Save those choices as a set to open all three in one click. Your Linux file associations stay the same.
+
+1. Register the Windows programs in **Apps**. Each needs to support its file format and accept a file at launch.
+2. Choose **File sets → Create set** and enter a **Set name**.
+3. Choose **Add files** and select 1–12 distinct local files. Executables and folders are excluded.
+4. Choose a Windows app under **Open with** for each file, then choose **Save**.
+5. Select **Open all** beside the set. Each app opens the original file, so saving in place updates that file.
+
+If you move a file, choose **Edit**, select **Remove from set** for the old entry and add the file from its new location. You can also select a different app here. If the executable has changed, verify the replacement under **Apps** before saving the set again. If a launch fails, check which files are already open before retrying.
+
+A set stores file locations and app choices. It makes no copies. **Delete** removes the set and leaves your files and apps intact.
+
 ## Play a game
 
 - For a local Windows game, go to **Games → Windows games → Choose file**. Use **Search folder** if you’re unsure which EXE to start. Review any proposed graphics components before installing them.

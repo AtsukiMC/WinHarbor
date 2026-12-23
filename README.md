@@ -1,14 +1,16 @@
 # WinHarbor
 
-Open a file on Linux, pick a Windows app, and save changes back to the original. WinHarbor manages Wine, installers and portable ZIP apps. Its game library also lists local games and titles installed through Steam or Heroic.
+Open a file on Linux, pick a Windows app, and save changes back to the original. WinHarbor remembers which Wine environment each app uses and adds your Windows apps to your file manager’s Open With menu on request. Its game library also lists local games and titles installed through Steam or Heroic.
 
 [Download for x86-64 Linux](https://github.com/AtsukiMC/WinHarbor/releases/latest) · [Get started](docs/QUICKSTART.en.md) · [Compatibility](docs/COMPATIBILITY.en.md) · [Changes](CHANGELOG.md) · [CI results](https://github.com/AtsukiMC/WinHarbor/actions/workflows/ci.yml)
+
+**In development** · [File sets](docs/QUICKSTART.en.md#open-a-file-set) open a group of Linux files in the Windows apps you choose, all in one click. Your default apps stay the same.
 
 Wine apps can access your files. Only open software you trust. The desktop supports English and Japanese. Some diagnostics are still in Japanese.
 
 ## Linux で Windows アプリを使う
 
-WinHarbor は、Linux で Windows 向けのアプリやゲームを使うためのオープンソースソフトウェアです。Linux に保存した文書や画像も、使い慣れた Windows アプリで開いて編集できます。
+WinHarbor は、Linux で Windows 向けのアプリやゲームを使うためのオープンソースソフトウェアです。WinHarbor はアプリごとに使う Wine の環境を記憶します。使いたい Windows アプリを右クリックの候補に追加すれば、Linux に保存した文書や画像をファイルマネージャーから直接開けます。
 
 [最新版をダウンロード](https://github.com/AtsukiMC/WinHarbor/releases/latest) · [対応アプリと制限](docs/COMPATIBILITY.md) · [English quick start](docs/QUICKSTART.en.md)
 
@@ -68,6 +70,12 @@ WinHarbor の **文書や画像を開く** からファイルを選び、使い�
 
 - [ファイルの種類ごとにアプリを登録する](docs/GUIDE.md#文書を開くアプリを追加する)
 - [Linux のフォルダーを Windows アプリから開く](docs/GUIDE.md#linux-にある文書をそのまま編集する)
+
+## ファイルセットでまとめて開く（開発中）
+
+撮影プランの PDF、写真、メモを毎回別々に探す手間を省けます。**ファイルセット** にファイルと Windows アプリの組み合わせを保存しておけば、次からは **まとめて開く** を押すだけです。Linux の既定のアプリは変わりません。
+
+[開発版でファイルセットを作成する](docs/GUIDE.md#ファイルセットを使う)
 
 ## ゲームを遊ぶ
 

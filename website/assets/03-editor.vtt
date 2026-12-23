@@ -1,10 +1,13 @@
 WEBVTT
 
-00:00:00.000 --> 00:00:02.400
-Choose Open With on a file in Linux.
+00:00:00.000 --> 00:00:02.890
+Right-click a Linux file and choose a Windows app.
 
-00:00:02.400 --> 00:00:06.400
-Edit in Sakura Editor for Windows.
+00:00:02.890 --> 00:00:05.200
+Read the PDF in SumatraPDF.
 
-00:00:06.400 --> 00:00:10.000
-Save changes to the original file.
+00:00:05.200 --> 00:00:07.550
+View the photo in qView.
+
+00:00:07.550 --> 00:00:10.000
+Open the original notes in Notepad++.

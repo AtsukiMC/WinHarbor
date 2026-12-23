@@ -14,7 +14,7 @@ import tty
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
 
-from . import diskmark, log_storage, processes
+from . import diskmark, documents, log_storage, processes
 from .apps import Applications, compatible
 from .common import (
     Problem,
@@ -59,6 +59,13 @@ TOOLS = {
     "control": (tr("コントロール パネル"), "control.exe", ()),
     "controllers": (tr("ゲーム コントローラー"), "control.exe", ("joy.cpl",)),
 }
+
+
+def launch_failed(job):
+    """A nonzero exit can precede the shared Wine server shutting down."""
+    return job["phase"] in ("failed", "lost") or (
+        job["phase"] == "draining" and bool(job["code"] or job["error"])
+    )
 
 
 def phase_label(job):
@@ -145,7 +152,7 @@ class Jobs:
         app = self.apps.add(info, environment, reuse=True)
         return self.run(app, extra, expected=info, game=game)
 
-    def file_changed(self, record, info):
+    def file_changed(self, record, info, *, fingerprint=None):
         """A quick open is not a permanent grant of trust to a path or a shortcut."""
         if not record:
             return False
@@ -155,7 +162,7 @@ class Jobs:
                 "SELECT fingerprint FROM jobs WHERE app=? AND path=? AND fingerprint<>'' AND pid IS NOT NULL "
                 "ORDER BY started DESC LIMIT 1", record["id"], info.path)
             expected = rows[0]["fingerprint"] if rows else ""
-        return bool(expected and digest(info) != expected)
+        return bool(expected and (fingerprint or digest(info)) != expected)
 
     def run(self, app, extra=(), *, expected=None, game=None, desktop=False, files=()):
         info = inspect_file(app["path"])
@@ -176,12 +183,14 @@ class Jobs:
         title = name or tool or (app["name"] if app else info.title if info else "環境の初期化")
         path = info.path if info else ""
         stored = json.loads(app["args"]) if app else []
-        if files and (kind != "exe" or len(files) > 64):
+        # Keep the identities captured during set validation through worker handoff.
+        selection = isinstance(files, documents.Selection)
+        if files and (kind != "exe" or len(files.files if selection else files) > 64):
             raise Problem("ファイルやフォルダーを渡せるのは EXE だけです。一度に 64 件まで選べます。")
         if files and installer_file(path):
             raise Problem("インストーラーには文書を渡せません。インストール後にアプリ本体を選んでください。")
         request = {
-            "files": [document(path) for path in files],
+            "files": files.files if selection else [document(path) for path in files],
             "identity": info.identity if info else None,
             "args": arguments(stored + list(extra)), "app": app,
             "cwd": working_directory(app["cwd"]) if app else "",
@@ -302,8 +311,7 @@ class Jobs:
         # Some installers report a confirmed rollback despite returning zero.
         # Show it even while another program keeps the shared prefix busy.
         return {key: job if details else (job["id"], job["code"]) for key, job in latest.items()
-                if job["phase"] in ("failed", "lost")
-                or (job["phase"] == "draining" and (job["code"] or job["error"]))}
+                if launch_failed(job)}
 
     def list(self, *, active=False, environment=None, dependencies=False, limit=100):
         conditions, params = [], []
