@@ -86,7 +86,7 @@ Use **Folders** to find the corresponding Linux and Windows locations. Shared fo
 
 ## Open a file set
 
-**Available on the development branch. Not included in 3.2.0.**
+**Available in WinHarbor 3.3.0 and later.**
 
 For a photo shoot, you might open the plan in a PDF reader, a reference photo in an image viewer and your notes in a text editor. Save those choices as a set to open all three in one click. Your Linux file associations stay the same.
 
