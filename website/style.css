@@ -922,9 +922,6 @@ small {
 .preference:hover {
   background: #849db52b;
 }
-.preference:focus-within {
-  outline: 2px solid #398ee3;
-}
 .moon,
 [data-theme="dark"] .sun {
   display: none;
