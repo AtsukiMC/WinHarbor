@@ -48,6 +48,12 @@ def exercise():
                                                  for call in submit.call_args_list] == files)
         yield from wait(lambda: app.last_toast and app.last_toast.get_button_label() == "ログを表示", 5)
         check("Startup failures offer the log", "read" in app.last_toast.get_title())
+    # A different window can keep the same prefix busy after this process exits.
+    draining = {"phase": "draining", "code": 1, "pid": 42, "title": "write", "error": ""}
+    with patch.object(app.jobs, "submit", side_effect=["c", "d"]), patch.object(app.jobs, "get", return_value=draining):
+        click(app.body, "まとめて開く")
+        yield from wait(lambda: app.last_toast and "write" in app.last_toast.get_title(), 5)
+        check("Early nonzero exit offers the log before Wine exits", app.last_toast.get_button_label() == "ログを表示")
     click(app.body, "編集")
     form = dialog()
     click(form, "セットから外す")

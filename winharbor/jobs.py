@@ -61,6 +61,13 @@ TOOLS = {
 }
 
 
+def launch_failed(job):
+    """A nonzero exit can precede the shared Wine server shutting down."""
+    return job["phase"] in ("failed", "lost") or (
+        job["phase"] == "draining" and bool(job["code"] or job["error"])
+    )
+
+
 def phase_label(job):
     if job["phase"] == "failed" and diskmark.possible_window_close(job):
         return tr("終了値を確認")
@@ -304,8 +311,7 @@ class Jobs:
         # Some installers report a confirmed rollback despite returning zero.
         # Show it even while another program keeps the shared prefix busy.
         return {key: job if details else (job["id"], job["code"]) for key, job in latest.items()
-                if job["phase"] in ("failed", "lost")
-                or (job["phase"] == "draining" and (job["code"] or job["error"]))}
+                if launch_failed(job)}
 
     def list(self, *, active=False, environment=None, dependencies=False, limit=100):
         conditions, params = [], []

@@ -7,6 +7,7 @@ from . import file_sets
 from .common import Problem
 from .documents import Selection
 from .i18n import tr
+from .jobs import launch_failed
 from .widgets import (
     GLib,
     alert,
@@ -77,7 +78,7 @@ class FileSetView:
             with report_errors(failed):
                 for key in tuple(pending):
                     job = self.app.jobs.get(key)
-                    if job["phase"] in ("failed", "lost") or job["error"]:
+                    if launch_failed(job) or job["error"]:
                         self.app.notify(tr("「{0}」を起動できませんでした。", job["title"]),
                                         action=tr("ログを表示"), callback=lambda record=job: self.app.dialogs.log(record))
                         return GLib.SOURCE_REMOVE
