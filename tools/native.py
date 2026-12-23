@@ -60,8 +60,7 @@ Description: Manage Windows applications and documents on Linux
 """)
     control.chmod(0o644)
     output = folder / name
-    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", stage, output],
-                   env=dict(os.environ, SOURCE_DATE_EPOCH="1"), check=True)
+    subprocess.run(["dpkg-deb", "--root-owner-group", "--build", stage, output], check=True)
     return output
 
 
@@ -97,8 +96,13 @@ cp -a "%{{_sourcedir}}/usr" "%{{buildroot}}/"
 %doc /usr/share/doc/winharbor
 """)
     subprocess.run(["rpmbuild", "-bb", "--quiet", "--define", f"_topdir {folder}",
-                    "--define", f"_sourcedir {stage}", spec], check=True)
+                    "--define", f"_sourcedir {stage}", "--define", "_buildhost localhost",
+                    "--define", "use_source_date_epoch_as_buildtime 1",
+                    "--define", "clamp_mtime_to_source_date_epoch 1", spec], check=True)
     output = folder / "RPMS/x86_64" / f"winharbor-{VERSION}-1.x86_64.rpm"
+    header = subprocess.check_output(["rpm", "-qp", "--qf", "%{BUILDHOST} %{BUILDTIME}", output], text=True)
+    if header != "localhost " + os.environ["SOURCE_DATE_EPOCH"]:
+        raise SystemExit("RPM must use the normalized build host and timestamp.")
     with tempfile.TemporaryFile() as archive:
         subprocess.run(["rpm2cpio", output], stdout=archive, check=True)
         archive.seek(0)
@@ -113,7 +117,8 @@ def arch(folder, stage):
     template = (ROOT / "tools/PKGBUILD.in").read_text()
     (folder / "PKGBUILD").write_text(template.replace("@VERSION@", VERSION))
     # The payload is already built. Host package names need not match Arch.
-    subprocess.run(["makepkg", "--nodeps", "--noconfirm", "--nosign"], cwd=folder, check=True)
+    subprocess.run(["makepkg", "--nodeps", "--noconfirm", "--nosign"], cwd=folder, check=True,
+                   env=dict(os.environ, PKGDEST=str(folder), PACKAGER="WinHarbor maintainers"))
     output = folder / f"winharbor-{VERSION}-1-x86_64.pkg.tar.zst"
     contents = subprocess.check_output(["tar", "--zstd", "-xOf", output, "usr/bin/winharbor"])
     if contents != (stage / "usr/bin/winharbor").read_bytes():
@@ -124,6 +129,10 @@ def arch(folder, stage):
 def build(kind):
     if platform.machine() != "x86_64":
         raise SystemExit("Native packages currently target x86_64.")
+    # Use the release commit time when available. Source archives have no .git.
+    epoch = int(os.environ.setdefault("SOURCE_DATE_EPOCH", "1"))
+    if not 0 < epoch < 2**32:
+        raise SystemExit("Invalid SOURCE_DATE_EPOCH for native packages.")
     dist = ROOT / "dist"
     with tempfile.TemporaryDirectory(dir=dist) as tmp:
         folder = Path(tmp)
@@ -132,6 +141,7 @@ def build(kind):
         for path in [stage, *stage.rglob("*")]:
             if path.is_dir():
                 path.chmod(0o755)
+            os.utime(path, (epoch, epoch))
         output = {"deb": deb, "rpm": rpm, "arch": arch}[kind](folder, stage)
         target = output.replace(dist / output.name)
     if kind == "deb":
