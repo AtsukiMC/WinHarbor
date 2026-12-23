@@ -12,6 +12,7 @@ from werkzeug.serving import make_server
 
 from issue_service.legacy_client import Inbox, Login, unread
 from issue_service.server import OWNER, create_app
+from winharbor import VERSION
 
 
 class Reports(unittest.TestCase):
@@ -82,6 +83,72 @@ class Reports(unittest.TestCase):
         sitemap = self.web.get("/sitemap.xml").get_data(as_text=True)
         self.assertIn(f"<loc>{self.url}/</loc>", sitemap)
         self.assertNotIn("reports", sitemap)
+
+    def test_localized_downloads_and_metadata(self):
+        languages = {"ja": "最初のアプリを開く", "en": "Open your first app"}
+        downloads = [
+            f"winharbor_{VERSION}_amd64.deb",
+            f"winharbor-{VERSION}-1.x86_64.rpm",
+            f"winharbor-{VERSION}-1-x86_64.pkg.tar.zst",
+            f"WinHarbor-{VERSION}-linux-x86_64.tar.gz",
+        ]
+        for lang, heading in languages.items():
+            page = self.web.get("/" + lang)
+            self.assertEqual(page.headers["Content-Language"], lang)
+            html = page.get_data(as_text=True)
+            self.assertIn(heading, html)
+            self.assertIn(f'rel="canonical" href="{self.url}/{lang}"', html)
+            self.assertIn('href="https://github.com/AtsukiMC/WinHarbor/releases/latest" data-download', html)
+            self.assertIn("twitter:image", html)
+            self.assertIn("og:image", html)
+            self.assertNotIn("/login", html)
+            self.assertNotIn("/reports", html)
+            for file in downloads:
+                self.assertIn(f"releases/download/v{VERSION}/{file}", html)
+            for target in languages:
+                self.assertIn(f'hreflang="{target}" href="{self.url}/{target}"', html)
+            self.assertIn(f"<loc>{self.url}/{lang}</loc>", self.web.get("/sitemap.xml").get_data(as_text=True))
+        for header, expected in (("fr,ja-JP;q=0.9,en;q=0.5", "ja"), ("fr", "en"), ("ja;q=0", "en")):
+            page = self.web.get("/", headers={"Accept-Language": header})
+            self.assertEqual(page.headers["Content-Language"], expected)
+            self.assertIn("Accept-Language", page.headers["Vary"])
+
+    def test_media_and_cache_boundaries(self):
+        files = ["welcome.png", "welcome-en.png", "harbor.webp"]
+        for clip in ("01-setup", "02-zip", "03-editor", "04-games", "05-support"):
+            files.extend((clip + ".mp4", clip + ".vtt", clip[:2] + ".webp"))
+        for name in files:
+            with self.web.get("/assets/" + name) as response:
+                self.assertEqual(response.status_code, 200, name)
+                self.assertGreater(response.content_length, 0)
+                self.assertTrue(response.cache_control.public)
+                self.assertGreater(response.cache_control.max_age, 0)
+                if name.endswith(".vtt"):
+                    self.assertEqual(response.mimetype, "text/vtt")
+        with self.web.get("/assets/01-setup.mp4", headers={"Range": "bytes=0-15"}) as part:
+            self.assertEqual(part.status_code, 206)
+            self.assertEqual(len(part.data), 16)
+        with self.web.get("/main.js") as script:
+            self.assertTrue(script.cache_control.no_cache)
+            cached = self.web.get("/main.js", headers={"If-None-Match": script.headers["ETag"]})
+            with cached:
+                self.assertEqual(cached.status_code, 304)
+        for path in ("/assets/missing.webp", "/assets/film.mp4", "/assets/../index.html", "/test.js"):
+            missing = self.web.get(path)
+            self.assertEqual(missing.status_code, 404)
+            self.assertTrue(missing.cache_control.no_store)
+        for path in ("/reports", "/login", "/api/issues", "/auth/login"):
+            self.assertTrue(self.web.get(path).cache_control.no_store)
+
+    def test_empty_account_cannot_authorize(self):
+        login = self.web.get("/auth/login")
+        state = parse_qs(urlsplit(login.location).query)["state"][0]
+        with patch("issue_service.server.requests.post") as token, patch("issue_service.server.requests.get") as profile:
+            token.return_value.json.return_value = {"access_token": "test-only"}
+            profile.return_value.json.return_value = {"id": OWNER, "login": " "}
+            response = self.web.get("/auth/callback?code=test&state=" + state)
+            self.assertEqual(response.status_code, 502)
+            self.assertEqual(self.web.get("/api/issues").status_code, 401)
 
     def test_resolution_and_read_receipts(self):
         reporter, other = self.desktop(12), self.desktop(13)

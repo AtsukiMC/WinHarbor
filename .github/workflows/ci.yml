@@ -43,6 +43,21 @@ jobs:
           for file in website/*.js; do node --check "$file"; done
           .venv/bin/ruff check --isolated issue_service
           .venv/bin/python -m unittest discover -s issue_service -t . -v
+      - name: Test both site languages, downloads and video controls in Chrome
+        env:
+          WH_PORT: "43281"
+          WH_ORIGIN: http://127.0.0.1:43281
+          WH_DATABASE: ${{ runner.temp }}/reports.sqlite3
+          NODE_PATH: ${{ runner.temp }}/browser/node_modules
+        run: |
+          npm install --no-save --ignore-scripts --prefix "$RUNNER_TEMP/browser" playwright-core@1.66.1
+          .venv/bin/python -m issue_service.server &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          curl --retry-connrefused --retry 4 -fsS "$WH_ORIGIN/api/ready"
+          CHROME=$(command -v google-chrome)
+          export CHROME
+          node website/test.js "$WH_ORIGIN"
       - name: Exercise the desktop dialogs on a private display
         run: |
           make test-report-ui test-presentation

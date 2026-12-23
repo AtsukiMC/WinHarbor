@@ -1,0 +1,84 @@
+// Run against a local instance of issue_service.server. See README.md.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright-core");
+
+async function check(browser, origin) {
+  const failures = [];
+  const page = await browser.newPage({ locale: "en-US", reducedMotion: "reduce" });
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", (error) => failures.push(error.message));
+  page.on("response", (response) => {
+    if (response.status() >= 400) failures.push(response.url());
+  });
+  await page.goto(origin + "/");
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  for (const width of [320, 851, 1440]) {
+    await page.setViewportSize({ width, height: 850 });
+    for (const language of ["ja", "en"]) {
+      await page.click("#language");
+      await page.waitForURL(origin + "/" + language);
+      assert.equal(await page.locator("html").getAttribute("lang"), language);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      await page.click(".hero [data-download]");
+      assert.equal(await page.locator("dialog[open] .packages a").count(), 4);
+      await page.keyboard.press("Escape");
+    }
+  }
+  await page.click("#theme");
+  assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
+  await page.click('[data-show="3"]');
+  await page.waitForURL(origin + "/en#start");
+  await page.locator("#playback").scrollIntoViewIfNeeded();
+  assert.equal(await page.locator("video").evaluate((video) => video.paused), true);
+  await page.click("#playback");
+  for (const step of await page.locator(".steps button").all()) {
+    await step.click();
+    const file = await step.getAttribute("data-file");
+    await page.waitForFunction((file) => {
+      const demo = document.querySelector("#demo");
+      const track = demo.textTracks[0];
+      return demo.currentSrc.endsWith(file + ".mp4") && demo.currentTime > 0 &&
+        !demo.paused && demo.muted && track.mode === "showing" && track.cues?.length > 0;
+    }, file);
+    assert.equal(await step.getAttribute("aria-pressed"), "true");
+    assert.equal(await page.locator(".example p:visible").count(), 1);
+  }
+  await page.click("#playback");
+  await page.waitForFunction(() => document.querySelector("#demo").paused);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await page.locator("#playback").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => !document.querySelector("#demo").paused);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.waitForFunction(() => document.querySelector("#demo").paused);
+  await page.locator("summary").first().click();
+  await page.locator("summary").last().click();
+  assert.equal(await page.locator("details[open]").count(), 1);
+  assert.deepEqual(failures, []);
+
+  const basic = await browser.newPage({ javaScriptEnabled: false });
+  await basic.goto(origin + "/ja");
+  assert.equal(await basic.locator("html").getAttribute("lang"), "ja");
+  const download = basic.locator(".hero [data-download]");
+  assert.ok(await download.isVisible());
+  assert.equal(await download.getAttribute("href"), "https://github.com/AtsukiMC/WinHarbor/releases/latest");
+  await basic.click("#language");
+  await basic.waitForURL(origin + "/en");
+  assert.equal(await basic.locator("html").getAttribute("lang"), "en");
+}
+
+async function run() {
+  const origin = process.argv[2] || "http://127.0.0.1:4173";
+  const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ["--mute-audio"] });
+  try {
+    await check(browser, origin);
+    console.log("WinHarbor site checks passed");
+  } finally {
+    await browser.close();
+  }
+}
+
+run().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

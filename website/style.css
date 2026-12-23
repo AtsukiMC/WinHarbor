@@ -71,25 +71,6 @@ svg {
   background: #fce9d4 url(assets/harbor.webp) calc(var(--harbor-x) * 100%) bottom/cover no-repeat;
   min-height: max(645px, 50.6vw);
 }
-/* Match the bottom-aligned artwork, including its horizontal crop. */
-.harbor-map {
-  position: absolute;
-  inset: 0;
-  container-type: size;
-  pointer-events: none;
-}
-.harbor-map a {
-  --height: var(--harbor-height, max(100cqh, 100cqw * 846 / 1859));
-  --width: calc(var(--height) * 1859 / 846);
-  position: absolute;
-  left: calc((100% - var(--width)) * var(--harbor-x) + var(--width) * 1049 / 1859);
-  bottom: calc(var(--height) * (846 - 355) / 846);
-  transform: translate(-50%, 50%);
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  pointer-events: auto;
-}
 .guide-heading,
 header,
 nav,
@@ -275,12 +256,34 @@ h1 svg {
   letter-spacing: -0.03em;
 }
 .features p,
+.preview p,
 .example p,
 details p,
 dialog p {
   font-size: 15px;
   color: #46515e;
   line-height: 1.85;
+}
+.preview {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 7%;
+  align-items: center;
+  padding: 60px 0 90px;
+  border-top: 1px solid var(--line);
+}
+.preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px -10px #12283f40;
+}
+.preview p {
+  margin-top: 16px;
+}
+.preview .more {
+  margin-top: 22px;
 }
 #start {
   background: #f2f6f9;
@@ -295,6 +298,47 @@ dialog p {
   position: relative;
   border-radius: 18px;
   box-shadow: 0 14px 40px -13px #12283f55;
+}
+#playback {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #101d2fd9;
+  color: white;
+}
+#playback:focus-visible {
+  outline-color: white;
+  box-shadow: 0 0 0 9px #101d2f;
+}
+#playback svg {
+  fill: currentColor;
+  stroke: none;
+  vertical-align: middle;
+}
+#playback.playing .play,
+#playback:not(.playing) .pause {
+  display: none;
+}
+.example small {
+  display: block;
+  margin-top: 8px;
+}
+.compatibility {
+  display: inline-block;
+  font-size: 14px;
+  margin-top: 8px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+/* Without JS, keep the language switch, native media controls and release links usable. */
+html[data-home]:not(.enhanced) :is(#theme, #menu, .steps) {
+  display: none;
+}
+html[data-home]:not(.enhanced) .guide {
+  display: block;
 }
 .beacon {
   display: block;
@@ -719,6 +763,12 @@ small {
   :is(#faq, #reports) {
     padding: 58px 0;
   }
+  .preview {
+    display: flex;
+    flex-direction: column-reverse;
+    gap: 28px;
+    padding: 32px 0 58px;
+  }
   .guide,
   :is(#faq, #reports) {
     display: block;
@@ -874,17 +924,12 @@ small {
   :root {
     scroll-behavior: auto;
   }
-  * {
+  *, *::before, *::after {
     transition: none !important;
     animation: none !important;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  summary::after {
-    transition: none;
-  }
-}
 .preferences,
 .preference {
   display: flex;
@@ -1004,7 +1049,7 @@ small {
   color: #ffda4e;
 }
 [data-theme="dark"]
-  :is(.features p, .example p, details p, dialog p, small, .steps button, .steps button::before) {
+  :is(.features p, .preview p, .example p, details p, dialog p, small, .steps button, .steps button::before) {
   color: #b7c7db;
 }
 [data-theme="dark"] .features svg {

@@ -1,10 +1,10 @@
 # WinHarbor 公式サイト
 
-HTML、CSS、JavaScript のサイトと、同じオリジンで動く報告用の Python サーバーです。静的ファイルだけでは報告一覧やログインは使えません。
+Flask が日本語と英語の HTML を生成し、Waitress が配信します。トップページと旧版向けの報告 API は同じオリジンで動きます。HTML を直接開いたり、静的ファイルだけを配信したりすると、言語別のページやダウンロード先を生成できません。
 
-## ローカルで確認する
+## ローカルで起動する
 
-リポジトリのルートで次のコマンドを実行します。Python 3.12 と SQLite 3.35 以降を使用します。
+リポジトリのルートで実行します。Python 3.12 と SQLite 3.35 以降を使います。公開サイトの認証情報やデータは不要です。
 
 ```sh
 python3 -m venv .venv
@@ -15,33 +15,52 @@ export WH_DATABASE="$PWD/build/inbox.sqlite3"
 .venv/bin/python -m issue_service.server
 ```
 
-http://127.0.0.1:4173/reports にアクセスします。認証設定がない場合は報告を閲覧できません。動画とサムネイルは Git の管理外です。サイト配布用 ZIP の `website/assets/` から MP4 6 本と `01.webp` ～ `05.webp` を同じ場所に配置します。
+[日本語版](http://127.0.0.1:4173/ja) と [英語版](http://127.0.0.1:4173/en) を開いて確認します。ルートの `/` はブラウザーの優先言語から日本語か英語を選び、該当しない場合は英語を表示します。手動で選んだ言語と配色はブラウザーに保存します。URL で指定した言語は保存した設定より優先します。
 
-## 管理者ログインと報告一覧
+## 検証
 
-- [GitHub OAuth App](https://github.com/settings/developers) にサイトの URL と、末尾に `/auth/callback` を付けたコールバック URL を登録します。ローカルと本番で登録を分けます。認証用に公開プロフィールだけを取得します。
-- サーバー起動前に `WH_CLIENT_ID` と `WH_CLIENT_SECRET` をサーバー専用の環境変数として渡してください。秘密情報はサイト、アプリ、リポジトリには入れません。ブラウザーのセッションは最大 24 時間、アプリのセッションは最大 30 日です。GitHub のトークンは永続化しません。
-- トップページの背景にある一番左の鳥を押すと、ログイン画面が開きます。管理者は認証後に `/reports` に移動します。アプリで作成した ZIP や GitHub Issues はここには届きません。旧連携版からの報告と解決通知には引き続き対応しています。
-- 報告は一般公開しません。報告とアカウント ID、投稿日時、解決日時、既読日時を SQLite に保存します。一覧の閲覧と解決操作は GitHub の数値 ID 234357904（@AtsukiMC）の Web セッションだけに許可します。GitHub Issues や手元の ZIP は取り込みません。
-- 本番では `WH_ORIGIN` を公開 HTTPS オリジンに設定し、リバースプロキシから Host を保って 127.0.0.1 の `WH_PORT`（既定 4173）に転送してください。DB は公開ディレクトリの外に永続化し、バックアップと権限を管理します。OAuth コールバックのクエリや認証ヘッダーを記録せず、ログインへのアクセス制限や報告の削除依頼窓口も用意してください。
-- 検証は `.venv/bin/python -m unittest issue_service.test_inbox` と、ビルド後に `sh tools/isolated.sh tests/inbox_ui.py` で行います。いずれも実際の GitHub アカウントや公開データにはアクセスしません。
+```sh
+.venv/bin/python -m unittest discover -s issue_service -t . -v
+for file in website/*.js; do node --check "$file"; done
+```
 
-## 配置と保守
+実際のブラウザーで確認する場合は、ローカルサーバーを起動したまま別の端末で次を実行します。Node.js と H.264 を再生できる Chrome が必要です。
 
-- 公開用には `index.html`、`reports.html`、`style.css`、`main.js`、`issues.js`、`preferences.js`、`assets/` を同じ階層に配置します。MP4 の範囲リクエストに対応した配信環境を推奨します。
-- 新版リリース時には `index.html` のバージョン表示と 4 種類のダウンロード先を GitHub Releases の添付ファイルと照合し、対応環境も更新してください。
-- 動画を差し替えるときは、プレビュー画像も確認します。「紹介動画を見る」を押すと、新しいタブで [YouTube の紹介動画](https://youtu.be/ls6Oj9rqg7U) が開きます。操作例の5本は音声トラックのない MP4 を使い、操作バーを表示せず自動で繰り返し再生します。メインビジュアルはサイト用に生成した帆船のイラストです。
+```sh
+npm install --no-save --prefix build/browser playwright-core@1.66.1
+NODE_PATH=build/browser/node_modules CHROME="$(command -v google-chrome)" \
+  node website/test.js http://127.0.0.1:4173
+```
 
-## 表示設定
+サーバーのテストは一時 DB とテスト用のアカウント情報を使います。ブラウザーのテストでは言語と配色、画面幅、ダウンロード画面、動画の再生と字幕、動きを減らす設定、FAQ、JavaScript 無効時のリンクを確認します。Linux アプリの報告画面はビルド後に `sh tools/isolated.sh tests/inbox_ui.py` で確認できます。
 
-ヘッダーの地球アイコンで日本語と英語を、太陽または月のアイコンでライトとダークを切り替えます。初回はブラウザの優先言語のうち最初に対応する言語（該当なしなら英語）と、端末の配色設定を使います。手動の選択はブラウザ内だけに保存します。動画内の日本語は切り替わりません。
+## 表示と素材
 
-日本語の本文に対応する英訳は `index.html` の `data-en`、操作ラベルの英訳は `data-label` に記載します。
+- トップページの文言は `index.html` の `t("日本語", "English")` で管理します。JavaScript が無効でも言語切り替えと GitHub Releases へのリンクを使えます。
+- 初回起動時の画面には、日本語版の `docs/images/welcome.png` と英語版の `website/assets/welcome-en.png` を使います。背景の帆船はサイト用に生成したイラストです。Manrope のライセンスは [manrope-OFL.txt](assets/manrope-OFL.txt) にあります。
+- メインの紹介動画は [YouTube](https://youtu.be/ls6Oj9rqg7U) で開きます。操作例はリポジトリ内の無音 MP4 5 本とプレビュー用 WebP、英語字幕の WebVTT で構成します。旧版を使ったデモのため、ボタンや表示バージョンが現行版と異なる場合があります。動画を差し替える際には対応するプレビューと字幕も確認してください。
+- 操作例は画面内に入ると再生し、画面外やタブが非表示のときは停止します。端末で動きを減らす設定を使っている場合は再生ボタンを押すまで開始しません。
 
-## 検索エンジン向けの設定
+## 配置と更新
 
-`/robots.txt` と `/sitemap.xml` は報告サーバーが返します。サイトマップにはトップページだけを掲載します。ログイン画面と管理画面には noindex を指定し、存在しないページにはホームへのリンクを表示して HTTP 404 を返します。
+1. GitHub Releases の配布ファイル 4 種類が公開されたことを確認します。ダウンロード先のバージョン番号は同じタグの `winharbor/__init__.py` から読み込みます。
+2. タグから `website/`、`issue_service/`、`docs/images/welcome.png`、`winharbor/__init__.py` をディレクトリ構成ごと配置します。サーバーの依存関係は `issue_service/requirements.txt` から入れます。更新前に DB のバックアップを取り、DB と秘密情報を配信ディレクトリの外に保管してください。
+3. `WH_ORIGIN` はパスを含まない公開 HTTPS オリジンに、`WH_DATABASE` は永続化する SQLite ファイルのパスに設定します。リバースプロキシでは Host を保ち、127.0.0.1 の `WH_PORT`（既定 4173）に転送します。サーバーが設定する Cache-Control と Range を維持してください。公開素材のキャッシュは最長 24 時間です。HTML、認証、報告 API、エラー応答は保存しません。
+4. `/ja` と `/en` の表示、ダウンロード先、`/robots.txt`、`/sitemap.xml` を確認します。管理画面はサイトマップに含めず noindex を指定しています。存在しないページはホームへのリンクと HTTP 404 を返します。
 
-IndexNow の所有権確認には、配信先の `website/indexnow/` に32桁の小文字の16進数をファイル名と本文に使った確認ファイル（拡張子 .txt）を配置します。確認ファイルはサイトごとに管理し、リポジトリには含めません。
+検索エンジン用の所有権確認ファイルがある場合は更新時に引き継いでください。Google と Bing は `website/verification/`、IndexNow は `website/indexnow/` に保存します。IndexNow の確認ファイルには 32 桁の小文字の 16 進数をファイル名と本文に使い、拡張子を .txt にします。これらは Git の管理対象外です。
 
-Google と Bing の所有権確認ファイルは配信先の `website/verification/` に保存します。サイトを更新するときはこのフォルダと `website/indexnow/` を引き継いでください。
+## 管理者ログインと旧版の報告 API
+
+現行のデスクトップアプリは端末内で ZIP を作成します。GitHub Issues への投稿も含め、これらの報告がこのサーバーに自動で届くことはありません。
+
+- 旧連携版の報告だけを `/login` から確認します。認証後に `/reports` が開きます。公開サイト上には管理画面へのリンクを置きません。サーバーは GitHub の数値 ID 234357904（@AtsukiMC）の Web セッションに限り、一覧の閲覧と解決操作を許可します。
+- [GitHub OAuth App](https://github.com/settings/developers) のコールバック URL には `WH_ORIGIN` の末尾に `/auth/callback` を付けた URL を指定します。ローカルと本番の登録を分け、サーバーだけに `WH_CLIENT_ID` と `WH_CLIENT_SECRET` を渡してください。未設定の場合はログインできません。
+- 旧版は `/auth/login` と `/api/exchange` でアプリ用セッションを作成し、`POST /api/issues` で報告を送信します。`/api/mine` は自分の報告と解決状況の確認、`/api/seen` は既読の記録、`/api/logout` はセッションの終了に使います。アプリ用の認証情報では管理者操作はできません。
+- GitHub のトークンは永続化しません。Web セッションの有効期間は最大 24 時間、アプリ用は最大 30 日です。報告内容、アカウント ID、投稿・解決・既読の時刻は SQLite に保存します。運用時はログインの頻度を制限し、OAuth のクエリや認証ヘッダーを記録せず、報告の削除依頼を受け付ける窓口を用意してください。
+
+## 配布素材
+
+WinHarbor のコードにはリポジトリの MIT ライセンスを適用します。Manrope のライセンスはフォントに付属する OFL を参照してください。操作例に映る外部アプリの画面、製品名、商標の権利は各権利者に帰属します。これらの製品の提供元が WinHarbor を推奨しているという意味はありません。
+
+旧連携 API は 3.x の間、既存クライアントとの互換性のために維持します。新規の報告は GitHub Issues を使用してください。廃止する場合は次のメジャー版のリリースノートで移行方法を案内し、保存済みデータは自動削除しません。
