@@ -411,7 +411,7 @@ def create_app(origin, database, client="", secret=""):
     def asset(name):
         if name == "welcome.png":
             return send_from_directory(SITE.parent / "docs/images", name)
-        if not re.fullmatch(r"[a-zA-Z0-9-]+\.(?:png|svg|webp|ttf|txt)|(?:0[1-5]-[a-z]+|file-sets)\.(?:mp4|vtt)", name):
+        if not re.fullmatch(r"[a-zA-Z0-9-]+\.(?:png|svg|webp|ttf|txt)|(?:0[1-5]-[a-z]+|file-sets|folders|running)\.(?:mp4|vtt)", name):
             abort(404)
         return send_from_directory(SITE / "assets", name, conditional=True)
 

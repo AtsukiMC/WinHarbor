@@ -1,8 +1,8 @@
 const menu = document.querySelector("#menu");
 const nav = document.querySelector("#links");
-const guide = document.querySelector("#demo");
-const steps = Array.from(document.querySelectorAll(".steps button"));
-const descriptions = document.querySelectorAll(".example p");
+const guide = document.querySelector(".guide");
+const steps = Array.from(guide.querySelectorAll(".step"));
+const compactGuide = matchMedia("(max-width: 800px)");
 
 function showMenu(open) {
   menu.setAttribute("aria-expanded", String(open));
@@ -52,28 +52,57 @@ function bindDialog(selector, dialog) {
 bindDialog("[data-download]", document.querySelector("#download"));
 bindDialog("[data-preview]", document.querySelector("#screenshot"));
 
-function selectGuide(index) {
-  const button = steps[index];
-  steps.forEach((step, i) => {
-    step.setAttribute("aria-pressed", String(i === index));
-    descriptions[i].hidden = i !== index;
-  });
-  const list = button.parentElement;
-  list.scrollLeft = button.offsetLeft - list.offsetLeft - 12;
-  guide.setAttribute("aria-label", button.textContent.trim());
-  const file = button.dataset.file;
-  const suffix = "?v=" + guide.dataset.revision;
-  guide.poster = "assets/" + file.slice(0, 2) + ".webp" + suffix;
-  const track = guide.querySelector("track");
-  if (track) track.src = "assets/" + file + ".vtt" + suffix;
-  guide.src = "assets/" + file + ".mp4" + suffix;
-  syncPlayback();
+function selectGuide(selected) {
+  for (const button of steps) {
+    const example = document.getElementById(button.getAttribute("aria-controls"));
+    button.setAttribute("aria-expanded", String(button === selected));
+    example.hidden = button !== selected;
+    if (example.hidden) example.querySelector("video").pause();
+  }
 }
-steps.forEach((button, i) => (button.onclick = () => selectGuide(i)));
-document.querySelectorAll("[data-show]").forEach((link) => {
-  link.href = "#start";
-  link.onclick = () => selectGuide(Number(link.dataset.show));
-});
+
+function linkedStep() {
+  return steps.find((button) => button.parentElement.id === location.hash.slice(1));
+}
+
+function setupGuide() {
+  guide.style.setProperty("--steps", steps.length);
+  for (const button of steps) {
+    button.disabled = false;
+    button.onclick = () => {
+      const close = compactGuide.matches && button.getAttribute("aria-expanded") === "true";
+      selectGuide(close ? null : button);
+      if (linkedStep()) history.replaceState(null, "", close ? "#start" : "#" + button.parentElement.id);
+      if (compactGuide.matches && !close) {
+        const bounds = button.parentElement.nextElementSibling.getBoundingClientRect();
+        if (button.getBoundingClientRect().top < 0 || bounds.bottom > innerHeight) {
+          button.scrollIntoView({ block: "start" });
+        }
+      }
+    };
+  }
+  selectGuide(linkedStep() || (compactGuide.matches ? null : steps[0]));
+  compactGuide.addEventListener("change", () => {
+    if (!compactGuide.matches && !guide.querySelector('[aria-expanded="true"]')) selectGuide(steps[0]);
+  });
+  // Desktop anchors point to a row, but its video starts at the top of the list.
+  function followGuideLink() {
+    const button = linkedStep();
+    if (!button) return;
+    selectGuide(button);
+    if (!compactGuide.matches) guide.scrollIntoView({ behavior: "instant" });
+  }
+  window.addEventListener("load", followGuideLink);
+  window.addEventListener("hashchange", followGuideLink);
+  document.querySelectorAll("[data-show]").forEach((link) => {
+    const button = document.getElementById(link.dataset.show).querySelector(".step");
+    link.href = "#start";
+    link.onclick = () => {
+      link.href = compactGuide.matches ? "#" + link.dataset.show : "#start";
+      selectGuide(button);
+    };
+  });
+}
 
 const root = document.documentElement;
 const theme = document.querySelector("#theme");
@@ -114,6 +143,7 @@ preferences.dark.addEventListener("change", refreshTheme);
 refreshTheme();
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+setupGuide();
 const players = Array.from(document.querySelectorAll(".player"), setupPlayer);
 
 function syncPlayback() {
@@ -134,7 +164,7 @@ function setupPlayer(container) {
   }
 
   function sync() {
-    if (!visible || document.hidden || document.querySelector("dialog[open]") || !wantsPlayback) {
+    if (!visible || video.closest("[hidden]") || document.hidden || document.querySelector("dialog[open]") || !wantsPlayback) {
       video.pause();
       return;
     }

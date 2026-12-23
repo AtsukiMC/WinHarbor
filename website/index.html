@@ -11,7 +11,7 @@
 {% set language_hint = t("Switch to English", "日本語に切り替える") %}
 {% set screenshot = t("welcome.png", "welcome-en.png") %}
 {% set screenshot_alt = t("WinHarbor の初回起動画面", "The WinHarbor app on first launch") %}
-{% set demo_revision = "2" %}
+{% set demo_revision = "3" %}
 {% macro player(id, clip, poster, label) -%}
 <div class="player">
   <video
@@ -40,6 +40,18 @@
       <path class="pause" d="M5 4h5v16H5zM14 4h5v16h-5z" />
     </svg>
   </button>
+</div>
+{%- endmacro %}
+{% macro lesson(slug, clip, poster, title, older=false) -%}
+<h3 id="{{ slug }}">
+  <button class="step" disabled aria-controls="{{ slug }}-example" aria-expanded="true">{{ title }}</button>
+</h3>
+<div class="example" id="{{ slug }}-example">
+  {{ player(slug ~ "-demo", clip, poster, title) }}
+  <p>{{ caller() }}</p>
+  {% if older %}
+  <small>{{ t("動画は旧バージョンでの操作例です。", "This demo shows an earlier version in Japanese.") }}</small>
+  {% endif %}
 </div>
 {%- endmacro %}
 <!doctype html>
@@ -166,7 +178,7 @@
 
     <section id="features" class="wrap">
       <div class="features">
-        <a href="{{ guide }}" data-show="0">
+        <a href="{{ guide }}" data-show="setup">
           <svg viewBox="0 0 72 64" aria-hidden="true">
             <rect x="9" y="11" width="54" height="39" rx="6" fill="#bfdaf1" />
             <rect x="5" y="7" width="54" height="39" rx="6" fill="white" />
@@ -179,7 +191,7 @@
             {{ t("ファイルマネージャーから EXE や MSI を開けます。", "Open downloaded EXE and MSI files directly from your file manager.") }}
           </p>
         </a>
-        <a href="{{ guide }}" data-show="2">
+        <a href="{{ guide }}" data-show="editor">
           <svg viewBox="0 0 72 64" aria-hidden="true">
             <path d="M12 9h28l12 12v33H12Z" fill="#c1daef" transform="rotate(-10 32 32)" />
             <path d="M16 6h26l12 12v37H16Z" fill="white" />
@@ -192,7 +204,7 @@
             {{ t("文書や画像、表計算ファイルを Linux に置いたまま、Windows アプリで編集できます。", "Edit documents, images and spreadsheets in Windows apps without moving the originals.") }}
           </p>
         </a>
-        <a href="{{ guide }}" data-show="3">
+        <a href="{{ guide }}" data-show="games">
           <svg viewBox="0 0 72 64" aria-hidden="true">
             <path d="M17 17h40l-3-6H20Z" fill="#ffcd12" />
             <path
@@ -213,7 +225,7 @@
             {{ t("PC 内のゲームも、Steam や Heroic のゲームも同じ画面から起動できます。", "Find and launch games from your PC, Steam and Heroic in one place.") }}
           </p>
         </a>
-        <a href="{{ guide }}" data-show="4">
+        <a href="{{ guide }}" data-show="support">
           <svg viewBox="0 0 72 64" aria-hidden="true">
             <circle cx="38" cy="34" r="20" fill="#c1daef" stroke="none" />
             <circle cx="36" cy="31" r="18" fill="#ffcf18" />
@@ -228,21 +240,6 @@
           </p>
         </a>
       </div>
-    </section>
-    <section id="file-sets" class="preview wrap" aria-labelledby="sets-title">
-      <div>
-        <div class="feature-label">{{ t("ファイルセット", "File sets") }} · {{ t("開発中", "In development") }}</div>
-        <h2 id="sets-title">{{ t("資料をまとめて", "Open a set of files") }}<br />{{ t("ワンクリックで開く", "in one click") }}</h2>
-        <p>{{ t(
-          "撮影プランは PDF ビューアーで、写真は画像ビューアーで、メモはエディターで。",
-          "Open a shoot plan in a PDF reader, a photo in an image viewer and your notes in a text editor."
-        ) }}</p>
-        <p>{{ t(
-          "最大 12 件のファイルに、使いたい Windows アプリをそれぞれ指定して保存します。Linux の既定のアプリは変わりません。",
-          "Choose a Windows app for each file and save up to 12 files per set. Your Linux defaults stay the same."
-        ) }}</p>
-      </div>
-      {{ player("sets-demo", "file-sets", "file-sets", t("ファイルセットを開く", "Open a file set")) }}
     </section>
     <section class="preview wrap" aria-labelledby="preview-title">
       <button type="button" commandfor="screenshot" command="show-modal" data-preview aria-label="{{ t('初回起動画面を拡大', 'Enlarge the first launch screenshot') }}">
@@ -273,49 +270,54 @@
           ></a>
         </div>
         <div class="guide">
-          <div class="steps" role="group" aria-label="{{ t('操作例', 'Demos') }}">
-            <button data-file="01-setup" aria-pressed="true">
-              {{ t("Windows アプリを起動する", "Launch a Windows app") }}
-            </button>
-            <button data-file="02-zip" aria-pressed="false">
-              {{ t("ZIP からアプリを追加する", "Add an app from a ZIP") }}
-            </button>
-            <button data-file="03-editor" aria-pressed="false">
-              {{ t("Linux のファイルを開く", "Open files on Linux") }}
-            </button>
-            <button data-file="04-games" aria-pressed="false">
-              {{ t("ゲームを探して起動する", "Find and launch games") }}
-            </button>
-            <button data-file="05-support" aria-pressed="false">
-              {{ t("更新と問題の報告", "Updates and bug reports") }}
-            </button>
-          </div>
-          <div class="example">
-            {{ player("demo", "01-setup", "01", t("Windows アプリを起動する", "Launch a Windows app")) }}
-            <div aria-live="polite">
-              <p>{{ t(
-                "EXE や MSI を右クリックし、「別のアプリケーションで開く」から WinHarbor を選びます。インストール不要のアプリは「起動」、セットアップ用のファイルは「インストール」を押します。候補にないときは、WinHarbor の「メニューに追加」で「ファイルを開く候補に追加」をオンにします。",
-                "Right-click an EXE or MSI and choose WinHarbor under Open With. Select “Launch” for a standalone app or “Install” for an installer. If WinHarbor is missing from the list, enable “Add to Open With” under “Add to menu”."
-              ) }}</p>
-              <p hidden>{{ t(
-                "ポータブル版の ZIP を WinHarbor にドラッグします。アプリ本体を確認し、「追加して開く」を押すと、自動で展開して一覧に登録します。",
-                "Drag a portable app’s ZIP file into WinHarbor. Check the executable, then choose “Add and open” to extract and register the app."
-              ) }}</p>
-              <p hidden>{{ t(
-                "「メニューに追加」で「Windows アプリで開く」を追加します。PDF、画像、動画などを右クリックし、ファイルに合った Windows アプリを選びます。編集できるアプリで上書き保存すると、Linux 上の元のファイルに反映されます。",
-                "In “Add to menu”, enable “Open with a Windows app”. Right-click a PDF, image or video and choose a Windows app. If the app supports editing, saving in place updates the original file on Linux."
-              ) }}</p>
-              <p hidden>{{ t(
-                "「ゲーム」から PC にあるゲームを追加できます。Steam と Heroic のゲームも検索できます。Epic Games、GOG、Amazon Games のタイトルは Heroic 経由です。映像のレースはイメージです。",
-                "Add local games under Games or search Steam and Heroic. Epic Games, GOG and Amazon Games titles use Heroic. The racing scene is illustrative."
-              ) }}</p>
-              <p hidden>{{ t(
-                "「設定」で更新を確認できます。「問題を報告」ではログや画像を ZIP に保存します。個人情報を除き、必要なファイルだけを GitHub の公開フォームに添付してください。",
-                "Check for updates in Settings. Use “Report a problem” to save logs and images in a local ZIP file. Remove personal information before attaching anything to a public GitHub issue."
-              ) }}</p>
-            </div>
-            <small>{{ t("一部の動画は旧バージョンでの操作例です。", "Videos use Japanese UI. Some show earlier versions.") }}</small>
-          </div>
+          {% call lesson("setup", "01-setup", "01", t("Windows アプリを起動する", "Launch a Windows app"), older=true) %}
+          {{ t(
+            "EXE や MSI を右クリックし、「別のアプリケーションで開く」から WinHarbor を選びます。インストール不要のアプリは「起動」、セットアップ用のファイルは「インストール」を押します。候補にないときは、WinHarbor の「メニューに追加」で「ファイルを開く候補に追加」をオンにします。",
+            "Right-click an EXE or MSI and choose WinHarbor under Open With. Select “Launch” for a standalone app or “Install” for an installer. If WinHarbor is missing from the list, enable “Add to Open With” under “Add to menu”."
+          ) }}
+          {% endcall %}
+          {% call lesson("zip", "02-zip", "02", t("ZIP からアプリを追加する", "Add an app from a ZIP"), older=true) %}
+          {{ t(
+            "ポータブル版の ZIP を WinHarbor にドラッグします。アプリ本体を確認し、「追加して開く」を押すと、自動で展開して一覧に登録します。",
+            "Drag a portable app’s ZIP file into WinHarbor. Check the executable, then choose “Add and open” to extract and register the app."
+          ) }}
+          {% endcall %}
+          {% call lesson("editor", "03-editor", "03", t("Linux のファイルを開く", "Open files on Linux"), older=true) %}
+          {{ t(
+            "「メニューに追加」で「Windows アプリで開く」を追加します。PDF、画像、動画などを右クリックし、ファイルに合った Windows アプリを選びます。編集できるアプリで上書き保存すると、Linux 上の元のファイルに反映されます。",
+            "In “Add to menu”, enable “Open with a Windows app”. Right-click a PDF, image or video and choose a Windows app. If the app supports editing, saving in place updates the original file on Linux."
+          ) }}
+          {% endcall %}
+          {% call lesson("file-sets", "file-sets", "file-sets", t("ファイルセットでまとめて開く", "Open a file set")) %}
+          {{ t(
+            "「ファイルセット」で「セットを作成」を選び、名前を付けます。「ファイルを追加」で資料や写真を選び、それぞれを開く Windows アプリを指定して保存します。次からは「まとめて開く」で最大 12 件を一度に開けます。Linux の既定のアプリは変わりません。",
+            "In File sets, choose “Create set” and name it. Add files, choose a Windows app for each and save. Next time, select “Open all” to open up to 12 files at once. Your Linux defaults stay the same."
+          ) }}
+          {% endcall %}
+          {% call lesson("folders", "folders", "folders", t("フォルダーをドライブにする", "Use a folder as a drive")) %}
+          {{ t(
+            "Windows アプリを閉じてから、「フォルダー」の「フォルダーを追加」で Linux の作業フォルダーを選び、「追加」を押します。Windows アプリからは P: などのドライブとして開けます。ファイルの変更や削除は Linux 側にも反映されます。",
+            "Close your Windows apps. In Folders, choose “Add folder”, select a Linux folder and click “Add”. Open it in a Windows app as a drive such as P:. Edits and deletions affect the original files on Linux."
+          ) }}
+          {% endcall %}
+          {% call lesson("games", "04-games", "04", t("ゲームを探して起動する", "Find and launch games"), older=true) %}
+          {{ t(
+            "「ゲーム」から PC にあるゲームを追加できます。Steam と Heroic のゲームも検索できます。Epic Games、GOG、Amazon Games のタイトルは Heroic 経由です。映像のレースはイメージです。",
+            "Add local games under Games or search Steam and Heroic. Epic Games, GOG and Amazon Games titles use Heroic. The racing scene is illustrative."
+          ) }}
+          {% endcall %}
+          {% call lesson("running", "running", "running", t("アプリを再表示・終了する", "Restore or close an app")) %}
+          {{ t(
+            "「アプリ」で実行中のアプリの「表示」を押すと、最小化したウィンドウが手前に戻ります。閉じるときは「停止」を押します。保存を求められたら、Windows アプリの画面で選んでください。",
+            "In Apps, choose “Show” next to a running app to restore its minimized window. Choose “Stop” to close it. If the app asks to save changes, respond in its window."
+          ) }}
+          {% endcall %}
+          {% call lesson("support", "05-support", "05", t("更新と問題の報告", "Updates and bug reports"), older=true) %}
+          {{ t(
+            "「設定」で更新を確認できます。「問題を報告」ではログや画像を ZIP に保存します。個人情報を除き、必要なファイルだけを GitHub の公開フォームに添付してください。",
+            "Check for updates in Settings. Use “Report a problem” to save logs and images in a local ZIP file. Remove personal information before attaching anything to a public GitHub issue."
+          ) }}
+          {% endcall %}
         </div>
       </div>
     </section>

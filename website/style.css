@@ -272,23 +272,6 @@ dialog p {
   padding: 60px 0 90px;
   border-top: 1px solid var(--line);
 }
-#file-sets {
-  grid-template-columns: 1fr 1.35fr;
-}
-.feature-label {
-  margin-bottom: 12px;
-  font-size: 14px;
-  font-weight: 700;
-}
-.feature-label::before {
-  content: "";
-  display: inline-block;
-  width: 28px;
-  height: 3px;
-  margin-right: 10px;
-  background: var(--gold);
-  vertical-align: middle;
-}
 [data-preview] {
   width: 100%;
   cursor: zoom-in;
@@ -356,7 +339,7 @@ dialog p {
   text-underline-offset: 4px;
 }
 /* Without JS, keep the language switch, native media controls and release links usable. */
-html[data-home]:not(.enhanced) :is(#theme, #menu, .steps) {
+html[data-home]:not(.enhanced) :is(#theme, #menu) {
   display: none;
 }
 html[data-home]:not(.enhanced) .guide {
@@ -375,13 +358,30 @@ h2 {
 .guide {
   display: grid;
   grid-template-columns: 32% 61%;
-  gap: 7%;
+  grid-template-rows: repeat(var(--steps), auto);
+  column-gap: 7%;
   margin: 40px 0 0;
-}
-.steps {
+  scroll-margin-top: 24px;
   counter-reset: steps;
 }
-.steps button {
+.guide h3 {
+  grid-column: 1;
+  margin: 0;
+  scroll-margin-top: 24px;
+}
+.example {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  min-width: 0;
+}
+.step:disabled {
+  cursor: default;
+  margin: 20px 0;
+}
+.step:disabled::after {
+  display: none;
+}
+.step {
   counter-increment: steps;
   display: flex;
   align-items: center;
@@ -393,14 +393,14 @@ h2 {
   font-size: clamp(15px, 1.27vw, 19px);
   color: #536070;
 }
-.steps button::before {
+.step::before {
   content: counter(steps, decimal-leading-zero);
   font-size: 14px;
   font-weight: 750;
   color: #5f7183;
   margin-right: 16px;
 }
-.steps button::after {
+.step::after {
   flex: none;
   content: "";
   width: 9px;
@@ -411,14 +411,14 @@ h2 {
   margin-left: auto;
   opacity: 0.45;
 }
-.steps button[aria-pressed="true"]::before {
+.step[aria-expanded="true"]::before {
   color: var(--ink);
   box-shadow: inset 0 -7px var(--gold);
 }
-.steps button[aria-pressed="true"]::after {
+.step[aria-expanded="true"]::after {
   opacity: 1;
 }
-.steps button:is(:hover, [aria-pressed="true"]) {
+.step:is(:hover, [aria-expanded="true"]) {
   color: var(--ink);
 }
 .player video {
@@ -708,9 +708,9 @@ small {
   }
   .guide {
     grid-template-columns: 37% 59%;
-    gap: 4%;
+    column-gap: 4%;
   }
-  .steps button {
+  .step {
     padding: 15px 0;
   }
   :is(#faq, #reports) {
@@ -808,39 +808,44 @@ small {
     gap: 28px;
     padding: 32px 0 58px;
   }
-  #file-sets {
-    flex-direction: column;
-  }
-  .preview .player {
-    width: 100%;
-  }
   .guide,
   :is(#faq, #reports) {
     display: block;
   }
   .guide {
-    margin-top: 20px;
+    margin-top: 24px;
+    border-top: 1px solid var(--line);
   }
-  .steps {
-    display: flex;
-    gap: 10px;
-    overflow: auto;
-    padding: 5px 2px 20px;
+  .step {
+    min-height: 56px;
+    padding: 15px 4px 15px 0;
+    gap: 12px;
+    line-height: 1.5;
+    letter-spacing: -0.02em;
+    scroll-margin-top: 12px;
   }
-  .steps button {
-    width: auto;
-    flex: none;
-    border: 1px solid #d5dfe5;
-    border-radius: 25px;
-    padding: 10px 16px;
-    font-size: 14px;
+  .step::before {
+    margin-right: 0;
   }
-  .steps button[aria-pressed="true"] {
-    background: #fff;
-    border-color: var(--ink);
+  .step::after {
+    width: 8px;
+    height: 8px;
+    transform: rotate(135deg);
+    transition: transform 180ms ease;
   }
-  .steps button::before,
-  .steps button::after,
+  .step[aria-expanded="true"] {
+    border-bottom-color: transparent;
+  }
+  .step[aria-expanded="true"]::after {
+    transform: rotate(-45deg);
+  }
+  .example {
+    padding: 2px 0 22px;
+    border-bottom: 1px solid var(--line);
+  }
+  .example p {
+    margin-top: 16px;
+  }
   .beacon {
     display: none;
   }
@@ -1094,7 +1099,7 @@ small {
   color: #ffda4e;
 }
 [data-theme="dark"]
-  :is(.features p, .preview p, .example p, details p, dialog p, small, .steps button, .steps button::before) {
+  :is(.features p, .preview p, .example p, details p, dialog p, small, .step, .step::before) {
   color: #b7c7db;
 }
 [data-theme="dark"] .features svg {
@@ -1105,13 +1110,13 @@ small {
 [data-theme="dark"] #download {
   background: #152337;
 }
-[data-theme="dark"] .steps button {
+[data-theme="dark"] .step {
   border-color: #435369;
 }
-[data-theme="dark"] .steps button:is(:hover, [aria-pressed="true"]) {
+[data-theme="dark"] .step:is(:hover, [aria-expanded="true"]) {
   color: white;
 }
-[data-theme="dark"] .steps button[aria-pressed="true"]::before {
+[data-theme="dark"] .step[aria-expanded="true"]::before {
   color: var(--gold);
   box-shadow: none;
 }
@@ -1137,9 +1142,8 @@ small {
   [data-theme="dark"] nav {
     background: #152337;
   }
-  [data-theme="dark"] .steps button[aria-pressed="true"] {
-    background: #283951;
-    border-color: var(--gold);
+  [data-theme="dark"] .step[aria-expanded="true"] {
+    border-color: transparent;
   }
 }
 [data-theme="dark"] .cover {
