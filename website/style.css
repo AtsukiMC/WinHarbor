@@ -66,8 +66,29 @@ svg {
   margin: auto;
 }
 .cover {
-  background: #fce9d4 url(assets/harbor.webp) center bottom/cover no-repeat;
+  position: relative;
+  --harbor-x: 0.50;
+  background: #fce9d4 url(assets/harbor.webp) calc(var(--harbor-x) * 100%) bottom/cover no-repeat;
   min-height: max(645px, 50.6vw);
+}
+/* Match the bottom-aligned artwork, including its horizontal crop. */
+.harbor-map {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+.harbor-map a {
+  --height: var(--harbor-height, max(100cqh, 100cqw * 846 / 1859));
+  --width: calc(var(--height) * 1859 / 846);
+  position: absolute;
+  left: calc((100% - var(--width)) * var(--harbor-x) + var(--width) * 1049 / 1859);
+  bottom: calc(var(--height) * (846 - 355) / 846);
+  transform: translate(-50%, 50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  pointer-events: auto;
 }
 .guide-heading,
 header,
@@ -554,7 +575,7 @@ small {
     width: 89%;
   }
   .cover {
-    background-position: 53% bottom;
+    --harbor-x: 0.53;
   }
   .hero {
     padding-top: 54px;
@@ -571,7 +592,7 @@ small {
 }
 @media (max-width: 980px) {
   .cover {
-    background-position: 55% bottom;
+    --harbor-x: 0.55;
     min-height: 590px;
   }
   .hero {
@@ -666,9 +687,9 @@ small {
     padding: 15px;
   }
   .cover {
-    background-size: auto 83vw;
-    background-position: 79% bottom;
-    position: relative;
+    --harbor-height: 83vw;
+    background-size: auto var(--harbor-height);
+    --harbor-x: 0.79;
     isolation: isolate;
     background-color: #ffebd2;
   }
@@ -777,7 +798,7 @@ small {
     padding-top: 24px;
   }
   .cover {
-    background-position: 76% bottom;
+    --harbor-x: 0.76;
   }
   .gold {
     font-size: 14px;
