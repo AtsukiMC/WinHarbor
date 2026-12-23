@@ -27,7 +27,7 @@ lint:
 	$(SHELLCHECK) tools/*.sh
 
 test: build
-	$(PYTHON) -m unittest discover -s tests -p 'test_*.py' -v
+	WINHARBOR_LANG=ja $(PYTHON) -m unittest discover -s tests -p 'test_*.py' -v
 
 fixtures:
 	sh tools/build-fixtures.sh

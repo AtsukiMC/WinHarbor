@@ -14,6 +14,7 @@ from .document_view import (
     program_heading,
     remember_choice,
 )
+from .i18n import tr
 from .locations import Folders
 from .widgets import (
     Gio,
@@ -57,9 +58,9 @@ class FolderView:
         if not ready:
             app.clear(app.body)
             self.location = None
-            empty = placeholder("フォルダーを表示するには", "初めて Windows アプリを開くと、ここに保存先が表示されます。",
+            empty = placeholder(tr("フォルダーを表示するには"), tr("初めて Windows アプリを開くと、ここに保存先が表示されます。"),
                                 "folder-open-symbolic")
-            empty.set_child(button("今すぐ準備", app.guard(app.workspace.prepare)))
+            empty.set_child(button(tr("今すぐ準備"), app.guard(app.workspace.prepare)))
             app.body.append(empty)
             return
         if self.automatic or self.key not in ready:
@@ -79,12 +80,12 @@ class FolderView:
     def _actions(self, ready):
         app = self.app
         app.clear(app.actions)
-        copy_file = ("ファイルのパスをコピー", "text-x-generic-symbolic", self.choose)
-        copy_folder = ("フォルダーのパスをコピー", "folder-symbolic", lambda: self.choose(folder=True))
+        copy_file = (tr("ファイルのパスをコピー"), "text-x-generic-symbolic", self.choose)
+        copy_folder = (tr("フォルダーのパスをコピー"), "folder-symbolic", lambda: self.choose(folder=True))
         if ready and app.split.get_collapsed():
-            app.action_menu(copy_file, copy_folder, ("更新", "view-refresh-symbolic", app.refresh))
+            app.action_menu(copy_file, copy_folder, (tr("更新"), "view-refresh-symbolic", app.refresh))
             return
-        app.actions.append(button("更新", app.refresh, "view-refresh-symbolic", compact=True))
+        app.actions.append(button(tr("更新"), app.refresh, "view-refresh-symbolic", compact=True))
         if ready:
             for title, symbol, action in (copy_file, copy_folder):
                 app.actions.append(button(title, app.guard(action), symbol))
@@ -92,8 +93,8 @@ class FolderView:
     def _fields(self, ready):
         app = self.app
         if len(ready) > 1:
-            options = {"auto": "自動", **ready}
-            field, selected = choice("保存先", options, "auto" if self.automatic else self.key)
+            options = {"auto": tr("自動"), **ready}
+            field, selected = choice(tr("保存先"), options, "auto" if self.automatic else self.key)
 
             def change(*_):
                 self.automatic = selected() == "auto"
@@ -102,14 +103,14 @@ class FolderView:
                 app.refresh()
 
             field.connect("notify::selected", change)
-            title = "保存先を選ぶ" if self.automatic else f"保存先  ·  {ready[self.key]}"
+            title = tr("保存先を選ぶ") if self.automatic else tr("保存先  ·  {0}", ready[self.key])
             app.body.append(details(listing(field), title=title))
         key = self.key
         previous = self.location.get_text() if self.location else ""
-        location = Gtk.Entry(hexpand=True, placeholder_text=r"Windows のパスを入力（例 C:\Program Files）",
+        location = Gtk.Entry(hexpand=True, placeholder_text=tr(r"Windows のパスを入力（例 C:\Program Files）"),
                              text=previous)
         self.location = location
-        show = button("場所を開く", app.guard(lambda: self.locate(key, location)))
+        show = button(tr("場所を開く"), app.guard(lambda: self.locate(key, location)))
         location.connect("activate", lambda *_: show.emit("clicked") if show.get_sensitive() else None)
         location.connect("changed", lambda *_: show.set_sensitive(bool(location.get_text().strip())))
         show.set_sensitive(bool(previous.strip()))
@@ -133,14 +134,14 @@ class FolderView:
     def _display(self, body, places):
         key = places["environment"]
         shared, private, pinned = listing(), listing(), listing()
-        add = button("フォルダーを追加", self.app.guard(lambda: self._choose_pin(key)),
+        add = button(tr("フォルダーを追加"), self.app.guard(lambda: self._choose_pin(key)),
                      "list-add-symbolic", compact=self.app.split.get_collapsed())
-        body.append(box(text("よく使うフォルダー", "heading", hexpand=True), add, horizontal=True))
+        body.append(box(text(tr("よく使うフォルダー"), "heading", hexpand=True), add, horizontal=True))
         for item in places["items"]:
             view = pinned if "letter" in item else (shared if item["shared"] else private)
-            show = button("フォルダーを開く", self.app.guard(lambda entry=item: self._open(key, entry)),
+            show = button(tr("フォルダーを開く"), self.app.guard(lambda entry=item: self._open(key, entry)),
                           "folder-open-symbolic", compact=True, style="flat")
-            copy = button("Windows のパスをコピー", self.app.guard(lambda entry=item: self._open(key, entry, copy=True)),
+            copy = button(tr("Windows のパスをコピー"), self.app.guard(lambda entry=item: self._open(key, entry, copy=True)),
                           "edit-copy-symbolic", compact=True, style="flat")
             location = item["windows"]
             if item["shared"]:
@@ -151,31 +152,31 @@ class FolderView:
             controls = [show, copy]
             if "letter" in item:
                 if not item["available"]:
-                    location += "（場所が変わったか、接続されていません）"
+                    location += tr("（場所が変わったか、接続されていません）")
                     controls = []
-                controls.append(button("一覧から外す", self.app.guard(lambda saved=item: self._unpin(key, saved)),
+                controls.append(button(tr("一覧から外す"), self.app.guard(lambda saved=item: self._unpin(key, saved)),
                                        "list-remove-symbolic", compact=True, style="flat"))
             view.append(row(item["name"], location, image=ICONS.get(item["id"], "folder-symbolic"),
                             controls=controls))
         if pinned.get_first_child():
             body.append(pinned)
         else:
-            body.append(text("ここにフォルダーをドロップすると、Windows アプリの「開く」や「保存」からも選べます。",
+            body.append(text(tr("ここにフォルダーをドロップすると、Windows アプリの「開く」や「保存」からも選べます。"),
                              "dim-label"))
         if shared.get_first_child():
-            body.append(text("Linux と共通の場所", "heading"))
-            body.append(text("Linux と Windows で同じファイルを編集できます。右のボタンで Windows 用のパスをコピーできます。",
+            body.append(text(tr("Linux と共通の場所"), "heading"))
+            body.append(text(tr("Linux と Windows で同じファイルを編集できます。右のボタンで Windows 用のパスをコピーできます。"),
                              "dim-label"))
             body.append(shared)
         if places["managed"] or places["available"]:
             connect = not places["managed"]
-            label = "表示する" if connect else "解除"
+            label = tr("表示する") if connect else tr("解除")
             action = button(label, self.app.guard(lambda: self.drive(key, connect)))
-            title = "ホームを H ドライブに表示" if connect else "ホームを H ドライブに表示中"
-            body.append(listing(row(title, "Windows アプリの「開く」や「保存」でホームを選べます。",
+            title = tr("ホームを H ドライブに表示") if connect else tr("ホームを H ドライブに表示中")
+            body.append(listing(row(title, tr("Windows アプリの「開く」や「保存」でホームを選べます。"),
                                     controls=(action,), image="drive-harddisk-symbolic")))
         if private.get_first_child():
-            body.append(text("Windows アプリの保存先", "heading", margin_top=6))
+            body.append(text(tr("Windows アプリの保存先"), "heading", margin_top=6))
             body.append(private)
 
     def locate(self, key, field):
@@ -197,7 +198,7 @@ class FolderView:
 
     def reveal_program(self, info):
         if info != inspect_file(info.path):
-            raise Problem("アプリの場所が変わりました。もう一度選択してください。")
+            raise Problem(tr("アプリの場所が変わりました。もう一度選択してください。"))
         self._reveal(Path(info.path))
 
     def _reveal(self, path):
@@ -218,7 +219,7 @@ class FolderView:
 
     def _copy_path(self, value):
         self.app.window.get_clipboard().set(value)
-        self.app.notify("Windows のパスをコピーしました。")
+        self.app.notify(tr("Windows のパスをコピーしました。"))
 
     def choose(self, *, folder=False):
         key = self.key
@@ -230,40 +231,39 @@ class FolderView:
     def pin(self, key, path):
         selected = drives.selection(self.app.store, path)
         name = self.app.store.get("environments", key)["name"]
-        form = self.app.dialogs.form("フォルダーを追加", height=365, width=480)
+        form = self.app.dialogs.form(tr("フォルダーを追加"), height=365, width=480)
         form.append(text(Path(selected["path"]).name, "title-3"), text(selected["path"], selectable=True),
-                    text(f"「{name}」のアプリから、この場所をドライブとして開けます。"
-                         "ファイルは移動しません。変更や削除は Linux 側にも反映されます。"),
-                    text("追加する前に、このフォルダーを使っている Windows アプリを閉じてください。", "dim-label"))
+                    text(tr("「{0}」のアプリから、この場所をドライブとして開けます。ファイルは移動しません。変更や削除は Linux 側にも反映されます。", name)),
+                    text(tr("追加する前に、このフォルダーを使っている Windows アプリを閉じてください。"), "dim-label"))
 
         def done(item):
-            self.app.dialogs.saved(form, f'{item["name"]} を {item["letter"]} ドライブに表示しました')
+            self.app.dialogs.saved(form, tr("{0} を {1} ドライブに表示しました", item['name'], item['letter']))
 
-        form.submit("追加", lambda: task(self.app, form, "フォルダーを追加中…",
+        form.submit(tr("追加"), lambda: task(self.app, form, tr("フォルダーを追加中…"),
                                        lambda _: self.folders.pin(key, selected), done))
         form.present()
 
     def _unpin(self, key, item):
-        form = self.app.dialogs.form("よく使うフォルダーから外す", height=320, width=480)
-        message = (f'{item["letter"]} ドライブへのショートカットを外します。元のファイルは残ります。'
-                   if item["managed"] else "ドライブの設定はそのまま残し、一覧から外します。")
+        form = self.app.dialogs.form(tr("よく使うフォルダーから外す"), height=320, width=480)
+        message = (tr("{0} ドライブへのショートカットを外します。元のファイルは残ります。", item['letter'])
+                   if item["managed"] else tr("ドライブの設定はそのまま残し、一覧から外します。"))
         form.append(text(item["name"], "title-3"), text(item["path"], selectable=True),
-                    text(message), text("一覧から外しても、Windows アプリからのアクセスは制限されません。", "dim-label"))
-        form.submit("外す", lambda: task(
-            self.app, form, "表示を解除中…", lambda _: self.folders.unpin(key, item["letter"], expected=item),
+                    text(message), text(tr("一覧から外しても、Windows アプリからのアクセスは制限されません。"), "dim-label"))
+        form.submit(tr("外す"), lambda: task(
+            self.app, form, tr("表示を解除中…"), lambda _: self.folders.unpin(key, item["letter"], expected=item),
             lambda notice: self.app.dialogs.saved(form, notice)))
         form.present()
 
     def drive(self, key, connect):
-        form = self.app.dialogs.form("ホームを H ドライブに表示" if connect else "H ドライブの表示を解除",
+        form = self.app.dialogs.form(tr("ホームを H ドライブに表示") if connect else tr("H ドライブの表示を解除"),
                                      height=285, width=475)
-        message = ("この環境の Windows アプリからホーム内のファイルを直接読み書きできます。"
-                   "信頼できるアプリにだけ使ってください。"
-                   if connect else "H ドライブへのショートカットだけを外します。ホームのファイルは残ります。"
-                   "解除しても、アプリからホームへのアクセスは制限されません。")
-        form.append(text(message), text("この環境のアプリを閉じてから変更してください。", "dim-label"))
-        form.submit("表示する" if connect else "解除", lambda: task(
-            self.app, form, "表示を変更中…", lambda _: self.folders.home_drive(key, connect=connect),
+        message = (tr("この環境の Windows アプリからホーム内のファイルを直接読み書きできます。"
+                   "信頼できるアプリにだけ使ってください。")
+                   if connect else tr("H ドライブへのショートカットだけを外します。ホームのファイルは残ります。"
+                   "解除しても、アプリからホームへのアクセスは制限されません。"))
+        form.append(text(message), text(tr("この環境のアプリを閉じてから変更してください。"), "dim-label"))
+        form.submit(tr("表示する") if connect else tr("解除"), lambda: task(
+            self.app, form, tr("表示を変更中…"), lambda _: self.folders.home_drive(key, connect=connect),
             lambda message: self.app.dialogs.saved(form, message)))
         form.present()
 
@@ -274,7 +274,7 @@ class FolderView:
         """Let the user identify a moved app. Never launch it from the repair flow."""
         record = self.app.store.get("apps", app["id"])
         if any(app.get(key) != value for key, value in record.items()):
-            raise Problem("アプリの登録が変わりました。もう一度選んでください。")
+            raise Problem(tr("アプリの登録が変わりました。もう一度選んでください。"))
 
         def location(title, path):
             # The directories may be the only difference between two identical names.
@@ -283,26 +283,26 @@ class FolderView:
         def review(path):
             info = inspect_file(path)
             if info.kind != "exe" or diagnostics.installer_file(info.path):
-                raise Problem("インストーラーではなく、アプリ本体の .exe を選んでください。")
-            form = self.app.dialogs.form("アプリの場所を変更", height=445, width=510)
+                raise Problem(tr("インストーラーではなく、アプリ本体の .exe を選んでください。"))
+            form = self.app.dialogs.form(tr("アプリの場所を変更"), height=445, width=510)
             form.append(box(self.app.program_image(info.path, 42), text(record["name"], "title-2"),
                             horizontal=True, gap=14),
-                        location("変更前の場所", record["path"]),
-                        location("新しい場所", info.path),
-                        text("次回は新しい場所から起動します。ファイルは移動も削除もしません。"),
-                        text("起動時の確認を再開します。右クリックの候補、ログイン連携、"
-                             "同じフォルダー内での設定の共有は解除されます。", "dim-label"))
+                        location(tr("変更前の場所"), record["path"]),
+                        location(tr("新しい場所"), info.path),
+                        text(tr("次回は新しい場所から起動します。ファイルは移動も削除もしません。")),
+                        text(tr("起動時の確認を再開します。右クリックの候補、ログイン連携、"
+                             "同じフォルダー内での設定の共有は解除されます。"), "dim-label"))
 
             def save():
-                task(self.app, form, "場所を変更中…", lambda _: self.app.apps.relocate(record, info),
-                     lambda _: self.app.dialogs.saved(form, "アプリの場所を変更しました"))
+                task(self.app, form, tr("場所を変更中…"), lambda _: self.app.apps.relocate(record, info),
+                     lambda _: self.app.dialogs.saved(form, tr("アプリの場所を変更しました")))
 
-            form.submit("変更する", save)
+            form.submit(tr("変更する"), save)
             form.set_focus(form.dismiss)
             form.present()
 
         choose_file(self.app.window, review, initial_folder=Path(record["path"]).parent,
-                    title="Windows アプリを選ぶ")
+                    title=tr("Windows アプリを選ぶ"))
 
     def open_document(self, app, selection, *, original=False):
         """A drop is never permission to execute an unreviewed replacement EXE."""
@@ -312,10 +312,10 @@ class FolderView:
         else:
             record = self.app.store.get("apps", app["id"])
             if any(app.get(key) != value for key, value in record.items()):
-                raise Problem("アプリの登録が変わりました。もう一度選んでください。")
+                raise Problem(tr("アプリの登録が変わりました。もう一度選んでください。"))
             info, title = inspect_file(record["path"]), record["name"]
             if info.path != app["path"] or info.kind != "exe" or self.app.is_installer(app):
-                raise Problem("文書を開くアプリの本体を選んでください。")
+                raise Problem(tr("文書を開くアプリの本体を選んでください。"))
         request = (selection if isinstance(selection, documents.Selection) else
                    documents.Selection.capture(selection, allow_folder=True))
         paths = request.checked_paths()
@@ -325,7 +325,7 @@ class FolderView:
             return
         offer = OpenWithChoice(self.app, record, request)
         height = (330 if len(paths) == 1 else 415) + (130 if offer.widget else 0)
-        form = self.app.dialogs.form("ファイルを開く", height=height, width=495)
+        form = self.app.dialogs.form(tr("ファイルを開く"), height=height, width=495)
         form.append(program_heading(self.app, title, info.path), pending_label(request, installer=False))
 
         if offer.widget:
@@ -359,7 +359,7 @@ class FolderView:
                 def trust(_):
                     return self.app.apps.confirm(record, info, game=bool(record["game"]), fingerprint=digest(info),
                                                  selection=request)
-                task(self.app, form, "アプリを確認中…", trust, start)
+                task(self.app, form, tr("アプリを確認中…"), trust, start)
             elif not record:
                 group = ",".join(offer.groups) if offer.active() else None
                 record = self.app.apps.register(app, file_types=group)
@@ -368,15 +368,15 @@ class FolderView:
                 def register(_):
                     self.app.apps.offer_documents(record, info, offer.previous, offer.groups)
                     return record
-                task(self.app, form, "ファイルを開く候補に追加中…", register, start)
+                task(self.app, form, tr("ファイルを開く候補に追加中…"), register, start)
             else:
                 start(record)
 
         def ready(changed):
             if changed:
-                form.failure(Problem("アプリ本体が変更されています。先に「アプリ」から本体を確認してください。"))
+                form.failure(Problem(tr("アプリ本体が変更されています。先に「アプリ」から本体を確認してください。")))
                 return
-            form.submit("開く", launch)
+            form.submit(tr("開く"), launch)
 
         form.present()
-        task(self.app, form, "アプリを確認中…", lambda _: self.app.jobs.file_changed(record, info), ready)
+        task(self.app, form, tr("アプリを確認中…"), lambda _: self.app.jobs.file_changed(record, info), ready)

@@ -8,13 +8,14 @@ from dataclasses import dataclass
 from pathlib import Path, PureWindowsPath
 
 from .common import Problem, inspect_file, unprivileged
+from .i18n import tr
 from .locations import checked_path
 
 
 def _executable(value):
     path = Path(value).expanduser()
     if not path.is_absolute() or not path.is_file() or not os.access(path, os.X_OK):
-        raise Problem(f"実行できる絶対パスを指定してください: {value}")
+        raise Problem(tr("実行できる絶対パスを指定してください: {0}", value))
     return str(path)
 
 
@@ -57,11 +58,11 @@ def _probe(binary, pattern):
                                 stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, timeout=8, check=False)
     except subprocess.TimeoutExpired as exc:
-        raise Problem(f"バージョンの確認がタイムアウトしました: {binary}") from exc
+        raise Problem(tr("バージョンの確認がタイムアウトしました: {0}", binary)) from exc
     value = result.stdout.decode(errors="replace").strip()
     match = re.search(pattern, value, flags=re.IGNORECASE | re.MULTILINE)
     if result.returncode or not match:
-        raise Problem(f"Wine の確認に失敗しました: {binary}（終了値 {result.returncode}） {value[:240]}")
+        raise Problem(tr("Wine の確認に失敗しました: {0}（終了値 {1}） {2}", binary, result.returncode, value[:240]))
     return match.group(1)
 
 
@@ -77,13 +78,13 @@ class Wine:
         if runtime["id"] == "system":
             loader, server = _system_binaries()
             if not loader or not server:
-                raise Problem("Wine または wineserver が見つかりません。Wine を導入するか、"
-                              "「ランタイム」で使用する Wine を登録してください。")
+                raise Problem(tr("Wine または wineserver が見つかりません。Wine を導入するか、"
+                              "「ランタイム」で使用する Wine を登録してください。"))
         loader, server = _executable(loader), _executable(server)
         version = _probe(loader, r"^wine-([0-9]+(?:\.[0-9]+)+)")
         server_version = _probe(server, r"^wine(?:server)?[ -]([0-9]+(?:\.[0-9]+)+)")
         if server_version != version:
-            raise Problem(f"Wine {version} と wineserver {server_version} の版が一致しません。")
+            raise Problem(tr("Wine {0} と wineserver {1} の版が一致しません。", version, server_version))
         return cls(loader, server, version)
 
     @property
@@ -129,7 +130,7 @@ class WineSession:
             fonts.initialize(self, output)
         detected = self._setup(self._helper("winecfg", "-v"), output, read=True)
         if windows not in detected.decode(errors="replace").splitlines():
-            raise Problem(f"この Wine では {windows} を設定できませんでした。")
+            raise Problem(tr("この Wine では {0} を設定できませんでした。", windows))
         # Wine may not flush the registry files until this server has exited.
         self.wait_server(timeout=120)
 
@@ -140,11 +141,11 @@ class WineSession:
                                     stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT if read else output,
                                     stdout=subprocess.PIPE if read else output, timeout=180)
         except subprocess.TimeoutExpired as exc:
-            raise Problem(f"環境設定がタイムアウトしました: {command[1]}") from exc
+            raise Problem(tr("環境設定がタイムアウトしました: {0}", command[1])) from exc
         if read:
             os.write(output, result.stdout)
         if result.returncode:
-            raise Problem(f"環境設定に失敗しました: {command[1]}（終了値 {result.returncode}）")
+            raise Problem(tr("環境設定に失敗しました: {0}（終了値 {1}）", command[1], result.returncode))
         return result.stdout
 
     def prepare_squirrel(self, output):
@@ -159,10 +160,10 @@ class WineSession:
                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                     stderr=subprocess.PIPE, timeout=timeout)
         except subprocess.TimeoutExpired as exc:
-            raise Problem("この環境はまだ使用中です。アプリを閉じてからやり直してください。") from exc
+            raise Problem(tr("この環境はまだ使用中です。アプリを閉じてからやり直してください。")) from exc
         if result.returncode:
             error = result.stderr.decode(errors="replace")[:300]
-            raise Problem(f"wineserver の終了を確認できません（{result.returncode}）: {error}")
+            raise Problem(tr("wineserver の終了を確認できません（{0}）: {1}", result.returncode, error))
 
     def stop(self):
         try:
@@ -170,7 +171,7 @@ class WineSession:
                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                            stderr=subprocess.PIPE, check=True, timeout=20)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
-            raise Problem(f"この環境を停止できませんでした: {exc}") from exc
+            raise Problem(tr("この環境を停止できませんでした: {0}", exc)) from exc
         self.wait_server(timeout=20)
 
     def _dos_path(self, filename):
@@ -186,7 +187,7 @@ class WineSession:
         loader = Path(self.wine.loader).resolve()
         helper = loader.parent.parent / "lib/wine/x86_64-windows/winepath.exe"
         if loader.parent.name != "bin" or not helper.is_file() or helper.resolve() != helper:
-            raise ValueError("この Wine では短いパス名を取得できません。")
+            raise ValueError(tr("この Wine では短いパス名を取得できません。"))
         result = subprocess.run([*self.wrapper, self.wine.loader, str(helper), mode, value],
                                 env=self.env, cwd=self.prefix, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=20)
@@ -210,18 +211,18 @@ class WineSession:
             if (not short.isascii() or not short.isprintable() or parent.anchor != directory.anchor
                     or len(parent.parts) != len(directory.parts) or str(parent) != short
                     or any(part.endswith((".", " ")) or re.search(r'[:<>"|?*]', part) for part in parent.parts[1:])):
-                raise ValueError("短いパス名を確認できません。")
+                raise ValueError(tr("短いパス名を確認できません。"))
             candidate = str(parent / target.relative_to(directory))
             resolved = self._winepath("-u", candidate)
             if not Path(resolved).is_absolute() or inspect_file(resolved) != info:
-                raise ValueError("短いパス名の参照先が一致しません。")
+                raise ValueError(tr("短いパス名の参照先が一致しません。"))
         except (OSError, ValueError, Problem, subprocess.SubprocessError):
-            print("[WinHarbor] 短いパス名を確認できなかったため、元のパスで起動します。", flush=True)
+            print(tr("[WinHarbor] 短いパス名を確認できなかったため、元のパスで起動します。"), flush=True)
             candidate = info.path
         if inspect_file(info.path) != info:
-            raise Problem("パスの確認中にゲームが変更されました。もう一度選択してください。")
+            raise Problem(tr("パスの確認中にゲームが変更されました。もう一度選択してください。"))
         if candidate != info.path:
-            print("[WinHarbor] ゲームのフォルダーに Wine の短いパス名を使用します。", flush=True)
+            print(tr("[WinHarbor] ゲームのフォルダーに Wine の短いパス名を使用します。"), flush=True)
         return candidate
 
     def command(self, info, args, *, pins=()):
@@ -230,7 +231,7 @@ class WineSession:
             try:
                 target = checked_path(self.prefix, info.path, info.identity, pins)
             except Problem as exc:
-                raise Problem(f"MSI の場所を確認できません。追加したドライブや Z: の設定を確認してください。{exc}") from exc
+                raise Problem(tr("MSI の場所を確認できません。追加したドライブや Z: の設定を確認してください。{0}", exc)) from exc
             return self._helper("msiexec", "/i", target, *args)
         if self.local_dlls:
             from .game_files import executable

@@ -9,6 +9,7 @@ import gi
 
 from .common import Problem, arguments, parse_arguments
 from .desktop import asset
+from .i18n import tr
 
 
 def _gtk():
@@ -93,9 +94,9 @@ def listing(*rows):
     return view
 
 
-def details(*children, title="詳細設定"):
+def details(*children, title=None):
     """Keep optional controls reachable by keyboard without filling the first screen."""
-    control = Gtk.Expander(label=title, expanded=False)
+    control = Gtk.Expander(label=title or tr("詳細設定"), expanded=False)
     content = box(*children, gap=10)
     content.set_margin_top(10)
     control.set_child(content)
@@ -115,16 +116,16 @@ class LaunchOptions:
         self.form = form
         self.fields = []
         self.values = listing()
-        self.raw = entry("起動引数（JSON 配列）", encoded)
-        self.add_button = button("オプションを追加", self.add, "list-add-symbolic")
-        self.mode = button("JSON で編集", lambda: form.invoke(self.switch), style="flat")
-        self.widget = box(text("起動時のオプション", "heading"), self.values,
+        self.raw = entry(tr("起動引数（JSON 配列）"), encoded)
+        self.add_button = button(tr("オプションを追加"), self.add, "list-add-symbolic")
+        self.mode = button(tr("JSON で編集"), lambda: form.invoke(self.switch), style="flat")
+        self.widget = box(text(tr("起動時のオプション"), "heading"), self.values,
                           self.add_button, self.mode, gap=6)
         self._show_fields(parse_arguments(encoded))
 
     def add(self, value=""):
-        field = entry("オプション", value)
-        remove = button("このオプションを削除", lambda: self._remove(field),
+        field = entry(tr("オプション"), value)
+        remove = button(tr("このオプションを削除"), lambda: self._remove(field),
                         "list-remove-symbolic", compact=True, style="flat")
         field.add_suffix(remove)
         self.values.append(field)
@@ -136,7 +137,7 @@ class LaunchOptions:
 
     def _show_fields(self, values):
         self.add_button.set_visible(True)
-        self.mode.set_label("JSON で編集")
+        self.mode.set_label(tr("JSON で編集"))
         for value in values:
             self.add(value)
 
@@ -150,7 +151,7 @@ class LaunchOptions:
             for field in self.fields.copy():
                 self._remove(field)
             self.values.append(self.raw)
-            self.mode.set_label("一つずつ編集")
+            self.mode.set_label(tr("一つずつ編集"))
             self.add_button.set_visible(False)
 
     def read(self):
@@ -162,7 +163,7 @@ class LaunchOptions:
 def choice(title, values, current=None):
     keys = list(values)
     if not keys:
-        raise Problem("選択肢がありません。")
+        raise Problem(tr("選択肢がありません。"))
     control = Adw.ComboRow(title=title, use_markup=False,
                            model=Gtk.StringList.new(list(values.values())))
     control.set_selected(keys.index(current) if current in keys else 0)
@@ -215,7 +216,7 @@ def alert(parent, title, message, *, confirm=None, action=None, destructive=True
         dlg.set_destroy_with_parent(True)
     dlg.set_heading_use_markup(False)
     dlg.set_body_use_markup(False)
-    dlg.add_response("close", "キャンセル" if confirm else "閉じる")
+    dlg.add_response("close", tr("キャンセル") if confirm else tr("閉じる"))
     dlg.set_close_response("close")
     dlg.set_default_response("close")
     if confirm:
@@ -228,7 +229,7 @@ def alert(parent, title, message, *, confirm=None, action=None, destructive=True
 
 
 def error(parent, exc):
-    alert(parent, "操作を完了できませんでした", str(exc))
+    alert(parent, tr("操作を完了できませんでした"), str(exc))
 
 
 @contextmanager
@@ -239,23 +240,23 @@ def report_errors(report):
     except (Problem, OSError, ValueError, sqlite3.Error, GLib.Error) as exc:
         report(exc)
     except Exception as exc:
-        logging.getLogger(__name__).exception("WinHarbor の操作中に予期しないエラーが発生しました")
+        logging.getLogger(__name__).exception(tr("WinHarbor の操作中に予期しないエラーが発生しました"))
         report(exc)
 
 
 def choose_file(parent, action, *, programs=True, folder=False, packages=False, include_documents=False,
                 multiple=False, archives=False, initial_folder=None, title=None, cancelled=None):
-    dialog = Gtk.FileDialog(title=title or ("フォルダーを選択" if folder else "ファイルを開く"))
+    dialog = Gtk.FileDialog(title=title or (tr("フォルダーを選択") if folder else tr("ファイルを開く")))
     if initial_folder and initial_folder.is_dir():
         dialog.set_initial_folder(Gio.File.new_for_path(str(initial_folder)))
     if programs and not folder:
         formats = Gtk.FileFilter()
         if include_documents:
-            formats.set_name("Windows アプリと文書")
+            formats.set_name(tr("Windows アプリと文書"))
         elif archives:
-            formats.set_name("Windows アプリ（EXE、MSI、ZIP など）")
+            formats.set_name(tr("Windows アプリ（EXE、MSI、ZIP など）"))
         else:
-            formats.set_name("Windows アプリとインストーラー")
+            formats.set_name(tr("Windows アプリとインストーラー"))
         formats.add_suffix("exe")
         formats.add_suffix("msi")
         if archives:
@@ -272,7 +273,7 @@ def choose_file(parent, action, *, programs=True, folder=False, packages=False, 
         filters.append(formats)
         if include_documents:
             any_file = Gtk.FileFilter()
-            any_file.set_name("すべてのファイル")
+            any_file.set_name(tr("すべてのファイル"))
             any_file.add_pattern("*")
             filters.append(any_file)
         dialog.set_filters(filters)
@@ -289,13 +290,13 @@ def choose_file(parent, action, *, programs=True, folder=False, packages=False, 
             if multiple:
                 paths = [file.get_path() for file in dialog.open_multiple_finish(result)]
                 if not paths or not all(paths):
-                    raise Problem("このパソコンにあるファイルを選択してください。")
+                    raise Problem(tr("このパソコンにあるファイルを選択してください。"))
                 action(paths)
             else:
                 finish = dialog.select_folder_finish if folder else dialog.open_finish
                 path = finish(result).get_path()
                 if not path:
-                    raise Problem("ローカルファイルを選択してください。")
+                    raise Problem(tr("ローカルファイルを選択してください。"))
                 action(path)
 
     if multiple:
@@ -308,7 +309,7 @@ def choose_file(parent, action, *, programs=True, folder=False, packages=False, 
 
 def file_entry(parent, title, value="", *, programs=True, folder=False):
     field = entry(title, value)
-    field.add_suffix(button("参照", lambda: choose_file(parent, field.set_text,
+    field.add_suffix(button(tr("参照"), lambda: choose_file(parent, field.set_text,
                                                     programs=programs, folder=folder),
                             "folder-open-symbolic", compact=True, style="flat"))
     return field
@@ -322,7 +323,7 @@ class Form(Adw.Window):
                          modal=bool(parent), transient_for=parent, destroy_with_parent=True)
         self.content_box = box(gap=14, margin=20)
         self.header = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
-        self.dismiss = button("閉じる", self.close)
+        self.dismiss = button(tr("閉じる"), self.close)
         self.header.pack_start(self.dismiss)
         self.set_focus(self.dismiss)
         self.header.set_title_widget(Adw.WindowTitle(title=title))
@@ -354,7 +355,7 @@ class Form(Adw.Window):
             self.content_box.append(widget)
 
     def submit(self, title, callback):
-        self.dismiss.set_label("キャンセル")
+        self.dismiss.set_label(tr("キャンセル"))
         self.submit_button = button(title, lambda: self.invoke(callback), style="suggested-action")
         self.header.pack_end(self.submit_button)
         return self.submit_button

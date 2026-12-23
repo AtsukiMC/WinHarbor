@@ -6,6 +6,7 @@ from . import archives, desktop, diagnostics, file_support, portable
 from .common import Problem, file_identity, inspect_file, search_key
 from .document_view import MenuChoice, choose_again, pending_label
 from .file_prompt import LaunchSettings
+from .i18n import tr
 from .start_menu import auxiliary
 from .widgets import (
     Form,
@@ -31,9 +32,9 @@ def _description(item):
     parts = []
     # "Uninstaller" also contains the word "installer".
     if auxiliary(path.name):
-        parts.append("更新・削除などの補助ツールの可能性があります")
+        parts.append(tr("更新・削除などの補助ツールの可能性があります"))
     elif _setup(item.path):
-        parts.append("セットアップ")
+        parts.append(tr("セットアップ"))
     parts.append("64 bit" if item.arch == "x64" else "32 bit")
     if path.parent != Path("."):
         parts.append(str(path.parent))
@@ -42,7 +43,7 @@ def _description(item):
 
 class PortablePrompt(Form):
     def __init__(self, app, path, *, game=False, download=None, pending=None):
-        super().__init__(app, app.window, "ZIP からアプリを追加", width=525, height=665 if pending else 620)
+        super().__init__(app, app.window, tr("ZIP からアプリを追加"), width=525, height=665 if pending else 620)
         self.app = app
         self.path = Path(path)
         self.game = game
@@ -68,23 +69,23 @@ class PortablePrompt(Form):
                 # document, but must never fall back to launching a program.
                 return exc
 
-        task(self.app, self, "ZIP の中身を確認中…", inspect, self._display)
+        task(self.app, self, tr("ZIP の中身を確認中…"), inspect, self._display)
 
     def _document(self):
         self.app.folders.choose_app(self.path)
         self.close()
 
     def _display(self, archive):
-        document = button("ZIP のまま別のアプリで開く…", lambda: self.invoke(self._document), style="flat")
+        document = button(tr("ZIP のまま別のアプリで開く…"), lambda: self.invoke(self._document), style="flat")
         if self.pending:
             document = choose_again(self.app, self, self.pending)
         if isinstance(archive, Problem):
             self.append(text(str(archive), "warning"), document)
             return
         self.archive = archive
-        self.size.set_label(f"展開後 {GLib.format_size(archive.expanded)}")
+        self.size.set_label(tr("展開後 {0}", GLib.format_size(archive.expanded)))
         if not archive.executables:
-            self.append(text("この ZIP には起動できる Windows アプリが見つかりませんでした。"), document)
+            self.append(text(tr("この ZIP には起動できる Windows アプリが見つかりませんでした。")), document)
             return
         self.selection = box()
         self.append(self.selection)
@@ -92,8 +93,8 @@ class PortablePrompt(Form):
         self.note = text("")
         # Keep the download and safety notice above even a long list of programs.
         self.append(self.note, self.options.notice)
-        self.add_only = button("追加のみ", lambda: self.invoke(lambda: self._add(run=False)))
-        self.submit("追加して開く", lambda: self._add(run=True))
+        self.add_only = button(tr("追加のみ"), lambda: self.invoke(lambda: self._add(run=False)))
+        self.submit(tr("追加して開く"), lambda: self._add(run=True))
         if desktop.installed(self.app.store):
             self.menu = MenuChoice(precise=bool(self.pending and self.pending.precise))
         programs = archive.executables
@@ -104,7 +105,7 @@ class PortablePrompt(Form):
             programs = (archive.select(self.download.member),)
             others = [item.path for item in archive.executables if item.path != self.download.member]
             if others:
-                more.extend((text("一緒に展開されるプログラム", "heading"), text("\n".join(others), selectable=True)))
+                more.extend((text(tr("一緒に展開されるプログラム"), "heading"), text("\n".join(others), selectable=True)))
         self._programs(programs)
         if self.menu:
             self.append(self.menu.widget)
@@ -119,7 +120,7 @@ class PortablePrompt(Form):
     def _programs(self, programs):
         multiple = len(programs) > 1
         if multiple:
-            self.append(text("開くファイルを選んでください", "heading"))
+            self.append(text(tr("開くファイルを選んでください"), "heading"))
         else:
             self.member = programs[0].path
         choices = listing()
@@ -141,8 +142,8 @@ class PortablePrompt(Form):
             self.rows[item.path] = option
             choices.append(option)
         if len(programs) > 6:
-            search = Gtk.SearchEntry(placeholder_text="ファイル名やフォルダーで絞り込む")
-            self.empty = text("一致するアプリがありません。", "dim-label", visible=False)
+            search = Gtk.SearchEntry(placeholder_text=tr("ファイル名やフォルダーで絞り込む"))
+            self.empty = text(tr("一致するアプリがありません。"), "dim-label", visible=False)
             self.append(search, self.empty)
             search.connect("changed", self._filter)
         self.append(choices)
@@ -178,21 +179,21 @@ class PortablePrompt(Form):
                 self.selection.append(text(self.pending.title, "heading", selectable=True))
         self.selection.set_visible(bool(self.pending))
         self.title_label.set_label(product.title if product else self.path.name)
-        description = f"展開後 {GLib.format_size(self.archive.expanded)}"
+        description = tr("展開後 {0}", GLib.format_size(self.archive.expanded))
         self.size.set_label(f"{self.path.name}  ·  {description}" if product else description)
         self.submit_button.set_sensitive(bool(self.member))
         self.add_only.set_sensitive(bool(self.member))
-        self.submit_button.set_label("セットアップを開く" if setup and not helper else "追加して開く")
+        self.submit_button.set_label(tr("セットアップを開く") if setup and not helper else tr("追加して開く"))
         self.note.remove_css_class("warning")
         if not self.member:
-            self.note.set_label("ZIP は自動で展開します。アプリ名を目印に、本体のファイルを選んでください。")
+            self.note.set_label(tr("ZIP は自動で展開します。アプリ名を目印に、本体のファイルを選んでください。"))
         elif helper:
-            self.note.set_label("更新や削除に使うプログラムかもしれません。アプリ本体を開く場合は選び直してください。")
+            self.note.set_label(tr("更新や削除に使うプログラムかもしれません。アプリ本体を開く場合は選び直してください。"))
             self.note.add_css_class("warning")
         elif setup:
-            self.note.set_label("ZIP を展開してセットアップを開始します。完了後にアプリ本体を選べます。")
+            self.note.set_label(tr("ZIP を展開してセットアップを開始します。完了後にアプリ本体を選べます。"))
         else:
-            self.note.set_label("ZIP は自動で展開します。次回は元の ZIP がなくても「アプリ」から開けます。")
+            self.note.set_label(tr("ZIP は自動で展開します。次回は元の ZIP がなくても「アプリ」から開けます。"))
         if self.menu:
             self.menu.widget.set_visible(bool(self.member) and not setup)
             group = product.types[0] if product else None
@@ -205,10 +206,10 @@ class PortablePrompt(Form):
 
     def _add(self, *, run):
         if not self.member or not self.rows[self.member].get_visible():
-            raise Problem("表示されているアプリから選び直してください。")
+            raise Problem(tr("表示されているアプリから選び直してください。"))
         member = self.archive.select(self.member).path
         if self.download and self.download.member != member:
-            raise Problem("選んだアプリと ZIP の内容が一致しません。")
+            raise Problem(tr("選んだアプリと ZIP の内容が一致しません。"))
         if self.pending and run:
             self.pending.checked_paths()
         target, game, install = self.options.prepare(run=run)
@@ -220,9 +221,9 @@ class PortablePrompt(Form):
                 try:
                     identity = file_identity(self.archive.path.lstat())
                 except OSError as exc:
-                    raise Problem("ZIP を確認できません。保存場所を確認してください。") from exc
+                    raise Problem(tr("ZIP を確認できません。保存場所を確認してください。")) from exc
                 if identity != self.archive.identity:
-                    raise Problem("確認中に ZIP が変更されました。もう一度選択してください。")
+                    raise Problem(tr("確認中に ZIP が変更されました。もう一度選択してください。"))
                 install(progress)
                 if self.pending and run:
                     self.pending.checked_paths()
@@ -231,7 +232,7 @@ class PortablePrompt(Form):
                                   file_types=file_types, progress=progress)
             info = inspect_file(record["path"])
             if self.pending and run and self.app.jobs.file_changed(record, info):
-                raise Problem("アプリ本体が変更されました。先にアプリ一覧で確認してください。")
+                raise Problem(tr("アプリ本体が変更されました。先にアプリ一覧で確認してください。"))
             return record, info
 
         def complete(result):
@@ -240,7 +241,7 @@ class PortablePrompt(Form):
             if run:
                 self.app.dialogs.run_app(record, expected=info, pending=self.pending)
             else:
-                self.app.notify(f'{record["name"]} を追加しました')
+                self.app.notify(tr("{0} を追加しました", record['name']))
             self.close()
 
-        task(self.app, self, "アプリを準備中…", work, complete)
+        task(self.app, self, tr("アプリを準備中…"), work, complete)

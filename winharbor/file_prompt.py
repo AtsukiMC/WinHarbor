@@ -11,6 +11,7 @@ from .document_view import (
     program_heading,
     remember_choice,
 )
+from .i18n import tr
 from .jobs import WARNING
 from .widgets import (
     Form,
@@ -27,10 +28,10 @@ from .workspace import amount, available, task, wine_help
 
 
 def game_switch(store, enabled):
-    detail = "Wine 11 以上の 64 bit 環境が必要です。"
+    detail = tr("Wine 11 以上の 64 bit 環境が必要です。")
     if not components.installed(store, "directx"):
-        detail += f"追加で {amount('directx')} を取得します。"
-    return toggle("ゲーム用 DirectX", enabled, detail)
+        detail += tr("追加で {0} を取得します。", amount('directx'))
+    return toggle(tr("ゲーム用 DirectX"), enabled, detail)
 
 
 def prepare_graphics(app, target, progress):
@@ -105,21 +106,21 @@ class LaunchSettings:
             shared = path and any(a["folder"] and path.is_relative_to(a["folder"]) for a in self.app.apps.list())
             if not shared:
                 current = "separate"
-        options = {"auto": "Windows（初回に自動作成）"} if default["mode"] == "auto" else {}
+        options = {"auto": tr("Windows（初回に自動作成）")} if default["mode"] == "auto" else {}
         for item in self.app.envs.list():
-            suffix = " ・ 標準" if item["id"] == default.get("id") else ""
+            suffix = tr(" ・ 標準") if item["id"] == default.get("id") else ""
             options[item["id"]] = item["name"] + suffix
-        options["separate"] = "専用の環境を新しく作成"
-        selector, selected = choice("実行環境", options, current)
+        options["separate"] = tr("専用の環境を新しく作成")
+        selector, selected = choice(tr("実行環境"), options, current)
         selector.set_sensitive(not self.registered and not managed)
         return selector, selected
 
     def _wine_option(self, game):
         if self.local_wine or not available("wine"):
             return None
-        detail = ("保存済みの Wine 11 をそのまま使います。" if self.cached_wine else
-                  f"{components.wine_provider()} から {amount('wine')} を取得し、今後作る環境で使用します。")
-        return toggle("新しい環境で Wine 11 を使用", game or not self.has_wine, detail)
+        detail = (tr("保存済みの Wine 11 をそのまま使います。") if self.cached_wine else
+                  tr("{0} から {1} を取得し、今後作る環境で使用します。", components.wine_provider(), amount('wine')))
+        return toggle(tr("新しい環境で Wine 11 を使用"), game or not self.has_wine, detail)
 
     def _toggle_directx(self, *_):
         if self.wine and self.directx.get_active():
@@ -131,14 +132,14 @@ class LaunchSettings:
 
     def _wine_help(self):
         if self.wine:
-            return "起動には Wine が必要です。「詳細設定」で Wine 11 の使用をオンにしてください。"
+            return tr("起動には Wine が必要です。「詳細設定」で Wine 11 の使用をオンにしてください。")
         return wine_help()
 
     def _update_summary(self, *_):
         target = self.target()
         message = {
-            "auto": "初回の準備には数分かかることがあります。",
-            "separate": "ほかのアプリの設定を変えず、このアプリ専用の環境を作ります。",
+            "auto": tr("初回の準備には数分かかることがあります。"),
+            "separate": tr("ほかのアプリの設定を変えず、このアプリ専用の環境を作ります。"),
         }.get(target, "")
         creating_environment = target in ("auto", "separate")
         if self.wine:
@@ -152,12 +153,12 @@ class LaunchSettings:
         self.preparation.set_visible(bool(message))
         parts = []
         if self.needs_wine() and not self.cached_wine:
-            parts.append(f"{components.wine_provider()} の Wine 11（{amount('wine')}）")
+            parts.append(tr("{0} の Wine 11（{1}）", components.wine_provider(), amount('wine')))
         if self.needs_directx and self.directx.get_active():
-            parts.append(f"ゲーム用 DirectX（{amount('directx')}）")
-        notice = "と".join(parts) + "をダウンロードします。" if parts else ""
+            parts.append(tr("ゲーム用 DirectX（{0}）", amount('directx')))
+        notice = tr("{0}をダウンロードします。", tr("と").join(parts)) if parts else ""
         if self.needs_wine() and self.cached_wine:
-            notice += (" " if notice else "") + "保存済みの Wine 11 を使います。"
+            notice += (" " if notice else "") + tr("保存済みの Wine 11 を使います。")
         self.downloads.set_label(notice)
         self.downloads.set_visible(bool(notice))
 
@@ -166,14 +167,14 @@ class FilePrompt(Form):
     def __init__(self, app, info, *, game, installer, changed=False, pending=None):
         env, registered = app.apps.suggest(info)
         if registered and pending and not installer:
-            raise Problem("アプリの登録が変わりました。もう一度選んでください。")
+            raise Problem(tr("アプリの登録が変わりました。もう一度選んでください。"))
         offer_menu = not registered and not installer and desktop.installed(app.store)
         group = pending.groups if pending else file_support.recommendation(info.path, app.type_hints)
         manual = bool(pending and pending.precise)
         height = 335 if installer else 410 + (75 if offer_menu else 0) + (80 if group and offer_menu else 0)
         if pending:
             height += 95
-        super().__init__(app, app.window, "Windows アプリを開く", height=height)
+        super().__init__(app, app.window, tr("Windows アプリを開く"), height=height)
         self.app = app
         self.info = info
         self.registered = registered
@@ -182,20 +183,20 @@ class FilePrompt(Form):
 
         self.append(program_heading(app, Path(info.path).name, info.path))
         if changed:
-            self.append(text("ファイルの内容が変わりました。開く前に配布元を確認してください。", "warning"))
+            self.append(text(tr("ファイルの内容が変わりました。開く前に配布元を確認してください。"), "warning"))
         if pending:
             self.append(pending_label(pending, installer=installer))
         elif installer:
-            target = "ゲーム" if game else "アプリ"
-            self.append(text(f"インストール後に{target}本体を選んで一覧に追加できます。"))
+            target = tr("ゲーム") if game else tr("アプリ")
+            self.append(text(tr("インストール後に{0}本体を選んで一覧に追加できます。", target)))
         elif not registered:
-            self.append(text("次回も使うので、このファイルは元の場所に残してください。"))
+            self.append(text(tr("次回も使うので、このファイルは元の場所に残してください。")))
 
         self.options = LaunchSettings(app, env, game=game, info=info, registered=registered)
         self.append(self.options.notice)
         self.menu = MenuChoice(group, precise=manual) if offer_menu else None
         self.trust = (remember_choice() if manual and not installer else
-                      toggle("次回からこのファイルの確認を省略", False, "ファイルの内容が変わると再確認します。"))
+                      toggle(tr("次回からこのファイルの確認を省略"), False, tr("ファイルの内容が変わると再確認します。")))
         if self.menu and manual:
             self.append(self.menu.widget)
         if not installer:
@@ -205,26 +206,26 @@ class FilePrompt(Form):
         more = [self.options.widget, text(info.detail, "dim-label", "caption")]
         if installer:
             # A one-off setup rarely needs permission to run again without confirmation.
-            self.trust.set_subtitle("このインストーラーの内容が変わると、もう一度確認します。")
+            self.trust.set_subtitle(tr("このインストーラーの内容が変わると、もう一度確認します。"))
             more.append(listing(self.trust))
         if registered:
-            more.append(text(f'登録済み  ·  {registered["name"]}', "dim-label"))
+            more.append(text(tr("登録済み  ·  {0}", registered['name']), "dim-label"))
         elif app.window and not (game and info.kind == "msi"):
-            add = button("登録のみ", lambda: self.invoke(lambda: self._confirm(run=False)))
+            add = button(tr("登録のみ"), lambda: self.invoke(lambda: self._confirm(run=False)))
             more.append(add)
         more.append(app.installers.pc_button(self, info.path))
         self.append(details(*more))
         if manual:
             self.append(choose_again(app, self, pending))
-        title = "インストール" if installer else "追加して開く" if pending else "起動"
+        title = tr("インストール") if installer else tr("追加して開く") if pending else tr("起動")
         self.submit(title, lambda: self._confirm(run=True))
         if manual and not installer:
-            self.submit_button.set_label("開く")
+            self.submit_button.set_label(tr("開く"))
             if self.menu:
                 self.menu.files.connect("notify::active", self._registration_label)
 
     def _registration_label(self, control, _):
-        self.submit_button.set_label("追加して開く" if control.get_active() else "開く")
+        self.submit_button.set_label(tr("追加して開く") if control.get_active() else tr("開く"))
 
     def _confirm(self, *, run):
         # Snapshot all widget values before moving work off the GTK thread.
@@ -244,13 +245,13 @@ class FilePrompt(Form):
             self._save(target, fingerprint, game=game, run=run, menu=menu, file_types=file_types)
 
         if remember or install:
-            task(app, self, "ファイルを確認中…", prepare, save)
+            task(app, self, tr("ファイルを確認中…"), prepare, save)
         else:
             save("")
 
     def _check_files(self, run):
         if self.info != inspect_file(self.info.path):
-            raise Problem("ファイルが変更されました。もう一度選択してください。")
+            raise Problem(tr("ファイルが変更されました。もう一度選択してください。"))
         if self.pending and run:
             self.pending.checked_paths()
 
@@ -270,4 +271,4 @@ class FilePrompt(Form):
             self.app.dialogs.launch_record(self, record, info, installer=self.installer, game=game,
                                            desktop=True, pending=self.pending)
         else:
-            self.app.dialogs.saved(self, "アプリを登録しました")
+            self.app.dialogs.saved(self, tr("アプリを登録しました"))

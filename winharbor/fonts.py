@@ -11,11 +11,12 @@ from xml.sax.saxutils import escape
 
 from . import components
 from .common import Problem, private_dir
+from .i18n import tr
 from .inventory import _decode
 
 ALIAS_VERSION = 1
 SCALES = (100, 125, 150, 175, 200)
-RENDERING = {"auto": "Linux の設定に合わせる", "lcd": "滑らかに表示（RGB）", "gray": "色にじみを抑える"}
+RENDERING = {"auto": tr("Linux の設定に合わせる"), "lcd": tr("滑らかに表示（RGB）"), "gray": tr("色にじみを抑える")}
 DESKTOP = r"Control Panel\Desktop"
 FALLBACKS = r"Software\Wine\Fonts\Replacements"
 NOTEPAD = r"Software\Microsoft\Notepad"

@@ -11,3 +11,4 @@ dist/
 .env
 .env.local
 /CHANGED_FILES*.txt
+/winharbor/locale/**/*.mo

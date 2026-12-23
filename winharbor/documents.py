@@ -5,17 +5,18 @@ from pathlib import Path
 from string import ascii_lowercase, ascii_uppercase
 
 from .common import Problem
+from .i18n import tr
 from .locations import document, valid_component
 
 # Keep file types explicit. Never register a generic opener for programs,
 # shell commands, shortcuts, URL schemes, or arbitrary binary files.
 TYPES = {
-    "text": ("テキストと Markdown", {
+    "text": (tr("テキストと Markdown"), {
         "text/plain": (".txt", ".log"),
         "text/markdown": (".md", ".markdown"),
     }),
     "pdf": ("PDF", {"application/pdf": (".pdf",)}),
-    "image": ("画像", {
+    "image": (tr("画像"), {
         "image/jpeg": (".jpg", ".jpeg"),
         "image/png": (".png",),
         "image/webp": (".webp",),
@@ -23,30 +24,30 @@ TYPES = {
         "image/gif": (".gif",),
         "image/tiff": (".tif", ".tiff"),
     }),
-    "word": ("ワープロ文書", {
+    "word": (tr("ワープロ文書"), {
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document": (".docx",),
         "application/vnd.oasis.opendocument.text": (".odt",),
         "application/msword": (".doc",),
         "application/rtf": (".rtf",),
     }),
-    "sheet": ("表計算と CSV", {
+    "sheet": (tr("表計算と CSV"), {
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": (".xlsx",),
         "application/vnd.oasis.opendocument.spreadsheet": (".ods",),
         "application/vnd.ms-excel": (".xls",),
         "text/csv": (".csv",),
     }),
-    "slides": ("プレゼンテーション", {
+    "slides": (tr("プレゼンテーション"), {
         "application/vnd.openxmlformats-officedocument.presentationml.presentation": (".pptx",),
         "application/vnd.oasis.opendocument.presentation": (".odp",),
     }),
-    "data": ("データと設定ファイル", {
+    "data": (tr("データと設定ファイル"), {
         "application/json": (".json",),
         "application/xml": (".xml",),
         "application/yaml": (".yaml", ".yml"),
         "application/toml": (".toml",),
         "text/tab-separated-values": (".tsv",),
     }),
-    "source": ("ソースコード", {
+    "source": (tr("ソースコード"), {
         "text/x-csrc": (".c",),
         "text/x-chdr": (".h",),
         "text/x-c++src": (".cpp", ".cxx", ".cc"),
@@ -56,7 +57,7 @@ TYPES = {
         "text/x-go": (".go",),
         "text/css": (".css",),
     }),
-    "art": ("イラストとデザイン", {
+    "art": (tr("イラストとデザイン"), {
         "image/svg+xml": (".svg",),
         "image/vnd.adobe.photoshop": (".psd",),
         "image/x-xcf": (".xcf",),
@@ -64,14 +65,14 @@ TYPES = {
         "application/x-krita": (".kra",),
         "image/vnd.microsoft.icon": (".ico",),
     }),
-    "books": ("電子書籍とコミック", {
+    "books": (tr("電子書籍とコミック"), {
         "application/epub+zip": (".epub",),
         "application/vnd.comicbook+zip": (".cbz",),
         "application/vnd.comicbook-rar": (".cbr",),
         "application/x-mobipocket-ebook": (".mobi",),
         "image/vnd.djvu": (".djvu", ".djv"),
     }),
-    "archives": ("圧縮ファイル", {
+    "archives": (tr("圧縮ファイル"), {
         "application/zip": (".zip",),
         "application/x-7z-compressed": (".7z",),
         "application/vnd.rar": (".rar",),
@@ -85,7 +86,7 @@ TYPES = {
         "application/x-bzip-compressed-tar": (".tar.bz2",),
         "application/x-bzip2-compressed-tar": (".tar.bz2",),
     }),
-    "music": ("音楽と音声", {
+    "music": (tr("音楽と音声"), {
         "audio/mpeg": (".mp3",),
         "audio/flac": (".flac",),
         "audio/x-wav": (".wav",),
@@ -95,7 +96,7 @@ TYPES = {
         "audio/mp4": (".m4a",),
         "audio/aac": (".aac",),
     }),
-    "video": ("動画", {
+    "video": (tr("動画"), {
         "video/mp4": (".mp4", ".m4v"),
         "video/webm": (".webm",),
         "video/x-matroska": (".mkv",),
@@ -108,7 +109,7 @@ TYPES = {
 }
 GROUPS = {suffix: group for group, (_, types) in TYPES.items()
           for extensions in types.values() for suffix in extensions}
-OPTIONS = {"none": "追加しない", **{key: title for key, (title, _) in TYPES.items()}}
+OPTIONS = {"none": tr("追加しない"), **{key: title for key, (title, _) in TYPES.items()}}
 
 
 # Opening a document first grants a narrower permission than selecting a
@@ -183,10 +184,10 @@ def groups(value):
     if value == "none":
         return ()
     if not isinstance(value, str) or len(value) > 1024:
-        raise Problem("ファイルの種類を選択してください。")
+        raise Problem(tr("ファイルの種類を選択してください。"))
     keys = value.split(",")
     if any(key not in TYPES and key not in EXACT_TYPES for key in keys) or len(set(keys)) != len(keys):
-        raise Problem("ファイルの種類が不正か、重複しています。")
+        raise Problem(tr("ファイルの種類が不正か、重複しています。"))
     selected = [key for key in TYPES if key in keys]
     for ext in EXACT_TYPES:
         if ext in keys and not covers(selected, ext):
@@ -197,7 +198,7 @@ def groups(value):
 def mime_types(group):
     selected = groups(group)
     if not selected:
-        raise Problem("メニューに表示するファイルの種類を選択してください。")
+        raise Problem(tr("メニューに表示するファイルの種類を選択してください。"))
     mimes = dict.fromkeys(mime for key in selected
                           for mime in (TYPES[key][1] if key in TYPES else EXACT_TYPES[key]))
     return "".join(mime + ";" for mime in mimes)
@@ -207,7 +208,7 @@ def paths(selection):
     if isinstance(selection, (str, Path)):
         return (selection,)
     if not isinstance(selection, (list, tuple)) or not 1 <= len(selection) <= 64:
-        raise Problem("ファイルは一度に 1～64 件まで選択できます。")
+        raise Problem(tr("ファイルは一度に 1～64 件まで選択できます。"))
     return tuple(selection)
 
 
@@ -241,9 +242,9 @@ class Selection:
             # Validate the visible directories once the app's drive is known.
             if (extension(source) in BLOCKED or extension(target) in BLOCKED or not target.is_file()
                     or not valid_component(target.name) or not str(target).replace("　", " ").isprintable()):
-                raise Problem("文書、画像などのファイルを選んでください。実行ファイルやフォルダーは指定できません。")
+                raise Problem(tr("文書、画像などのファイルを選んでください。実行ファイルやフォルダーは指定できません。"))
             if extension(source) != extension(target):
-                raise Problem("リンク先とファイルの種類が違います。元のファイルを選んでください。")
+                raise Problem(tr("リンク先とファイルの種類が違います。元のファイルを選んでください。"))
             files.append(item)
         return cls(tuple(files), precise)
 
@@ -252,14 +253,14 @@ class Selection:
         """Recheck the shortcut's scope before looking up an application to launch."""
         allowed = groups(group)
         if not allowed:
-            raise Problem("このアプリにファイルを渡す設定が解除されています。")
+            raise Problem(tr("このアプリにファイルを渡す設定が解除されています。"))
         files = paths(selection)
         if not multiple and len(files) != 1:
-            raise Problem("このアプリにはファイルを 1 件ずつ渡してください。")
+            raise Problem(tr("このアプリにはファイルを 1 件ずつ渡してください。"))
         result = cls.capture(files, precise=True)
         if not all(covers(allowed, ext) for ext in result.extensions):
             names = "、".join(type_title(key) for key in allowed)
-            raise Problem(f"このアプリには「{names}」のファイルを指定してください。")
+            raise Problem(tr("このアプリには「{0}」のファイルを指定してください。", names))
         return result
 
     def by_format(self):
@@ -282,12 +283,12 @@ class Selection:
     @property
     def title(self):
         if len(self.files) > 1:
-            return f"{len(self.files)} 件のファイル"
+            return tr("{0} 件のファイル", len(self.files))
         path = Path(self.files[0]["path"])
         return path.name or str(path)
 
     def checked_paths(self):
         selected = [item["path"] for item in self.files]
         if any(document(path) != item for path, item in zip(selected, self.files)):
-            raise Problem("選択したファイルが変わりました。もう一度選択してください。")
+            raise Problem(tr("選択したファイルが変わりました。もう一度選択してください。"))
         return selected

@@ -11,6 +11,7 @@ from urllib.parse import quote, unquote, urlsplit
 from . import components, diagnostics, heroic, line_setup, pc, steam_runtime
 from .apps import Applications
 from .common import Problem, identifier, label, unprivileged, xdg
+from .i18n import tr
 from .wine import _host
 from .xbox import START, STORE, Xbox
 
@@ -25,7 +26,7 @@ SITES = {
 }
 CLAUDE = Path("/usr/bin/claude-desktop")
 FLATPAK_STEAM = steam_runtime.STEAM_ID
-STEAM_FIRST_RUN = "初回起動時に Steam 本体を取得します。Steam が更新やクラッシュ報告のために通信することがあります。"
+STEAM_FIRST_RUN = tr("初回起動時に Steam 本体を取得します。Steam が更新やクラッシュ報告のために通信することがあります。")
 
 
 def _run(command):

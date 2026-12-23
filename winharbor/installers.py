@@ -19,6 +19,7 @@ from . import (
 from .apps import Program, compatible, discovered_name, setup_matches
 from .common import Problem, inspect_file
 from .document_view import MenuChoice
+from .i18n import tr
 from .jobs import WARNING
 from .widgets import (
     Adw,
@@ -57,7 +58,7 @@ class Installers:
         if kind == "xbox-game":
             self.app.library.store_game(info)
             return
-        form = self.dialogs.form("インストール方法", height=385, width=525)
+        form = self.dialogs.form(tr("インストール方法"), height=385, width=525)
         form.append(text(Path(info.path).name, "title-2"))
 
         def move(callback):
@@ -65,11 +66,11 @@ class Installers:
             form.close()
 
         def site(key):
-            task(self.app, form, "開いています…", lambda _: games.site(key), lambda _: form.close())
+            task(self.app, form, tr("開いています…"), lambda _: games.site(key), lambda _: form.close())
 
         def action(title, detail, callback):
             return row(title, detail, controls=(button(
-                "選択", lambda: form.invoke(callback), "go-next-symbolic", compact=True, style="flat"),))
+                tr("選択"), lambda: form.invoke(callback), "go-next-symbolic", compact=True, style="flat"),))
 
         options, alternatives = listing(), listing()
         if kind == "claude":
@@ -77,80 +78,81 @@ class Installers:
             local = list(packages.local_claude(self.store))
             cached = self.app.jobs.cached_claude(info.path)
             if existing:
-                form.append(text("Windows 版 Claude は追加済みです。もう一度インストールする必要はありません。"))
+                form.append(text(tr("Windows 版 Claude は追加済みです。もう一度インストールする必要はありません。")))
             elif local:
-                form.append(text("Windows 版 Claude が残っています。内容を照合して一覧に戻せます。"))
+                form.append(text(tr("Windows 版 Claude が残っています。内容を照合して一覧に戻せます。")))
             elif cached:
-                form.append(text("ダウンロード済みの Claude が見つかりました。署名と内容を確認して追加できます。"))
+                form.append(text(tr("ダウンロード済みの Claude が見つかりました。署名と内容を確認して追加できます。")))
             else:
-                form.append(text("公式の Windows 版を直接取得して署名を確認します。"
-                                 "セットアップで署名エラーが出た場合も試せます。"))
+                form.append(text(tr("公式の Windows 版を直接取得して署名を確認します。"
+                                 "セットアップで署名エラーが出た場合も試せます。")))
             for app in existing:
-                options.append(action("登録済みの Windows 版を開く", f'{app["name"]}  ·  {app["env_name"]}',
+                options.append(action(tr("登録済みの Windows 版を開く"), f'{app["name"]}  ·  {app["env_name"]}',
                                       lambda item=app: move(lambda: self.open_claude(item))))
             for env in local:
-                options.append(action("Windows 版を一覧に戻して開く", env["name"],
+                options.append(action(tr("Windows 版を一覧に戻して開く"), env["name"],
                                       lambda key=env["id"]: self.restore_claude(form, key)))
             if cached:
                 target = alternatives if existing or local else options
-                target.append(action("保存済みの Windows 版を使う", "ファイルの再ダウンロードは不要です",
+                target.append(action(tr("保存済みの Windows 版を使う"), tr("ファイルの再ダウンロードは不要です"),
                                      lambda: move(lambda: self.package(cached, claude=True))))
             target = alternatives if existing or cached or local else options
-            target.append(action("Windows 版を取得", "Claude 19.9903.1  ·  334.1 MB",
+            target.append(action(tr("Windows 版を取得"), "Claude 19.9903.1  ·  334.1 MB",
                                  lambda: move(lambda: self.package(None, claude=True))))
             native = os.access(games.CLAUDE, os.X_OK)
-            alternatives.append(action("Linux 版を開く" if native else "Linux 版の配布ページ",
+            alternatives.append(action(tr("Linux 版を開く") if native else tr("Linux 版の配布ページ"),
                                        "Claude Desktop" if native else "claude.com",
                                        lambda: site("claude-native" if native else "claude")))
-            alternatives.append(action("ブラウザーで使う", "claude.ai", lambda: site("claude-web")))
+            alternatives.append(action(tr("ブラウザーで使う"), "claude.ai", lambda: site("claude-web")))
         elif kind == "steam":
-            form.append(text("Windows 用ゲームは Linux 版 Steam の Proton で動作するものがあります。"
-                             "対応状況はゲームごとに異なります。"))
+            form.append(text(tr("Windows 用ゲームは Linux 版 Steam の Proton で動作するものがあります。"
+                             "対応状況はゲームごとに異なります。")))
             clients = games.steam_clients(self.store)
             if clients:
-                detail = games.STEAM_FIRST_RUN if games.steam_first_run(clients) else "Linux 版"
-                options.append(action("Steam を開く", detail, lambda: move(lambda: self.app.library.launch("steam"))))
+                detail = games.STEAM_FIRST_RUN if games.steam_first_run(clients) else tr("Linux 版")
+                options.append(action(tr("Steam を開く"), detail, lambda: move(lambda: self.app.library.launch("steam"))))
             else:
-                options.append(action("Steam を準備", "この PC で使える Linux 版を確認",
+                options.append(action(tr("Steam を準備"), tr("この PC で使える Linux 版を確認"),
                                       lambda: move(lambda: self.app.library.launch("steam"))))
-            options.append(action("Steam の配布ページ", "store.steampowered.com", lambda: site("steam")))
+            options.append(action(tr("Steam の配布ページ"), "store.steampowered.com", lambda: site("steam")))
         elif kind == "xbox":
-            form.append(text("単体のゲームや Steam 版は Windows を用意せずに遊べる場合があります。"
-                             "Xbox PC アプリや Game Pass の認証には Windows が必要です。"))
-            options.append(action("この PC のゲームを探す", "単体のゲーム、Steam、Heroic",
+            form.append(text(tr("単体のゲームや Steam 版は Windows を用意せずに遊べる場合があります。"
+                             "Xbox PC アプリや Game Pass の認証には Windows が必要です。")))
+            options.append(action(tr("この PC のゲームを探す"), tr("単体のゲーム、Steam、Heroic"),
                                   lambda: move(self.app.library.find_local)))
-            options.append(action("このファイルを Windows に渡す", "読み取り専用の CD にコピー",
+            options.append(action(tr("このファイルを Windows に渡す"), tr("読み取り専用の CD にコピー"),
                                   lambda: move(lambda: self.app.workspace.machine(info.path))))
-            options.append(action("Xbox を Windows で開く", "未導入なら Microsoft Store を開きます",
+            options.append(action(tr("Xbox を Windows で開く"), tr("未導入なら Microsoft Store を開きます"),
                                   lambda: move(lambda: self.app.workspace.machine(xbox=Xbox()))))
-            alternatives.append(action("Xbox PC アプリの要件", "xbox.com", lambda: site("xbox-pc")))
+            alternatives.append(action(tr("Xbox PC アプリの要件"), "xbox.com", lambda: site("xbox-pc")))
         else:
-            form.append(text("MSIX を使う可能性があります。署名付きの Win32 パッケージがあれば直接確認できます。"
-                             "Store や UWP の登録には Windows が必要です。"))
-            options.append(action("別のファイルを開く", "MSIX / AppX / EXE / MSI", lambda: choose_file(
+            form.append(text(tr("MSIX を使う可能性があります。署名付きの Win32 パッケージがあれば直接確認できます。"
+                             "Store や UWP の登録には Windows が必要です。")))
+            options.append(action(tr("別のファイルを開く"), "MSIX / AppX / EXE / MSI", lambda: choose_file(
                 form, lambda path: move(lambda: self.dialogs.open_path(path)), packages=True)))
-        original = button("元のセットアップを Wine で開く", lambda: form.invoke(
+        original = button(tr("元のセットアップを Wine で開く"), lambda: form.invoke(
             lambda: move(lambda: self.dialogs.open_file(info, installer=True))))
         alternatives.set_visible(alternatives.get_first_child() is not None)
         pc = [] if kind == "xbox" else [self.pc_button(form, info.path)]
-        form.append(options, details(alternatives, original, *pc, title="ほかの方法"))
+        form.append(options, details(alternatives, original, *pc, title=tr("ほかの方法")))
         form.present()
 
-    def line_problem(self, retry=None, *, action="Windows 版をそのまま試す"):
-        form = self.dialogs.form("Windows 版 LINE", width=485, height=435)
-        form.append(text("LINE の安全性チェックで停止します", "title-2"),
-                    text("ログインをやり直しても、同じ版を入れ直しても解決しません。"
-                         "Windows の機能を提供する Wine 側のファイルに署名がないためです。"))
+    def line_problem(self, retry=None, *, action=None):
+        action = action or tr("Windows 版をそのまま試す")
+        form = self.dialogs.form(tr("Windows 版 LINE"), width=485, height=435)
+        form.append(text(tr("LINE の安全性チェックで停止します"), "title-2"),
+                    text(tr("ログインをやり直しても、同じ版を入れ直しても解決しません。"
+                         "Windows の機能を提供する Wine 側のファイルに署名がないためです。")))
 
         def site(key):
-            task(self.app, form, "開いています…", lambda _: games.site(key), lambda _: form.busy(""))
+            task(self.app, form, tr("開いています…"), lambda _: games.site(key), lambda _: form.busy(""))
 
         if line_setup.chrome_available():
-            form.append(text("Chrome 版は 2027 年 1 月 26 日に提供終了予定です。"
-                             "それまでは Chrome ウェブストアで公式の拡張機能を確認できます。"),
-                        button("Chrome 版の配布ページを開く", lambda: form.invoke(lambda: site("line-chrome")),
+            form.append(text(tr("Chrome 版は 2027 年 1 月 26 日に提供終了予定です。"
+                             "それまでは Chrome ウェブストアで公式の拡張機能を確認できます。")),
+                        button(tr("Chrome 版の配布ページを開く"), lambda: form.invoke(lambda: site("line-chrome")),
                                "web-browser-symbolic"))
-        form.append(button("LINE 公式の対応状況を見る", lambda: form.invoke(lambda: site("line-help")),
+        form.append(button(tr("LINE 公式の対応状況を見る"), lambda: form.invoke(lambda: site("line-help")),
                            "help-browser-symbolic", style="flat"))
         extra = [text(line_setup.CLIENT_HINT, "dim-label", selectable=True, can_focus=False)]
         if retry:
@@ -158,32 +160,31 @@ class Installers:
                 retry()
                 form.close()
             extra.append(button(action, lambda: form.invoke(proceed)))
-        form.append(details(*extra, title="技術情報とほかの操作" if retry else "技術情報"))
+        form.append(details(*extra, title=tr("技術情報とほかの操作") if retry else tr("技術情報")))
         form.present()
 
     def line_setup(self, env, *, original=None):
-        form = self.dialogs.form("Windows 版 LINE", height=405, width=480)
+        form = self.dialogs.form(tr("Windows 版 LINE"), height=405, width=480)
         cached = line_setup.cache_folder(self.store)
-        source = ("保存済みのファイルをもう一度確認します。" if cached else
-                  f"LINE 公式から本体入りのセットアップ（{line_setup.FULL.size / 1e6:.1f} MB）を取得します。")
-        form.append(text("LINE のセットアップ", "title-2"), text(source),
-                    text("LINE の画面で言語を選び、利用規約をご確認ください。"),
-                    text(f"この版（{line_setup.VERSION}）は WinHarbor で用意した Wine 11 で、"
-                         "インストール後に署名の確認で止まります。", "warning"))
+        source = (tr("保存済みのファイルをもう一度確認します。") if cached else
+                  tr("LINE 公式から本体入りのセットアップ（{0:.1f} MB）を取得します。", line_setup.FULL.size / 1000000.0))
+        form.append(text(tr("LINE のセットアップ"), "title-2"), text(source),
+                    text(tr("LINE の画面で言語を選び、利用規約をご確認ください。")),
+                    text(tr("この版（{0}）は WinHarbor で用意した Wine 11 で、インストール後に署名の確認で止まります。", line_setup.VERSION), "warning"))
         options = {item["id"]: item["name"] for item in self.app.envs.list() if item["arch"] == "win64"}
         if self.app.envs.defaults()["mode"] == "auto":
-            options["auto"] = "Windows（新規）"
-        options["separate"] = "LINE 用の環境を新しく作成"
+            options["auto"] = tr("Windows（新規）")
+        options["separate"] = tr("LINE 用の環境を新しく作成")
         current = "auto" if not env and "auto" in options else "separate"
         if env and env["id"] in options:
             current = env["id"]
-        field, selected = choice("インストール先", options, current)
-        form.append(details(listing(field), title="インストール先を変更"))
+        field, selected = choice(tr("インストール先"), options, current)
+        form.append(details(listing(field), title=tr("インストール先を変更")))
         needs_wine = not components.registered_wine(self.store) and not system_available()
         cached_wine = components.installed(self.store, "wine")
         if needs_wine:
-            message = ("保存済みの Wine 11 を確認して再登録します。" if cached_wine else
-                       f"新しい環境用に {components.wine_provider()} の Wine 11（{amount('wine')}）も取得します。")
+            message = (tr("保存済みの Wine 11 を確認して再登録します。") if cached_wine else
+                       tr("新しい環境用に {0} の Wine 11（{1}）も取得します。", components.wine_provider(), amount('wine')))
             notice = text(message if available("wine") else wine_help())
             def update(*_):
                 notice.set_visible(selected() in ("auto", "separate"))
@@ -196,14 +197,14 @@ class Installers:
                 self.dialogs.open_file(original, installer=True)
                 form.close()
             form.append(details(text(original.path, "caption", selectable=True),
-                                button("元のファイルを開く", lambda: form.invoke(other)), title="ほかの方法"))
+                                button(tr("元のファイルを開く"), lambda: form.invoke(other)), title=tr("ほかの方法")))
 
         def install():
             target = selected()
             environment = None if target in ("auto", "separate") else target
             if needs_wine and not environment:
                 components.check_platform("wine")
-            form.dismiss.set_label("閉じる")
+            form.dismiss.set_label(tr("閉じる"))
 
             def prepare(progress):
                 # If the cached copy disappears, do not turn "open" into an
@@ -217,23 +218,23 @@ class Installers:
                 job = line_setup.start(self.app.jobs, info, environment=environment, separate=target == "separate")
                 self.dialogs.watch(form, job, installer=True)
 
-            task(self.app, form, "準備中…", prepare, launch)
+            task(self.app, form, tr("準備中…"), prepare, launch)
 
-        form.submit("セットアップを開く" if cached else "取得して開く", install)
+        form.submit(tr("セットアップを開く") if cached else tr("取得して開く"), install)
         form.present()
 
     def discord_setup(self, info):
-        form = self.dialogs.form("Windows 版 Discord", width=530, height=478)
+        form = self.dialogs.form(tr("Windows 版 Discord"), width=530, height=478)
         existing = discord.registered(self.store)
         if existing:
-            form.append(text("Discord は追加済みです", "title-2"),
-                        text("再インストールせずに、アプリ一覧の Discord を開けます。"))
+            form.append(text(tr("Discord は追加済みです"), "title-2"),
+                        text(tr("再インストールせずに、アプリ一覧の Discord を開けます。")))
 
             def launch():
                 self.dialogs.run_app(existing)
                 form.close()
 
-            form.submit("Discord を開く", launch)
+            form.submit(tr("Discord を開く"), launch)
             form.present()
             return
 
@@ -241,11 +242,11 @@ class Installers:
             self.dialogs.open_file(info, installer=True)
             form.close()
 
-        form.append(text("Discord を追加", "title-2"),
-                    text("ほかのアプリに影響しないよう、Discord 専用の環境を作ります。"
-                         "初めて開くときは Discord の更新に数分かかることがあります。"))
+        form.append(text(tr("Discord を追加"), "title-2"),
+                    text(tr("ほかのアプリに影響しないよう、Discord 専用の環境を作ります。"
+                         "初めて開くときは Discord の更新に数分かかることがあります。")))
         more = details(text(info.path, "caption", selectable=True),
-                       button("元のセットアップを Wine で開く", lambda: form.invoke(original)), title="ほかの方法")
+                       button(tr("元のセットアップを Wine で開く"), lambda: form.invoke(original)), title=tr("ほかの方法"))
         form.append(more)
         form.present()
 
@@ -254,32 +255,32 @@ class Installers:
             self.app.clear(form.content_box)
             form.header.remove(form.submit_button)
             form.submit_button = None
-            form.append(text("Discord を追加しました", "title-2"))
+            form.append(text(tr("Discord を追加しました"), "title-2"))
             self.dialogs.launch_record(form, record, inspect_file(record["path"]))
 
         def confirm(plan):
             form.content_box.remove(more)
             downloads = [f"{components.CATALOG[key].title}（{amount(key)}）" for key in plan.downloads]
             downloads.append("Wine Mono（85.5 MB）")
-            message = f"確認済みの Discord {plan.release.version} と一致しました。" if plan.release else (
-                "動作未確認の版です。通信して Discord Inc. の署名を確認します。")
+            message = tr("確認済みの Discord {0} と一致しました。", plan.release.version) if plan.release else (
+                tr("動作未確認の版です。通信して Discord Inc. の署名を確認します。"))
             form.append(text(message))
             updates = None
             if plan.release and plan.release.version in discord_updates.CATALOG:
-                updates = toggle("初回更新をまとめて準備する", True, discord_updates.description(plan.release.version))
+                updates = toggle(tr("初回更新をまとめて準備する"), True, discord_updates.description(plan.release.version))
                 form.append(listing(updates))
-            form.append(text("必要に応じて " + "、".join(downloads) + " を取得します。"),
+            form.append(text(tr("必要に応じて {0} を取得します。", tr("、").join(downloads))),
                         text(WARNING, "caption", "dim-label"), more)
 
             def add():
-                form.dismiss.set_label("閉じる")
+                form.dismiss.set_label(tr("閉じる"))
                 prepare = updates is not None and updates.get_active()
-                task(self.app, form, "確認中…", lambda report: discord.install(
+                task(self.app, form, tr("確認中…"), lambda report: discord.install(
                     self.store, plan, with_updates=prepare, progress=report), launch)
 
-            form.submit("追加して開く", add)
+            form.submit(tr("追加して開く"), add)
 
-        task(self.app, form, "ファイルを確認中…", lambda _: discord.plan(self.store, info), confirm)
+        task(self.app, form, tr("ファイルを確認中…"), lambda _: discord.plan(self.store, info), confirm)
 
     def open_claude(self, app):
         state = desktop.claude_links(self.store)
@@ -295,24 +296,24 @@ class Installers:
             self.app.refresh()
             self.dialogs.run_app(app)
             form.close()
-        task(self.app, form, "Windows 版 Claude を確認中…", lambda _: restore(self.store, env), ready)
+        task(self.app, form, tr("Windows 版 Claude を確認中…"), lambda _: restore(self.store, env), ready)
 
     def pc_button(self, form, path):
         def show():
             self.app.workspace.machine(path)
             form.close()
-        return button("Windows 仮想 PC に渡す…", lambda: form.invoke(show), style="flat")
+        return button(tr("Windows 仮想 PC に渡す…"), lambda: form.invoke(show), style="flat")
 
     def package(self, path, *, claude=False):
         if path is not None and Path(path).suffix.lower() in (".appxbundle", ".msixbundle"):
-            form = self.dialogs.form("Windows パッケージ", height=360, width=500)
+            form = self.dialogs.form(tr("Windows パッケージ"), height=360, width=500)
             form.append(text(Path(path).name, "title-2", selectable=True),
-                        text("複数のパッケージをまとめたバンドルは、Windows 上でインストールしてください。"
-                             "仮想 PC に渡す場合は、Windows 側で配布元と署名を確認してから開いてください。"),
+                        text(tr("複数のパッケージをまとめたバンドルは、Windows 上でインストールしてください。"
+                             "仮想 PC に渡す場合は、Windows 側で配布元と署名を確認してから開いてください。")),
                         self.pc_button(form, str(path)))
             form.present()
             return
-        form = self.dialogs.form("Windows アプリを追加", height=505, width=525)
+        form = self.dialogs.form(tr("Windows アプリを追加"), height=505, width=525)
         form.present()
         if path is None:
             form.invoke(lambda: self._confirm(form, None))
@@ -322,40 +323,40 @@ class Installers:
 
         def previewed(package):
             if claude and not package.claude:
-                raise Problem("保存済みのパッケージが Claude と一致しません。")
+                raise Problem(tr("保存済みのパッケージが Claude と一致しません。"))
             form.content_box.remove(handoff)
             self._confirm(form, package)
             form.append(handoff)
 
-        task(self.app, form, "パッケージの種類を確認中…", lambda _: packages.preview(path), previewed)
+        task(self.app, form, tr("パッケージの種類を確認中…"), lambda _: packages.preview(path), previewed)
 
     def _confirm(self, form, package):
         download = package is None
         claude = download or package.claude
         if download:
             form.append(text("Claude for Windows", "title-2"),
-                        text("19.9903.1  ·  x64  ·  downloads.claude.ai から 334.1 MB を取得します。"))
+                        text(tr("19.9903.1  ·  x64  ·  downloads.claude.ai から 334.1 MB を取得します。")))
         else:
             form.append(text(package.name, "title-2", selectable=True),
-                        text(f"{package.version}  ·  {package.arch}  ·  署名は追加時に検証します"),
+                        text(tr("{0}  ·  {1}  ·  署名は追加時に検証します", package.version, package.arch)),
                         text(package.path, "caption", "dim-label", selectable=True))
         defaults = self.app.envs.defaults()
         options = {}
         if defaults["mode"] == "auto":
-            options["auto"] = "Windows（新規）"
+            options["auto"] = tr("Windows（新規）")
         for env in self.app.envs.list():
             if env["arch"] == "win64" or not (download or package.arch == "x64"):
-                options[env["id"]] = env["name"] + ("  ·  標準" if env["id"] == defaults.get("id") else "")
+                options[env["id"]] = env["name"] + (tr("  ·  標準") if env["id"] == defaults.get("id") else "")
         if not options:
-            raise Problem("実行環境の画面で 64 bit の環境を作成してから選択してください。")
-        field, selected = choice("追加先", options, defaults.get("id"))
+            raise Problem(tr("実行環境の画面で 64 bit の環境を作成してから選択してください。"))
+        field, selected = choice(tr("追加先"), options, defaults.get("id"))
         controls = listing(field)
         use_wine = None
         cached_wine = components.installed(self.store, "wine")
         if "auto" in options and available("wine") and not components.registered_wine(self.store):
-            use_wine = toggle("新しい環境に Wine 11 を使う", True,
-                              "保存済みの Wine 11 を確認して再登録します。" if cached_wine else
-                              f"{components.wine_provider()} から Wine 11 を取得します（{amount('wine')}）。")
+            use_wine = toggle(tr("新しい環境に Wine 11 を使う"), True,
+                              tr("保存済みの Wine 11 を確認して再登録します。") if cached_wine else
+                              tr("{0} から Wine 11 を取得します（{1}）。", components.wine_provider(), amount('wine')))
             field.connect("notify::selected", lambda *_: use_wine.set_visible(selected() == "auto"))
             controls.append(use_wine)
         needs_signatures = not components.installed(self.store, "signatures")
@@ -364,13 +365,13 @@ class Installers:
         def update_downloads(*_):
             parts = []
             if needs_signatures:
-                parts.append(f"署名の確認用に osslsigncode（{amount('signatures')}）")
+                parts.append(tr("署名の確認用に osslsigncode（{0}）", amount('signatures')))
             wine = use_wine and selected() == "auto" and use_wine.get_active()
             if wine and not cached_wine:
-                parts.append(f"アプリの起動用に {components.wine_provider()} の Wine 11（{amount('wine')}）")
-            notice = "、".join(parts) + "を取得します。" if parts else ""
+                parts.append(tr("アプリの起動用に {0} の Wine 11（{1}）", components.wine_provider(), amount('wine')))
+            notice = tr("{0}を取得します。", tr("、").join(parts)) if parts else ""
             if wine and cached_wine:
-                notice += "保存済みの Wine 11 を再登録します。"
+                notice += tr("保存済みの Wine 11 を再登録します。")
             downloads.set_label(notice)
             downloads.set_visible(bool(notice))
 
@@ -378,11 +379,11 @@ class Installers:
             use_wine.connect("notify::active", update_downloads)
             field.connect("notify::selected", update_downloads)
         update_downloads()
-        form.append(downloads, text("署名と内容を確認してからアプリ一覧に追加します。"
-                                    "証明書が有効か確認するために通信します。"))
+        form.append(downloads, text(tr("署名と内容を確認してからアプリ一覧に追加します。"
+                                    "証明書が有効か確認するために通信します。")))
         if claude or package.services:
-            note = ("Cowork や自動更新など、Windows サービスが必要な機能は利用できない場合があります。"
-                    if claude else "Windows サービスは登録されません。")
+            note = (tr("Cowork や自動更新など、Windows サービスが必要な機能は利用できない場合があります。")
+                    if claude else tr("Windows サービスは登録されません。"))
             form.append(text(note, "dim-label"))
         form.append(text(WARNING, "caption", "dim-label"), details(controls))
 
@@ -390,7 +391,7 @@ class Installers:
             target = selected()
             with_wine = target == "auto" and use_wine and use_wine.get_active()
             if target == "auto" and not with_wine and not system_available() and not components.registered_wine(self.store):
-                raise Problem("詳細設定で Wine 11 の使用をオンにしてください。" if use_wine else wine_help())
+                raise Problem(tr("詳細設定で Wine 11 の使用をオンにしてください。") if use_wine else wine_help())
 
             def work(progress):
                 if needs_signatures:
@@ -401,26 +402,26 @@ class Installers:
                 if download:
                     return packages.install_claude(self.store, environment=env, progress=progress)
                 return packages.import_package(self.store, package, environment=env, progress=progress)
-            task(self.app, form, "準備中…", work, lambda result: self._installed(form, result))
-        form.submit("取得して追加" if download else "検証して追加", add)
+            task(self.app, form, tr("準備中…"), work, lambda result: self._installed(form, result))
+        form.submit(tr("取得して追加") if download else tr("検証して追加"), add)
 
     def _installed(self, form, result):
         self.app.clear(form.content_box)
         form.header.remove(form.submit_button)
-        summary = "追加しました" if result["added"] else "登録済みの内容と一致しました"
-        form.append(text(f'{result["name"]} を{summary}' if result["added"] else summary, "title-2"),
-                    text(f'署名と内容を確認しました  ·  {result["version"]}'))
+        summary = tr("追加しました") if result["added"] else tr("登録済みの内容と一致しました")
+        form.append(text(tr("{0} を{1}", result['name'], summary) if result["added"] else summary, "title-2"),
+                    text(tr("署名と内容を確認しました  ·  {0}", result['version'])))
         app = self.store.get("apps", result["id"])
         if packages.is_claude(self.store, app):
-            links = button("ログイン設定", lambda: form.invoke(lambda: self.app.preferences.claude(form, app)))
-            form.append(listing(row("Claude のログイン", "ブラウザーから Windows 版に戻る", controls=(links,))))
+            links = button(tr("ログイン設定"), lambda: form.invoke(lambda: self.app.preferences.claude(form, app)))
+            form.append(listing(row(tr("Claude のログイン"), tr("ブラウザーから Windows 版に戻る"), controls=(links,))))
         form.append(text(WARNING, "dim-label"),
-                    details(text("署名者", "heading"), text(result["publisher"], selectable=True),
+                    details(text(tr("署名者"), "heading"), text(result["publisher"], selectable=True),
                             text("SHA-256", "heading"), text(result["sha256"], selectable=True),
-                            text("起動先", "heading"), text(result["path"], selectable=True), title="確認した内容"))
+                            text(tr("起動先"), "heading"), text(result["path"], selectable=True), title=tr("確認した内容")))
         info = inspect_file(app["path"])
-        form.submit("起動", lambda: self.dialogs.launch_record(form, app, info))
-        form.dismiss.set_label("閉じる")
+        form.submit(tr("起動"), lambda: self.dialogs.launch_record(form, app, info))
+        form.dismiss.set_label(tr("閉じる"))
         self.app.refresh()
         if self.app.window:
             self.app.refresh_wine()
@@ -432,11 +433,11 @@ class Installers:
         form.busy("")
         if form.submit_button:
             form.submit_button.set_visible(False)
-        subject = "ゲーム" if game else "アプリ"
-        title = "ファイルを開くアプリを選択" if pending else f"起動する{subject}を選択"
+        subject = tr("ゲーム") if game else tr("アプリ")
+        title = tr("ファイルを開くアプリを選択") if pending else tr("起動する{0}を選択", subject)
         form.set_title(title)
         form.header.set_title_widget(Adw.WindowTitle(title=title))
-        form.dismiss.set_label("閉じる")
+        form.dismiss.set_label(tr("閉じる"))
         if pending:
             form.append(text(job["title"], "title-2"))
         candidates = box(gap=10)
@@ -480,17 +481,17 @@ class Installers:
             form.set_default_size(620, height + 76 * min(len(primary), 3))
             if primary:
                 if pending:
-                    candidates.append(text("新しいアプリの候補", "heading"))
-                    candidates.append(text(f"「{pending.title}」を開くアプリを選んでください。"))
+                    candidates.append(text(tr("新しいアプリの候補"), "heading"))
+                    candidates.append(text(tr("「{0}」を開くアプリを選んでください。", pending.title)))
                 else:
-                    heading = f"「{primary[0].name}」を起動しますか？" if len(primary) == 1 else f"使いたい{subject}を選んでください"
+                    heading = tr("「{0}」を起動しますか？", primary[0].name) if len(primary) == 1 else tr("使いたい{0}を選んでください", subject)
                     candidates.append(text(heading, "title-2"))
-                    add_label = "ゲームに追加" if game else "一覧に追加"
-                    candidates.append(text(f"起動すると、次回から一覧で開けます。今は開かない場合は「{add_label}」を選んでください。"))
+                    add_label = tr("ゲームに追加") if game else tr("一覧に追加")
+                    candidates.append(text(tr("起動すると、次回から一覧で開けます。今は開かない場合は「{0}」を選んでください。", add_label)))
                 menu = None
                 if not pending and desktop.installed(self.store):
                     group = file_support.recommendation(primary[0].path, hints) if len(primary) == 1 and not others else None
-                    menu = MenuChoice(group, menu_title="選んだアプリを Linux のメニューにも追加")
+                    menu = MenuChoice(group, menu_title=tr("選んだアプリを Linux のメニューにも追加"))
                 root = self.store.paths.prefix(env["id"]) / "drive_c"
 
                 def make_row(item):
@@ -505,31 +506,31 @@ class Installers:
                 if others:
                     extra = box(gap=8)
                     self._program_list(extra, others, make_row)
-                    candidates.append(details(extra, title=f"その他の候補（{len(others)}件）"))
+                    candidates.append(details(extra, title=tr("その他の候補（{0}件）", len(others))))
                 if menu:
                     candidates.append(menu.widget)
                 if job["phase"] == "draining" and initial:
-                    candidates.append(text("セットアップが続いている場合は、終了後にもう一度探してください。", "dim-label"))
+                    candidates.append(text(tr("セットアップが続いている場合は、終了後にもう一度探してください。"), "dim-label"))
             else:
-                empty = text(f"{subject}本体はまだ見つかりません。", "heading")
+                empty = text(tr("{0}本体はまだ見つかりません。", subject), "heading")
                 candidates.append(empty)
                 if pending:
-                    candidates.append(text(f"「{pending.title}」はまだアプリに渡していません。"))
-                candidates.append(text("セットアップ画面が開いている場合は、最後まで進めてから「もう一度探す」を押してください。"))
-                candidates.append(text("インストール先が分かる場合は、C ドライブから本体の .exe ファイルを選べます。", "dim-label"))
+                    candidates.append(text(tr("「{0}」はまだアプリに渡していません。", pending.title)))
+                candidates.append(text(tr("セットアップ画面が開いている場合は、最後まで進めてから「もう一度探す」を押してください。")))
+                candidates.append(text(tr("インストール先が分かる場合は、C ドライブから本体の .exe ファイルを選べます。"), "dim-label"))
                 if initial and job["phase"] == "draining":
                     self._search_after_exit(form, job["id"], empty, refresh, game=game, pending=pending)
 
         def refresh(*, initial=False):
-            task(self.app, form, "新しいアプリを探しています…", search, lambda result: display(result, initial))
+            task(self.app, form, tr("新しいアプリを探しています…"), search, lambda result: display(result, initial))
 
-        all_apps = button("以前に入れたアプリも探す", lambda: form.invoke(discover), "edit-find-symbolic", style="flat")
+        all_apps = button(tr("以前に入れたアプリも探す"), lambda: form.invoke(discover), "edit-find-symbolic", style="flat")
         tools = details(
-            button("もう一度探す", lambda: form.invoke(refresh), "view-refresh-symbolic"),
-            button(f"{subject}本体を選ぶ…", lambda: form.invoke(browse), "folder-open-symbolic"),
-            box(all_apps, button("ログを表示", lambda: self.dialogs.log(job, parent=form), style="flat"),
+            button(tr("もう一度探す"), lambda: form.invoke(refresh), "view-refresh-symbolic"),
+            button(tr("{0}本体を選ぶ…", subject), lambda: form.invoke(browse), "folder-open-symbolic"),
+            box(all_apps, button(tr("ログを表示"), lambda: self.dialogs.log(job, parent=form), style="flat"),
                 horizontal=True),
-            title=f"目的の{subject}が見つからないとき",
+            title=tr("目的の{0}が見つからないとき", subject),
         )
         form.append(tools)
         self.app.refresh()
@@ -548,9 +549,9 @@ class Installers:
                 view.append(make_row(item))
                 shown += 1
             more.set_visible(shown < len(programs))
-            more.set_label(f"さらに表示（残り{len(programs) - shown}件）")
+            more.set_label(tr("さらに表示（残り{0}件）", len(programs) - shown))
 
-        more = button("さらに表示", append_page)
+        more = button(tr("さらに表示"), append_page)
         parent.append(more)
         append_page()
 
@@ -579,7 +580,7 @@ class Installers:
         """Review a manually located EXE in the same drive, including custom install folders."""
         prefix = self.app.envs.prefix(env)
         if not prefix:
-            raise Problem("インストール先が見つかりません。")
+            raise Problem(tr("インストール先が見つかりません。"))
         drive = prefix / "drive_c"
 
         def review(path):
@@ -589,11 +590,11 @@ class Installers:
                 pending.checked_paths()
             target = Path(path)
             if not target.is_relative_to(drive) or target.resolve() != target:
-                raise Problem("セットアップと同じ C ドライブにあるアプリ本体を選んでください。")
+                raise Problem(tr("セットアップと同じ C ドライブにあるアプリ本体を選んでください。"))
             info = inspect_file(target)
             if (info.path != str(target) or info.wine_builtin or start_menu.auxiliary(target.stem)
                     or diagnostics.kind(info) != "exe"):
-                raise Problem("セットアップや更新用のファイルは使えません。アプリ本体の .exe ファイルを選んでください。")
+                raise Problem(tr("セットアップや更新用のファイルは使えません。アプリ本体の .exe ファイルを選んでください。"))
             compatible(env, info)
             if pending:
                 self.dialogs.review_document(info, pending)
@@ -602,20 +603,20 @@ class Installers:
             form.close()
 
         choose_file(form, lambda path: form.invoke(lambda: review(path)),
-                    initial_folder=drive, title="Windows アプリを選ぶ")
+                    initial_folder=drive, title=tr("Windows アプリを選ぶ"))
 
     def recovery(self, form, job, message=""):
         if message == line_setup.CLIENT_HINT:
             def explain():
                 self.line_problem()
                 form.close()
-            return button("LINE の対応状況を見る", lambda: form.invoke(explain))
+            return button(tr("LINE の対応状況を見る"), lambda: form.invoke(explain))
         if message == diagnostics.LINE_HINT:
             def retry():
                 env = self.store.get("environments", job["environment"])
                 self.line_setup(env)
                 form.close()
-            return button("LINE のセットアップを開く", lambda: form.invoke(retry))
+            return button(tr("LINE のセットアップを開く"), lambda: form.invoke(retry))
         if not job["path"] or not diagnostics.INSTALLER.search(Path(job["path"]).stem):
             return
         cached = self.app.jobs.cached_claude(job["path"])
@@ -623,4 +624,4 @@ class Installers:
             def recover():
                 self.package(cached, claude=True)
                 form.close()
-            return button("取得済みの Claude を検証", lambda: form.invoke(recover))
+            return button(tr("取得済みの Claude を検証"), lambda: form.invoke(recover))
