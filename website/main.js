@@ -22,17 +22,20 @@ document.addEventListener("keydown", (event) => {
 
 function bindDialog(selector, dialog) {
   if (!dialog.showModal) return;
-  document.querySelectorAll(selector).forEach((link) => {
-    link.setAttribute("aria-haspopup", "dialog");
-    link.onclick = (event) => {
-      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  document.querySelectorAll(selector).forEach((trigger) => {
+    trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.onclick = (event) => {
+      if (trigger.matches("a") && (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
       dialog.showModal();
       event.preventDefault();
       guide.pause();
     };
   });
   dialog.addEventListener("close", syncPlayback);
-  dialog.querySelector(".close").onclick = () => dialog.close();
+  dialog.querySelector(".close").onclick = (event) => {
+    event.preventDefault();
+    dialog.close();
+  };
   dialog.onclick = (event) => {
     if (event.target !== dialog) return;
     const rect = dialog.getBoundingClientRect();

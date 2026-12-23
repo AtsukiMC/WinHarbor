@@ -23,7 +23,7 @@ async function check(browser, origin) {
       await preview.click();
       const image = page.locator("#screenshot img");
       await image.evaluate((img) => img.decode());
-      assert.equal(await image.getAttribute("src"), await preview.getAttribute("href"));
+      assert.equal(await image.getAttribute("src"), await preview.locator("img").getAttribute("src"));
       assert.equal(page.url(), origin + "/" + language);
       if (width === 320) await page.click("#screenshot .close");
       else if (width === 851) await page.keyboard.press("Escape");
@@ -70,6 +70,11 @@ async function check(browser, origin) {
   const basic = await browser.newPage({ javaScriptEnabled: false });
   await basic.goto(origin + "/ja");
   assert.equal(await basic.locator("html").getAttribute("lang"), "ja");
+  await basic.click("[data-preview]");
+  await basic.waitForSelector("#screenshot[open]");
+  assert.equal(basic.url(), origin + "/ja");
+  await basic.click("#screenshot .close");
+  await basic.waitForSelector("#screenshot", { state: "hidden" });
   const download = basic.locator(".hero [data-download]");
   assert.ok(await download.isVisible());
   assert.equal(await download.getAttribute("href"), "https://github.com/AtsukiMC/WinHarbor/releases/latest");
