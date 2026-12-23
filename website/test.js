@@ -111,6 +111,16 @@ async function check(browser, origin) {
     const step = document.querySelector("#editor").getBoundingClientRect();
     return document.querySelector("#editor-demo").getBoundingClientRect().left > step.right;
   });
+  for (const width of [844, 740]) {
+    await phone.setViewportSize({ width, height: 390 });
+    const slug = width === 844 ? "support" : "running";
+    await phone.locator("#" + slug).evaluate((row) => row.scrollIntoView({ block: "center" }));
+    await phone.tap("#" + slug + " .step");
+    assert.ok(await phone.locator("#" + slug + "-demo").evaluate((video) => {
+      const rect = video.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight && rect.height > 0;
+    }), "The selected video should fit in landscape at width " + width);
+  }
   await phone.close();
 
   const basic = await browser.newPage({ javaScriptEnabled: false });

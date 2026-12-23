@@ -65,6 +65,20 @@ function linkedStep() {
   return steps.find((button) => button.parentElement.id === location.hash.slice(1));
 }
 
+function revealDemo(button) {
+  const example = document.getElementById(button.getAttribute("aria-controls"));
+  const video = example.querySelector("video");
+  const frame = video.getBoundingClientRect();
+  const row = button.getBoundingClientRect();
+  if (compactGuide.matches && frame.bottom - row.top + 12 <= innerHeight) {
+    if (row.top < 0 || example.getBoundingClientRect().bottom > innerHeight) {
+      button.scrollIntoView({ block: "start" });
+    }
+  } else if (frame.top < 0 || frame.bottom > innerHeight) {
+    video.scrollIntoView({ block: "center" });
+  }
+}
+
 function setupGuide() {
   guide.style.setProperty("--steps", steps.length);
   for (const button of steps) {
@@ -73,12 +87,7 @@ function setupGuide() {
       const close = compactGuide.matches && button.getAttribute("aria-expanded") === "true";
       selectGuide(close ? null : button);
       if (linkedStep()) history.replaceState(null, "", close ? "#start" : "#" + button.parentElement.id);
-      if (compactGuide.matches && !close) {
-        const bounds = button.parentElement.nextElementSibling.getBoundingClientRect();
-        if (button.getBoundingClientRect().top < 0 || bounds.bottom > innerHeight) {
-          button.scrollIntoView({ block: "start" });
-        }
-      }
+      if (!close) revealDemo(button);
     };
   }
   selectGuide(linkedStep() || (compactGuide.matches ? null : steps[0]));

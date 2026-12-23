@@ -422,6 +422,8 @@ h2 {
   color: var(--ink);
 }
 .player video {
+  max-height: 90svh;
+  object-fit: contain;
   border-radius: 16px;
   background: var(--ink);
 }
