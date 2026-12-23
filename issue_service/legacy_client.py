@@ -1,4 +1,4 @@
-"""Desktop-only issue session. GitHub credentials stay out of the app and Wine."""
+"""Test client for the report API used by older desktop releases."""
 
 import hashlib
 import http.client
@@ -10,10 +10,7 @@ import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from .common import Problem
-
-# Set at packaging time. Never guess a public domain for a report.
-DEFAULT_ORIGIN = ""
+from winharbor.common import Problem
 
 
 class SignedOut(Problem):
@@ -72,9 +69,9 @@ class Login(HTTPServer):
 
 
 class Inbox:
-    def __init__(self, state):
-        self.origin = os.getenv("WINHARBOR_REPORT_ORIGIN", DEFAULT_ORIGIN).rstrip("/")
-        self.path = state / ("inbox-" + hashlib.sha256(self.origin.encode()).hexdigest()[:24])
+    def __init__(self, origin, path):
+        self.origin = origin
+        self.path = path
 
     def token(self):
         try:

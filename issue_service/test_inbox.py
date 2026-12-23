@@ -10,8 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 import requests
 from werkzeug.serving import make_server
 
+from issue_service.legacy_client import Inbox, Login, unread
 from issue_service.server import OWNER, create_app
-from winharbor.inbox import Inbox, Login, unread
 
 
 class Reports(unittest.TestCase):
@@ -44,9 +44,7 @@ class Reports(unittest.TestCase):
         return result.location
 
     def desktop(self, uid):
-        client = Inbox(self.state)
-        client.origin = self.url
-        client.path = self.state / str(uid)
+        client = Inbox(self.url, self.state / str(uid))
         flow = Login(self.url)
         url = self.sign_in(uid, flow)
         thread = threading.Thread(target=lambda: requests.get(url, timeout=3))

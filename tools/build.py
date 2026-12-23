@@ -6,7 +6,6 @@ import io
 import json
 import os
 import platform
-import re
 import runpy
 import subprocess
 import tarfile
@@ -25,7 +24,7 @@ MODULES = (
     "__init__", "apps", "archives", "associations", "browser", "chooser", "claude_links", "cli", "common", "components", "desktop",
     "diagnostics", "dialogs", "diskmark", "discord", "discord_updates", "document_view", "documents", "downloads", "drives",
     "environments", "file_prompt", "file_support", "folder_view", "fonts", "game_files", "game_scan", "games", "graphics",
-    "heroic", "icons", "inbox", "installers", "inventory", "jobs", "line_setup", "locations", "mimeapps", "packages",
+    "heroic", "icons", "installers", "inventory", "jobs", "line_setup", "locations", "mimeapps", "packages",
     "pc", "pe_resources", "play", "portable", "portable_view", "portal", "preferences", "processes",
     "protocols", "redistributables", "registry", "report_view", "reports", "resolve", "start_menu", "steam_runtime", "store", "ui", "updates", "widgets",
     "wine", "wine_mono", "workers", "workspace", "xbox",
@@ -61,10 +60,6 @@ def zipapp(output):
     with zipfile.ZipFile(output, "a") as archive:
         for name in sorted(files):
             content = adapters.get(name, BASE / name).read_bytes()
-            if name == "winharbor/inbox.py" and (origin := os.getenv("WH_BUILD_REPORT_ORIGIN")):
-                if not re.fullmatch(r"https://[A-Za-z0-9.-]+", origin):
-                    raise ValueError("WH_BUILD_REPORT_ORIGIN must be an HTTPS origin")
-                content = content.replace(b'DEFAULT_ORIGIN = ""', f"DEFAULT_ORIGIN = {origin!r}".encode(), 1)
             if name.endswith(".py"):
                 compile(content, name, "exec")
             archive.writestr(zipfile.ZipInfo(name), content, compress_type=zipfile.ZIP_DEFLATED)

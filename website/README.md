@@ -17,11 +17,11 @@ export WH_DATABASE="$PWD/build/inbox.sqlite3"
 
 http://127.0.0.1:4173/reports にアクセスします。認証設定がない場合は報告を閲覧できません。動画とサムネイルは Git の管理外です。サイト配布用 ZIP の `website/assets/` から MP4 6 本と `01.webp` ～ `05.webp` を同じ場所に配置します。
 
-## GitHub ログインと解決通知
+## 管理者ログインと報告一覧
 
 - [GitHub OAuth App](https://github.com/settings/developers) にサイトの URL と、末尾に `/auth/callback` を付けたコールバック URL を登録します。ローカルと本番で登録を分けます。認証用に公開プロフィールだけを取得します。
 - サーバー起動前に `WH_CLIENT_ID` と `WH_CLIENT_SECRET` をサーバー専用の環境変数として渡してください。秘密情報はサイト、アプリ、リポジトリには入れません。ブラウザーのセッションは最大 24 時間、アプリのセッションは最大 30 日です。GitHub のトークンは永続化しません。
-- 別の端末で `make build` の後、`WINHARBOR_REPORT_ORIGIN=http://127.0.0.1:4173 dist/winharbor` を実行します。配布時は `WH_BUILD_REPORT_ORIGIN=https://実際のドメイン make build` で、サイトの接続先をアプリに組み込みます。未設定の版は外部に問い合わせません。
+- トップページの背景にある一番左の鳥を押すと、管理者用の `/reports` が開きます。アプリで作成した ZIP や GitHub Issues はここには届きません。旧連携版からの報告と解決通知には引き続き対応しています。
 - 報告は一般公開しません。報告とアカウント ID、投稿日時、解決日時、既読日時を SQLite に保存します。一覧の閲覧と解決操作は GitHub の数値 ID 234357904（@AtsukiMC）の Web セッションだけに許可します。GitHub Issues や手元の ZIP は取り込みません。
 - 本番では `WH_ORIGIN` を公開 HTTPS オリジンに設定し、リバースプロキシから Host を保って 127.0.0.1 の `WH_PORT`（既定 4173）に転送してください。DB は公開ディレクトリの外に永続化し、バックアップと権限を管理します。OAuth コールバックのクエリや認証ヘッダーを記録せず、ログインへのアクセス制限や報告の削除依頼窓口も用意してください。
 - 検証は `.venv/bin/python -m unittest issue_service.test_inbox` と、ビルド後に `sh tools/isolated.sh tests/inbox_ui.py` で行います。いずれも実際の GitHub アカウントや公開データにはアクセスしません。
