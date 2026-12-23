@@ -99,6 +99,11 @@ def create_app(origin, database, client="", secret=""):
         raise ValueError("Use HTTPS or local 127.0.0.1")
     app = Flask(__name__, static_folder=None, template_folder=str(SITE))
     app.config.update(MAX_CONTENT_LENGTH=16384, TRUSTED_HOSTS=[url.hostname])
+    # Change the URL whenever a deployed asset changes, even behind a caching proxy.
+    app.jinja_env.globals["asset_versions"] = {
+        name: hashlib.sha256((SITE / name).read_bytes()).hexdigest()[:16]
+        for name in ("preferences.js", "style.css", "main.js")
+    }
     callback = origin + "/auth/callback"
     cookie = {"secure": url.scheme == "https", "httponly": True, "samesite": "Lax"}
     configured = bool(client and client.strip() and secret and secret.strip())

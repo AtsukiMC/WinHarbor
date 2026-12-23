@@ -38,10 +38,10 @@
     <meta name="twitter:image" content="{{ origin }}/assets/{{ screenshot }}" />
     <meta name="twitter:image:alt" content="{{ screenshot_alt }}" />
     <link rel="icon" href="assets/icon.svg" />
-    <script src="preferences.js"></script>
+    <script src="preferences.js?v={{ asset_versions['preferences.js'] }}"></script>
     <link rel="preload" href="assets/Manrope.ttf" as="font" type="font/ttf" crossorigin />
-    <link rel="stylesheet" href="style.css" />
-    <script defer src="main.js"></script>
+    <link rel="stylesheet" href="style.css?v={{ asset_versions['style.css'] }}" />
+    <script defer src="main.js?v={{ asset_versions['main.js'] }}"></script>
   </head>
   <body id="top">
     <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -199,9 +199,9 @@
       </div>
     </section>
     <section class="preview wrap" aria-labelledby="preview-title">
-      <a href="/assets/{{ screenshot }}" data-preview aria-label="{{ t('初回起動画面を拡大', 'Enlarge the first launch screenshot') }}">
+      <button type="button" commandfor="screenshot" command="show-modal" data-preview aria-label="{{ t('初回起動画面を拡大', 'Enlarge the first launch screenshot') }}">
         <img src="/assets/{{ screenshot }}" loading="lazy" alt="{{ screenshot_alt }}" width="1024" height="680" />
-      </a>
+      </button>
       <div>
         <h2 id="preview-title">{{ t("最初のアプリを開く", "Open your first app") }}</h2>
         <p>{{ t(
@@ -361,8 +361,8 @@
         </div>
       </div>
     </footer>
-    <dialog id="screenshot" aria-label="{{ screenshot_alt }}">
-      <button class="close" aria-label="{{ t('閉じる', 'Close') }}">
+    <dialog id="screenshot" closedby="any" aria-label="{{ screenshot_alt }}">
+      <button type="button" commandfor="screenshot" command="close" class="close" aria-label="{{ t('閉じる', 'Close') }}">
         <svg><use href="#close" /></svg>
       </button>
       <img src="/assets/{{ screenshot }}" loading="lazy" alt="{{ screenshot_alt }}" width="1024" height="680" />
