@@ -97,6 +97,10 @@ class Reports(unittest.TestCase):
             self.assertEqual(page.headers["Content-Language"], lang)
             html = page.get_data(as_text=True)
             self.assertIn(heading, html)
+            self.assertIn('id="file-sets"', html)
+            self.assertIn("開発中" if lang == "ja" else "In development", html)
+            self.assertIn('src="assets/file-sets.mp4?v=', html)
+            self.assertEqual('src="assets/file-sets.vtt?v=' in html, lang == "en")
             self.assertIn(f'rel="canonical" href="{self.url}/{lang}"', html)
             self.assertIn('href="https://github.com/AtsukiMC/WinHarbor/releases/latest" data-download', html)
             self.assertIn("twitter:image", html)
@@ -115,6 +119,7 @@ class Reports(unittest.TestCase):
 
     def test_media_and_cache_boundaries(self):
         files = ["welcome.png", "welcome-en.png", "harbor.webp"]
+        files.extend(("file-sets.mp4", "file-sets.vtt", "file-sets.webp"))
         for clip in ("01-setup", "02-zip", "03-editor", "04-games", "05-support"):
             files.extend((clip + ".mp4", clip + ".vtt", clip[:2] + ".webp"))
         for name in files:

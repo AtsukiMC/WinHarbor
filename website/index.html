@@ -11,6 +11,37 @@
 {% set language_hint = t("Switch to English", "日本語に切り替える") %}
 {% set screenshot = t("welcome.png", "welcome-en.png") %}
 {% set screenshot_alt = t("WinHarbor の初回起動画面", "The WinHarbor app on first launch") %}
+{% set demo_revision = "2" %}
+{% macro player(id, clip, poster, label) -%}
+<div class="player">
+  <video
+    id="{{ id }}"
+    data-revision="{{ demo_revision }}"
+    preload="none"
+    controls
+    muted
+    loop
+    playsinline
+    disablepictureinpicture
+    disableremoteplayback
+    poster="assets/{{ poster }}.webp?v={{ demo_revision }}"
+    src="assets/{{ clip }}.mp4?v={{ demo_revision }}"
+    aria-label="{{ label }}"
+  >
+    {% if language == "en" %}
+    <track default kind="subtitles" srclang="en" label="English" src="assets/{{ clip }}.vtt?v={{ demo_revision }}" />
+    {% endif %}
+  </video>
+  <button class="playback" aria-controls="{{ id }}" hidden
+          data-play="{{ t('動画を再生', 'Play demo') }}"
+          data-pause="{{ t('動画を一時停止', 'Pause demo') }}">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path class="play" d="M6 3v18l14-9Z" />
+      <path class="pause" d="M5 4h5v16H5zM14 4h5v16h-5z" />
+    </svg>
+  </button>
+</div>
+{%- endmacro %}
 <!doctype html>
 <html lang="{{ language }}" data-home>
   <head>
@@ -158,7 +189,7 @@
           </svg>
           <h2>{{ t("ファイルを直接編集", "Edit files in place") }}</h2>
           <p>
-            {{ t("Linux 上の文書や画像を、いつもの Windows アプリで開いて保存。", "Open and save files on Linux with your favorite Windows apps.") }}
+            {{ t("文書や画像、表計算ファイルを Linux に置いたまま、Windows アプリで編集できます。", "Edit documents, images and spreadsheets in Windows apps without moving the originals.") }}
           </p>
         </a>
         <a href="{{ guide }}" data-show="3">
@@ -198,6 +229,21 @@
         </a>
       </div>
     </section>
+    <section id="file-sets" class="preview wrap" aria-labelledby="sets-title">
+      <div>
+        <div class="feature-label">{{ t("ファイルセット", "File sets") }} · {{ t("開発中", "In development") }}</div>
+        <h2 id="sets-title">{{ t("資料をまとめて", "Open a set of files") }}<br />{{ t("ワンクリックで開く", "in one click") }}</h2>
+        <p>{{ t(
+          "撮影プランは PDF ビューアーで、写真は画像ビューアーで、メモはエディターで。",
+          "Open a shoot plan in a PDF reader, a photo in an image viewer and your notes in a text editor."
+        ) }}</p>
+        <p>{{ t(
+          "最大 12 件のファイルに、使いたい Windows アプリをそれぞれ指定して保存します。Linux の既定のアプリは変わりません。",
+          "Choose a Windows app for each file and save up to 12 files per set. Your Linux defaults stay the same."
+        ) }}</p>
+      </div>
+      {{ player("sets-demo", "file-sets", "file-sets", t("ファイルセットを開く", "Open a file set")) }}
+    </section>
     <section class="preview wrap" aria-labelledby="preview-title">
       <button type="button" commandfor="screenshot" command="show-modal" data-preview aria-label="{{ t('初回起動画面を拡大', 'Enlarge the first launch screenshot') }}">
         <img src="/assets/{{ screenshot }}" loading="lazy" alt="{{ screenshot_alt }}" width="1024" height="680" />
@@ -205,8 +251,8 @@
       <div>
         <h2 id="preview-title">{{ t("最初のアプリを開く", "Open your first app") }}</h2>
         <p>{{ t(
-          "ダウンロードした EXE、MSI、ZIP を WinHarbor にドラッグします。初回は、必要に応じて Wine のダウンロードを案内します。",
-          "Drop an EXE, MSI or ZIP file into WinHarbor. If you need Wine, WinHarbor offers to download it on first use."
+          "EXE、MSI、ZIP を WinHarbor にドラッグします。初回は必要に応じて Wine のダウンロードを案内し、次からはアプリごとに登録した環境で起動します。",
+          "Drop an EXE, MSI or ZIP file into WinHarbor. It offers to install Wine if needed and remembers which Wine environment to use for each app."
         ) }}</p>
         <p>{{ t(
           "Windows アプリも Linux のファイルにアクセスできます。信頼できる配布元から入手したファイルだけを開いてください。",
@@ -235,7 +281,7 @@
               {{ t("ZIP からアプリを追加する", "Add an app from a ZIP") }}
             </button>
             <button data-file="03-editor" aria-pressed="false">
-              {{ t("Linux のファイルを編集する", "Edit files on Linux") }}
+              {{ t("Linux のファイルを開く", "Open files on Linux") }}
             </button>
             <button data-file="04-games" aria-pressed="false">
               {{ t("ゲームを探して起動する", "Find and launch games") }}
@@ -245,45 +291,19 @@
             </button>
           </div>
           <div class="example">
-            <div class="player">
-              <video
-                id="demo"
-                preload="none"
-                controls
-                muted
-                loop
-                playsinline
-                disablepictureinpicture
-                disableremoteplayback
-                poster="assets/01.webp"
-                src="assets/01-setup.mp4"
-                aria-label="{{ t('Windows アプリを起動する', 'Launch a Windows app') }}"
-              >
-                {% if language == "en" %}
-                <track default kind="subtitles" srclang="en" label="English" src="assets/01-setup.vtt" />
-                {% endif %}
-              </video>
-              <button id="playback" aria-controls="demo" hidden
-                      data-play="{{ t('動画を再生', 'Play demo') }}"
-                      data-pause="{{ t('動画を一時停止', 'Pause demo') }}">
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path class="play" d="M6 3v18l14-9Z" />
-                  <path class="pause" d="M5 4h5v16H5zM14 4h5v16h-5z" />
-                </svg>
-              </button>
-            </div>
+            {{ player("demo", "01-setup", "01", t("Windows アプリを起動する", "Launch a Windows app")) }}
             <div aria-live="polite">
               <p>{{ t(
-                "「メニューに追加」で「ファイルを開く候補に追加」をオンにします。EXE や MSI を右クリックし、「別のアプリケーションで開く」から WinHarbor を選びます。「選んだらすぐに起動」をオンにするまでは、起動前に確認画面が表示されます。",
-                "In “Add to menu”, enable “Add to Open With”. Right-click an EXE or MSI and choose WinHarbor under Open With. WinHarbor asks for confirmation unless you turn on “Launch immediately”."
+                "EXE や MSI を右クリックし、「別のアプリケーションで開く」から WinHarbor を選びます。インストール不要のアプリは「起動」、セットアップ用のファイルは「インストール」を押します。候補にないときは、WinHarbor の「メニューに追加」で「ファイルを開く候補に追加」をオンにします。",
+                "Right-click an EXE or MSI and choose WinHarbor under Open With. Select “Launch” for a standalone app or “Install” for an installer. If WinHarbor is missing from the list, enable “Add to Open With” under “Add to menu”."
               ) }}</p>
               <p hidden>{{ t(
                 "ポータブル版の ZIP を WinHarbor にドラッグします。アプリ本体を確認し、「追加して開く」を押すと、自動で展開して一覧に登録します。",
                 "Drag a portable app’s ZIP file into WinHarbor. Check the executable, then choose “Add and open” to extract and register the app."
               ) }}</p>
               <p hidden>{{ t(
-                "「メニューに追加」で「Windows アプリで開く」を追加します。文書や画像を右クリックしてエディターを選び、編集後に上書き保存すると、Linux 上の元のファイルが更新されます。",
-                "In “Add to menu”, enable “Open with a Windows app”. Right-click a file and choose your editor. Saving updates the original file on Linux."
+                "「メニューに追加」で「Windows アプリで開く」を追加します。PDF、画像、動画などを右クリックし、ファイルに合った Windows アプリを選びます。編集できるアプリで上書き保存すると、Linux 上の元のファイルに反映されます。",
+                "In “Add to menu”, enable “Open with a Windows app”. Right-click a PDF, image or video and choose a Windows app. If the app supports editing, saving in place updates the original file on Linux."
               ) }}</p>
               <p hidden>{{ t(
                 "「ゲーム」から PC にあるゲームを追加できます。Steam と Heroic のゲームも検索できます。Epic Games、GOG、Amazon Games のタイトルは Heroic 経由です。映像のレースはイメージです。",
@@ -305,6 +325,13 @@
         <img class="beacon" src="assets/beacon.svg" alt="" loading="lazy" />
       </div>
       <div>
+        <details name="faq">
+          <summary>{{ t("Wine を直接使う場合と何が違いますか？", "What does WinHarbor add to Wine?") }}</summary>
+          <p>{{ t(
+            "Windows アプリを動かすのは Wine です。WinHarbor はアプリごとに使う環境を覚えておくので、起動のたびに設定を選ぶ必要がありません。Linux の右クリックメニューに Windows アプリを追加して、ファイルから直接開くこともできます。",
+            "Wine runs your Windows apps. WinHarbor remembers which Wine environment each app uses, so you don’t have to select it each time. You can also add a Windows app to your file manager’s Open With menu and launch it directly from a file."
+          ) }}</p>
+        </details>
         <details name="faq">
           <summary>
             {{ t("Windows や Wine の準備は必要ですか？", "Do I need to set up Windows or Wine?") }}

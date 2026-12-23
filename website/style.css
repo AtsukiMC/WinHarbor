@@ -272,7 +272,25 @@ dialog p {
   padding: 60px 0 90px;
   border-top: 1px solid var(--line);
 }
+#file-sets {
+  grid-template-columns: 1fr 1.35fr;
+}
+.feature-label {
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.feature-label::before {
+  content: "";
+  display: inline-block;
+  width: 28px;
+  height: 3px;
+  margin-right: 10px;
+  background: var(--gold);
+  vertical-align: middle;
+}
 [data-preview] {
+  width: 100%;
   cursor: zoom-in;
 }
 .preview img {
@@ -284,6 +302,7 @@ dialog p {
 }
 .preview p {
   margin-top: 16px;
+  text-wrap: pretty;
 }
 .preview .more {
   margin-top: 22px;
@@ -302,7 +321,7 @@ dialog p {
   border-radius: 18px;
   box-shadow: 0 14px 40px -13px #12283f55;
 }
-#playback {
+.playback {
   position: absolute;
   bottom: 12px;
   right: 12px;
@@ -312,17 +331,17 @@ dialog p {
   background: #101d2fd9;
   color: white;
 }
-#playback:focus-visible {
+.playback:focus-visible {
   outline-color: white;
   box-shadow: 0 0 0 9px #101d2f;
 }
-#playback svg {
+.playback svg {
   fill: currentColor;
   stroke: none;
   vertical-align: middle;
 }
-#playback.playing .play,
-#playback:not(.playing) .pause {
+.playback.playing .play,
+.playback:not(.playing) .pause {
   display: none;
 }
 .example small {
@@ -402,7 +421,7 @@ h2 {
 .steps button:is(:hover, [aria-pressed="true"]) {
   color: var(--ink);
 }
-.example video {
+.player video {
   border-radius: 16px;
   background: var(--ink);
 }
@@ -788,6 +807,12 @@ small {
     flex-direction: column-reverse;
     gap: 28px;
     padding: 32px 0 58px;
+  }
+  #file-sets {
+    flex-direction: column;
+  }
+  .preview .player {
+    width: 100%;
   }
   .guide,
   :is(#faq, #reports) {
