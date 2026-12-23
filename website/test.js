@@ -37,60 +37,96 @@ async function check(browser, origin) {
   }
   await page.click("#theme");
   assert.equal(await page.locator("html").getAttribute("data-theme"), "dark");
-  const sets = page.locator("#sets-demo");
-  const setsButton = page.locator('[aria-controls="sets-demo"]');
-  await sets.scrollIntoViewIfNeeded();
-  assert.ok(await sets.evaluate((video) => video.paused && video.muted && video.loop && !video.controls));
-  await setsButton.click();
-  await page.waitForFunction(() => {
-    const video = document.querySelector("#sets-demo");
-    return !video.paused && video.currentTime > 0 && video.textTracks[0].cues?.length > 0;
-  });
-  await setsButton.click();
-  await page.waitForFunction(() => document.querySelector("#sets-demo").paused);
-  await page.click('[data-show="3"]');
+  const demos = {
+    setup: "01-setup", zip: "02-zip", editor: "03-editor", "file-sets": "file-sets",
+    folders: "folders", games: "04-games", running: "running", support: "05-support",
+  };
+  assert.equal(await page.locator("#start .step").count(), Object.keys(demos).length);
+  await page.click('[data-show="games"]');
   await page.waitForURL(origin + "/en#start");
-  await page.locator('[aria-controls="demo"]').scrollIntoViewIfNeeded();
-  assert.equal(await page.locator("#demo").evaluate((video) => video.paused), true);
-  await page.click('[aria-controls="demo"]');
-  for (const step of await page.locator(".steps button").all()) {
+  assert.ok(await page.isVisible("#games-demo"));
+  for (const [slug, file] of Object.entries(demos)) {
+    const step = page.locator("#" + slug + " .step");
     await step.click();
-    const file = await step.getAttribute("data-file");
-    await page.waitForFunction((file) => {
-      const demo = document.querySelector("#demo");
+    const video = page.locator("#" + slug + "-demo");
+    const playback = page.locator('[aria-controls="' + slug + '-demo"]');
+    assert.equal(await step.getAttribute("aria-expanded"), "true");
+    assert.equal(await page.locator(".example p:visible").count(), 1);
+    assert.ok(await video.evaluate((v) => v.paused && v.muted && v.loop && !v.controls));
+    await playback.click();
+    await page.waitForFunction(({ slug, file }) => {
+      const demo = document.getElementById(slug + "-demo");
       const track = demo.textTracks[0];
       const suffix = "?v=" + demo.dataset.revision;
+      const poster = /^0\d-/.test(file) ? file.slice(0, 2) : file;
       return demo.currentSrc.endsWith(file + ".mp4" + suffix) && demo.currentTime > 0 &&
-        demo.poster.endsWith(file.slice(0, 2) + ".webp" + suffix) &&
+        demo.poster.endsWith(poster + ".webp" + suffix) &&
         demo.querySelector("track").src.endsWith(file + ".vtt" + suffix) &&
         !demo.paused && demo.muted && track.mode === "showing" && track.cues?.length > 0;
-    }, file);
-    assert.equal(await step.getAttribute("aria-pressed"), "true");
-    assert.equal(await page.locator(".example p:visible").count(), 1);
+    }, { slug, file });
+    await playback.click();
+    assert.ok(await video.evaluate((v) => v.paused));
   }
-  await page.click('[aria-controls="demo"]');
-  await page.waitForFunction(() => document.querySelector("#demo").paused);
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.reload();
-  await page.locator('[aria-controls="demo"]').scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => !document.querySelector("#demo").paused);
-  await sets.scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => !document.querySelector("#sets-demo").paused);
-  await page.waitForFunction(() => document.querySelector("#demo").paused);
-  await page.locator("#demo").scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => document.querySelector("#sets-demo").paused);
-  await page.waitForFunction(() => !document.querySelector("#demo").paused);
+  await page.goto(origin + "/ja#file-sets");
+  await page.locator("#file-sets-demo").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => !document.querySelector("#file-sets-demo").paused);
+  await page.click("#folders .step");
+  await page.waitForFunction(() => !document.querySelector("#folders-demo").paused);
+  assert.ok(await page.locator("#file-sets-demo").evaluate((v) => v.paused));
+  await page.locator("header").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => document.querySelector("#folders-demo").paused);
+  await page.locator("#folders-demo").scrollIntoViewIfNeeded();
+  await page.waitForFunction(() => !document.querySelector("#folders-demo").paused);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.waitForFunction(() => document.querySelector("#demo").paused);
+  await page.waitForFunction(() => document.querySelector("#folders-demo").paused);
   await page.locator("summary").first().click();
   await page.locator("summary").last().click();
   assert.equal(await page.locator("details[open]").count(), 1);
   assert.deepEqual(failures, []);
 
+  const phone = await browser.newPage({
+    viewport: { width: 360, height: 780 }, hasTouch: true, reducedMotion: "reduce",
+  });
+  phone.setDefaultTimeout(5000);
+  await phone.goto(origin + "/ja#start");
+  assert.equal(await phone.locator(".example:visible").count(), 0);
+  for (const slug of Object.keys(demos)) {
+    await phone.tap("#" + slug + " .step");
+    assert.equal(await phone.locator(".example:visible").count(), 1);
+    assert.ok(await phone.locator("#" + slug).evaluate((heading) => {
+      const rect = heading.getBoundingClientRect();
+      const panel = heading.nextElementSibling.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && rect.top >= -1 &&
+        Math.abs(rect.bottom - panel.top) < 1 && panel.width <= innerWidth;
+    }));
+  }
+  await phone.tap("#support .step");
+  assert.equal(await phone.locator(".example:visible").count(), 0);
+  await phone.tap('[data-show="editor"]');
+  await phone.waitForURL(origin + "/ja#editor");
+  assert.ok(await phone.isVisible("#editor-demo"));
+  await phone.setViewportSize({ width: 1024, height: 768 });
+  await phone.waitForFunction(() => {
+    const step = document.querySelector("#editor").getBoundingClientRect();
+    return document.querySelector("#editor-demo").getBoundingClientRect().left > step.right;
+  });
+  for (const width of [844, 740]) {
+    await phone.setViewportSize({ width, height: 390 });
+    const slug = width === 844 ? "support" : "running";
+    await phone.locator("#" + slug).evaluate((row) => row.scrollIntoView({ block: "center" }));
+    await phone.tap("#" + slug + " .step");
+    assert.ok(await phone.locator("#" + slug + "-demo").evaluate((video) => {
+      const rect = video.getBoundingClientRect();
+      return rect.top >= 0 && rect.bottom <= innerHeight && rect.height > 0;
+    }), "The selected video should fit in landscape at width " + width);
+  }
+  await phone.close();
+
   const basic = await browser.newPage({ javaScriptEnabled: false });
   await basic.goto(origin + "/ja");
   assert.equal(await basic.locator("html").getAttribute("lang"), "ja");
-  assert.equal(await basic.locator("video[controls]").count(), 2);
+  assert.equal(await basic.locator("video[controls]:visible").count(), Object.keys(demos).length);
   await basic.click("[data-preview]");
   await basic.waitForSelector("#screenshot[open]");
   assert.equal(basic.url(), origin + "/ja");
