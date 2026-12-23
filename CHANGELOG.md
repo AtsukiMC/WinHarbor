@@ -2,6 +2,11 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## Unreleased
+
+- Save up to 12 Linux files as a named set, choose a Windows app for each and open them together. Editing or deleting the set leaves your files and default apps intact.
+- Preview file sets on the website and see examples of opening different file types in Windows apps.
+
 ## 3.2.0
 
 - Choose English or Japanese in Settings. Some diagnostic details still use Japanese.
