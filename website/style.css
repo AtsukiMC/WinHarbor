@@ -545,16 +545,6 @@ small {
   font-weight: 500;
   font-size: 0.82em;
 }
-#cinema {
-  background: #091420;
-  padding: 0;
-  width: min(94vw, 138vh, 1280px);
-  overflow: visible;
-}
-#cinema .close {
-  top: -46px;
-  right: 0;
-}
 @media (min-width: 1600px) {
   .wrap {
     width: 86%;
