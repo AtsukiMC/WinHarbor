@@ -23,6 +23,12 @@ class DirectIO(unittest.TestCase):
         self.info = inspect_file(pe(self.root / "DiskMark64.exe"))
         self.env = {}
 
+    def test_disabled_adapter_keeps_a_normal_wine_launch(self):
+        with (patch.dict(os.environ, WINHARBOR_DISABLE_ADAPTERS="1"),
+              patch.object(diskmark, "digest", side_effect=AssertionError)):
+            self.assertFalse(diskmark.prepare(self.info, self.env, self.stack))
+        self.assertEqual({}, self.env)
+
     def test_other_programs_are_not_hashed_or_modified(self):
         info = inspect_file(pe(self.root / "editor.exe"))
         with patch.object(diskmark, "digest", side_effect=AssertionError):

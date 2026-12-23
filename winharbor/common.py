@@ -13,6 +13,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from .i18n import tr
+
 
 class Problem(Exception):
     """An actionable error, safe to report in either front end."""
@@ -29,7 +31,7 @@ def search_key(value):
 
 def unprivileged():
     if 0 in (os.getuid(), os.geteuid()) or os.getuid() != os.geteuid():
-        raise Problem("root または権限を変更した状態では実行できません。一般ユーザーで起動してください。")
+        raise Problem(tr("root または権限を変更した状態では実行できません。一般ユーザーで起動してください。"))
 
 
 def xdg(variable, default):
@@ -41,7 +43,7 @@ def private_dir(path):
     path.mkdir(mode=0o700, parents=True, exist_ok=True)
     info = path.lstat()
     if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
-        raise Problem(f"本人だけが読み書きできる専用ディレクトリが必要です（権限 700）: {path}")
+        raise Problem(tr("本人だけが読み書きできる専用ディレクトリが必要です（権限 700）: {0}", path))
     return path.resolve(strict=True)
 
 
@@ -72,16 +74,16 @@ def identifier():
 
 def checked_id(key):
     if not isinstance(key, str) or not re.fullmatch("[a-f0-9]{32}", key):
-        raise Problem("管理用の ID が不正です。")
+        raise Problem(tr("管理用の ID が不正です。"))
     return key
 
 
 def label(value):
     value = value.strip()
     if not value or len(value) > 120 or not value.replace("　", " ").isprintable():
-        raise Problem("名前を 1～120 文字で入力してください。制御文字は使えません。")
+        raise Problem(tr("名前を 1～120 文字で入力してください。制御文字は使えません。"))
     if re.fullmatch("[a-f0-9]{32}", value):
-        raise Problem("管理用 ID と区別できる名前を入力してください。")
+        raise Problem(tr("管理用 ID と区別できる名前を入力してください。"))
     return value
 
 
@@ -89,7 +91,7 @@ def arguments(values):
     if (not isinstance(values, (tuple, list))
             or any(not isinstance(v, str) or re.search(r"[\0\ud800-\udfff]", v) for v in values)
             or sum(len(v.encode("utf-16le")) + 2 for v in values) > 64000):
-        raise Problem("引数には NUL や不正な文字を含まない文字列の配列（合計約 32000 文字以内）を指定してください。")
+        raise Problem(tr("引数には NUL や不正な文字を含まない文字列の配列（合計約 32000 文字以内）を指定してください。"))
     return list(values)
 
 
@@ -97,14 +99,14 @@ def parse_arguments(value):
     try:
         return arguments(json.loads(value))
     except (json.JSONDecodeError, RecursionError) as exc:
-        raise Problem("起動引数は文字列の JSON 配列で入力してください。") from exc
+        raise Problem(tr("起動引数は文字列の JSON 配列で入力してください。")) from exc
 
 
 def _resolve(value):
     try:
         return Path(value).expanduser().resolve(strict=True)
     except RuntimeError as exc:
-        raise Problem(f"パスを解決できません: {value}") from exc
+        raise Problem(tr("パスを解決できません: {0}", value)) from exc
 
 
 def working_directory(value):
@@ -112,7 +114,7 @@ def working_directory(value):
         return ""
     location = _resolve(value)
     if not location.is_dir() or not os.access(location, os.X_OK):
-        raise Problem(f"作業フォルダーを開けません: {location}")
+        raise Problem(tr("作業フォルダーを開けません: {0}", location))
     return str(location)
 
 
@@ -123,7 +125,7 @@ def locked(path, *, shared=False, wait=False, create=True):
     fd = os.open(path, flags | (os.O_CREAT if create else 0), 0o600)
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise Problem(f"通常ファイルではありません: {path}")
+            raise Problem(tr("通常ファイルではありません: {0}", path))
         op = fcntl.LOCK_SH if shared else fcntl.LOCK_EX
         fcntl.flock(fd, op if wait else op | fcntl.LOCK_NB)
         yield fd
@@ -142,7 +144,7 @@ class FileInfo:
 
     @property
     def title(self):
-        title = Path(self.path).stem[:100].strip() or "Windows アプリ"
+        title = Path(self.path).stem[:100].strip() or tr("Windows アプリ")
         return "アプリ " + title if re.fullmatch("[a-f0-9]{32}", title) else title
 
     @property
@@ -152,42 +154,42 @@ class FileInfo:
 
 def pe_arch(f, header, length):
     if len(header) < 64 or not header.startswith(b"MZ"):
-        raise Problem("Windows 実行ファイルの MZ ヘッダーがありません。")
+        raise Problem(tr("Windows 実行ファイルの MZ ヘッダーがありません。"))
     offset, = struct.unpack_from("<I", header, 60)
     if offset < 64 or offset + 26 > length:
-        raise Problem("PE ヘッダーの位置が不正です。")
+        raise Problem(tr("PE ヘッダーの位置が不正です。"))
     f.seek(offset)
     pe = f.read(26)
     if len(pe) != 26 or pe[:4] != b"PE\0\0":
-        raise Problem("Win32 / Win64 の PE ファイルではありません。")
+        raise Problem(tr("Win32 / Win64 の PE ファイルではありません。"))
     machine, count, _, _, _, size, flags, magic = struct.unpack_from("<HHIIIHHH", pe, 4)
     if not flags & 2 or flags & 0x2000:
-        raise Problem("DLL や実行属性のない PE は直接起動できません。")
+        raise Problem(tr("DLL や実行属性のない PE は直接起動できません。"))
     if not 1 <= count <= 96 or size < 96 or offset + 24 + size + count * 40 > length:
-        raise Problem("PE のセクション情報が不正です。")
+        raise Problem(tr("PE のセクション情報が不正です。"))
     if (machine, magic) == (0x14C, 0x10B):
         return "x86"
     if (machine, magic) == (0x8664, 0x20B):
         return "x64"
-    raise Problem(f"この CPU 形式には対応していません（PE Machine 0x{machine:04x}）。")
+    raise Problem(tr("この CPU 形式には対応していません（PE Machine 0x{0:04x}）。", machine))
 
 
 def _msi(f, header, length):
     # Distinguish an MSI database from other OLE documents, patches and transforms.
     if len(header) < 512 or header[:8] != bytes.fromhex("d0cf11e0a1b11ae1"):
-        raise Problem("Windows Installer の複合ファイルヘッダーがありません。")
+        raise Problem(tr("Windows Installer の複合ファイルヘッダーがありません。"))
     major, order, shift = struct.unpack_from("<HHH", header, 26)
     if order != 0xFFFE or (major, shift) not in ((3, 9), (4, 12)):
-        raise Problem("MSI のセクター設定が不正です。")
+        raise Problem(tr("MSI のセクター設定が不正です。"))
     first, = struct.unpack_from("<I", header, 48)
     offset = (first + 1) << shift
     if offset + (1 << shift) > length:
-        raise Problem("MSI のディレクトリが破損しています。")
+        raise Problem(tr("MSI のディレクトリが破損しています。"))
     f.seek(offset)
     entry = f.read(128)
     package = uuid.UUID("000c1084-0000-0000-c000-000000000046").bytes_le
     if len(entry) != 128 or entry[66] != 5 or entry[80:96] != package:
-        raise Problem("Windows Installer のインストール用データベースではありません。")
+        raise Problem(tr("Windows Installer のインストール用データベースではありません。"))
     return "msi"
 
 
@@ -199,15 +201,15 @@ def inspect_file(filename):
     path = _resolve(filename)
     suffix = path.suffix.lower()
     if suffix not in (".exe", ".msi"):
-        raise Problem("ローカルの .exe または .msi を選択してください。")
+        raise Problem(tr("ローカルの .exe または .msi を選択してください。"))
     if not str(path).replace("　", " ").isprintable() or "\\" in str(path):
-        raise Problem("制御文字やバックスラッシュを含まないファイルパスを指定してください。")
+        raise Problem(tr("制御文字やバックスラッシュを含まないファイルパスを指定してください。"))
     if not path.is_file():
-        raise Problem(f"通常ファイルではありません: {path}")
+        raise Problem(tr("通常ファイルではありません: {0}", path))
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as f:
         info = os.fstat(f.fileno())
         if not stat.S_ISREG(info.st_mode):
-            raise Problem("通常ファイルを選択してください。")
+            raise Problem(tr("通常ファイルを選択してください。"))
         parser = pe_arch if suffix == ".exe" else _msi
         header = f.read(512)
         arch = parser(f, header, info.st_size)
@@ -219,8 +221,8 @@ def inspect_file(filename):
 def digest(info):
     with os.fdopen(os.open(info.path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as f:
         if file_identity(os.fstat(f.fileno())) != info.identity:
-            raise Problem("確認中にファイルが変更されました。もう一度選択してください。")
+            raise Problem(tr("確認中にファイルが変更されました。もう一度選択してください。"))
         value = hashlib.file_digest(f, "sha256").hexdigest()
     if inspect_file(info.path) != info:
-        raise Problem("確認中にファイルが変更されました。もう一度選択してください。")
+        raise Problem(tr("確認中にファイルが変更されました。もう一度選択してください。"))
     return value

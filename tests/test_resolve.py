@@ -1,6 +1,7 @@
 """Windows Resolve uses verified CUDA and CRT files without replacing drivers."""
 
 import hashlib
+import os
 import zipfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -15,6 +16,12 @@ from winharbor.wine import WineSession
 
 
 class Resolve(Case):
+    def test_disabled_adapter_does_not_request_setup_or_override(self):
+        with (patch.dict(os.environ, WINHARBOR_DISABLE_ADAPTERS="1"),
+              patch.object(Path, "is_file", return_value=True)):
+            self.assertFalse(resolve.supported(self.info))
+            self.assertIsNone(resolve.prompt(self.store, self.folder, self.info))
+
     def setUp(self):
         super().setUp()
         root = self.folder / "Blackmagic Design/DaVinci Resolve"

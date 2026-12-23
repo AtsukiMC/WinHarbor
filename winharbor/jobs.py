@@ -12,10 +12,9 @@ import threading
 import time
 import tty
 from contextlib import ExitStack, contextmanager
-from dataclasses import replace
 from pathlib import Path
 
-from . import diskmark, drives, processes, resolve
+from . import diskmark, log_storage, processes
 from .apps import Applications, compatible
 from .common import (
     Problem,
@@ -37,34 +36,34 @@ from .diagnostics import (
     installer_file,
 )
 from .environments import Environments
-from .graphics import launch_session
-from .locations import document, document_args
+from .i18n import tr
+from .locations import document
 from .store import Store
 
 PHASES = {
-    "queued": "起動待ち", "checking": "環境を確認中", "initializing": "環境を初期化中",
-    "configuring": "Windows を設定中", "starting": "起動中", "running": "実行中",
-    "draining": "同じ環境のほかの処理が終わるのを待っています", "done": "終了", "failed": "エラー",
-    "app_stopping": "停止処理中", "app_stopped": "アプリを停止しました",
-    "stopping": "停止処理中", "stopped": "環境を停止しました", "lost": "監視が中断されました",
+    "queued": tr("起動待ち"), "checking": tr("環境を確認中"), "initializing": tr("環境を初期化中"),
+    "configuring": tr("Windows を設定中"), "starting": tr("起動中"), "running": tr("実行中"),
+    "draining": tr("同じ環境のほかの処理が終わるのを待っています"), "done": tr("終了"), "failed": tr("エラー"),
+    "app_stopping": tr("停止処理中"), "app_stopped": tr("アプリを停止しました"),
+    "stopping": tr("停止処理中"), "stopped": tr("環境を停止しました"), "lost": tr("監視が中断されました"),
 }
-WARNING = ("このアプリはパソコン内のファイルを読み書きし、インターネットに接続できます。"
-           "信頼できる配布元のファイルだけを開いてください。")
+WARNING = (tr("このアプリはパソコン内のファイルを読み書きし、インターネットに接続できます。"
+           "信頼できる配布元のファイルだけを開いてください。"))
 MAX_LOG = 4 * 1024 * 1024
 TOOLS = {
-    "desktop": ("デスクトップ", "explorer.exe", ("/desktop=WinHarbor,1280x720",)),
-    "files": ("ファイル管理", "winefile.exe", ()),
-    "uninstall": ("ソフトの追加と削除", "uninstaller.exe", ()),
-    "tasks": ("タスク マネージャー", "taskmgr.exe", ()),
-    "notepad": ("メモ帳", "notepad.exe", ()),
-    "control": ("コントロール パネル", "control.exe", ()),
-    "controllers": ("ゲーム コントローラー", "control.exe", ("joy.cpl",)),
+    "desktop": (tr("デスクトップ"), "explorer.exe", ("/desktop=WinHarbor,1280x720",)),
+    "files": (tr("ファイル管理"), "winefile.exe", ()),
+    "uninstall": (tr("ソフトの追加と削除"), "uninstaller.exe", ()),
+    "tasks": (tr("タスク マネージャー"), "taskmgr.exe", ()),
+    "notepad": (tr("メモ帳"), "notepad.exe", ()),
+    "control": (tr("コントロール パネル"), "control.exe", ()),
+    "controllers": (tr("ゲーム コントローラー"), "control.exe", ("joy.cpl",)),
 }
 
 
 def phase_label(job):
     if job["phase"] == "failed" and diskmark.possible_window_close(job):
-        return "終了値を確認"
+        return tr("終了値を確認")
     return PHASES[job["phase"]]
 
 
@@ -168,6 +167,7 @@ class Jobs:
 
     def submit(self, env, info=None, *, app=None, extra=(), dependency=None,
                expected_digest=None, game=False, tool=None, mono=False, discord_setup=False, files=()):
+        log_storage.expire(self.store)
         key = identifier()
         if info:
             compatible(env, info)
@@ -333,9 +333,8 @@ class Jobs:
         try:
             output = self._read(key)
         except FileNotFoundError:
-            # A lost worker may have lost its log too. Keep the catalog's
-            # interruption notice available to diagnose, even without output.
-            if row["phase"] != "lost":
+            # Retention removes completed logs but preserves the job and its error.
+            if row["ended"] is None:
                 raise
             output = ""
         message = row["error"]
@@ -421,65 +420,8 @@ def supervise(key):
                 if row["kind"] == "init":
                     progress("done", ended=time.time(), code=0)
                     return 0
-                mono = request.get("mono", False)
-                discord_setup = request.get("discord_setup", False)
-                info = inspect_file(row["path"])
-                cuda = resolve.supported(info) and resolve.configured(store, session.prefix)
-                try:
-                    # The first Wine client determines how wineserver reads
-                    # System32. Keep the Resolve runtime out of other clients.
-                    stack.enter_context(envs.lease(env_id, shared=not (mono or discord_setup or cuda)))
-                except BlockingIOError as exc:
-                    raise Problem("この環境は使用中です。アプリやインストーラーを閉じてからやり直してください。") from exc
-                if info.path != row["path"] or list(info.identity) != request["identity"]:
-                    raise Problem("起動前にファイルが変更されました。もう一度選択してください。")
-                compatible(env, info)
-                # Determine this before a self-deleting installer disappears.
-                setup = row["kind"] in ("dependency", "msi") or installer_file(info.path)
-                if row["kind"] == "dependency" or request.get("expected_digest") is not None:
-                    fingerprint = digest(info)
-                    if request.get("expected_digest") and request["expected_digest"] != fingerprint:
-                        raise Problem("確認後にファイルが変更されました。実行を中止します。")
-                    store.update_job(key, fingerprint=fingerprint)
-                    if mono:
-                        from . import wine_mono
-                        wine_mono.before_install(session, fingerprint)
-                if discord_setup:
-                    from . import discord
-                    discord.before_setup(session, output)
-                progress("starting")
-                game = request.get("game", False)
-                if game:
-                    if info.kind != "exe":
-                        raise Problem("ゲーム用 DirectX は EXE にだけ使用できます。")
-                    print("[WinHarbor] ゲーム用 DirectX · DXVK / VKD3D-Proton", flush=True)
-                args = arguments(request["args"] + document_args(session.prefix, request.get("files", ()), store=store))
-                if row["app"] and Path(info.path).name == "Discord.exe":
-                    from . import discord
-                    if discord.first_run(store, session.prefix, info):
-                        args = ["--squirrel-firstrun", *args]
-                if cuda:
-                    session.wait_server(timeout=8)
-                    launch = resolve.launch(store, env, session, info, stack=stack)
-                else:
-                    launch = launch_session(store, env, session, game=game)
-                if row["kind"] == "exe":
-                    # A per-application tag or preload must not affect later
-                    # session helpers, even when launch_session returned session.
-                    launch = replace(launch, env=launch.env.copy())
-                    if diskmark.prepare(info, launch.env, stack):
-                        store.update_job(key, fingerprint=diskmark.DISKMARK)
-                    launch.env["WINHARBOR_JOB"] = processes.launch_tag(key, info)
-                    stack.enter_context(processes.program_windows(info, launch.env["WINHARBOR_JOB"]))
-                try:
-                    if row["app"]:
-                        browser.start(store, request["app"])
-                    pins = drives.routes(store, session.prefix) if info.kind == "msi" else ()
-                    child = launch.start(info, args, working_directory(request["cwd"]), output, pins=pins)
-                except Exception:
-                    if row["app"]:
-                        browser.finish(store, row["app"])
-                    raise
+                from .launch import start
+                child, info, setup = start(store, envs, env, row, request, session, output, stack, progress)
                 progress("running", pid=child.pid)
             code = child.wait()
             print(f"[WinHarbor] 親の終了値 {code}", flush=True)
@@ -497,7 +439,8 @@ def supervise(key):
                 if row["app"]:
                     browser.finish(store, row["app"])
             session.wait_server()
-            if mono and not code and not stopped:
+            if request.get("mono") and not code and not stopped:
+                from . import wine_mono
                 wine_mono.verify_install(session)
         # A bootstrapper can report success before the installer rolls back.
         # At this point the server and the job's output collector have drained.

@@ -17,7 +17,8 @@ COMPONENTS = ("directx", "nvidia", "ucrt")
 
 
 def supported(info):
-    return (info.arch == "x64" and diagnostics.resolve_program(info.path)
+    return (os.environ.get("WINHARBOR_DISABLE_ADAPTERS") != "1"
+            and info.arch == "x64" and diagnostics.resolve_program(info.path)
             and Path("/proc/driver/nvidia/version").is_file())
 
 
@@ -31,6 +32,8 @@ def configured(store, prefix):
 
 
 def prompt(store, prefix, info):
+    if os.environ.get("WINHARBOR_DISABLE_ADAPTERS") == "1":
+        return None
     # A failure recorded before setup must not block the first CUDA launch.
     if supported(info):
         return None if configured(store, prefix) else "prepare"
