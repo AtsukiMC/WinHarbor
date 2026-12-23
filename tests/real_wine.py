@@ -128,7 +128,7 @@ def pinned_msi(environment, prefix):
 
 
 def run():
-    cli("install", "--open-with", program=ARCHIVE)
+    cli("install", "--open-with", "--quick-open", program=ARCHIVE)
     check("Installed zipapp is byte-identical", PROGRAM.read_bytes() == ARCHIVE.read_bytes())
     system = cli("runtime", "list")[0]
     check("Probed Wine " + system["version"], system["server"] and system["loader"])

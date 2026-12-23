@@ -422,7 +422,7 @@ def chooser_enabled(store):
     return data.get("version") == VERSION and "chooser" in data.get("hashes", {})
 
 
-def set_advertisement(store, enabled, *, quick=True, archives=None, text_files=None, choose_files=None):
+def set_advertisement(store, enabled, *, quick=False, archives=None, text_files=None, choose_files=None):
     """Change only the owned launcher and its receipt, never mimeapps.list."""
     unprivileged()
     paths = destinations()
@@ -841,9 +841,8 @@ def install(*, remove=False, advertise=None, quick=None, archives=None, text_fil
         if choose_files is None:
             choose_files = advertise is not False and "chooser" in previous
         if quick is None:
-            # Upgrades preserve existing confirmation settings. A new, explicit
-            # Open With registration uses the direct file-manager path.
-            quick = installation.get("quick", False) if advertise is None else advertise
+            # Advertising a file type never implies consent to skip confirmation.
+            quick = advertise is not False and installation.get("quick", False)
         if advertise is None:
             advertise = installation.get("advertise", False)
         if archives is None:

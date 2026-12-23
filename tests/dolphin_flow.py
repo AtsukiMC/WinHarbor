@@ -87,7 +87,7 @@ def main():
     drive = Path(cli("env", "path", env)) / "drive_c"
     assert (drive / "direct.txt").read_text(encoding="utf-16le") == "x64"
     print("PASS Dolphin EXE right-click -> Open With -> WinHarbor -> Wine", flush=True)
-    command(APP, "install", "--open-with")
+    command(APP, "install", "--open-with", "--quick-open")
     command("kbuildsycoca5", "--noincremental")
     direct = HOME / "KDEdirect/初回 100% & 新規.exe"
     direct.parent.mkdir()

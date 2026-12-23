@@ -107,10 +107,10 @@ def main():
             command("desktop-file-validate", chooser)
             assert " open-with %F\n" in chooser.read_text() and "--quick" not in chooser.read_text()
             launcher = ENTRY.read_text()
-            assert " desktop --quick %f\n" in launcher and "application/x-msi;" in launcher
+            assert " desktop %f\n" in launcher and "--quick" not in launcher and "application/x-msi;" in launcher
             assert "application/vnd.microsoft.portable-executable;" in launcher
             assert defaults.read_bytes() == preferences
-            print("PASS Default GUI addition advertises direct Open With without a trip to Settings", flush=True)
+            print("PASS Default GUI addition advertises Open With with confirmation", flush=True)
             click(995, 28)
             second.wait(timeout=12)
     finally:

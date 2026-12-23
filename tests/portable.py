@@ -76,7 +76,7 @@ def main():
     assert "MimeType=" not in ENTRY.read_text()
     assert execute(PROGRAM, "--version") == "WinHarbor " + MANIFEST["version"]
     assert cli("env", "list") == []
-    assert not cli("install", "--open-with")["error"]
+    assert not cli("install", "--open-with", "--quick-open")["error"]
     execute("desktop-file-validate", ENTRY)
     assert "application/x-msi;" in ENTRY.read_text() and defaults.read_bytes() == baseline
     assert PROGRAM.read_bytes() == Path("dist/winharbor").read_bytes()

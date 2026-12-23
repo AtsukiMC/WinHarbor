@@ -163,7 +163,7 @@ class ChooserInstallation(Case):
 
     def test_only_candidate_for_declared_and_working_defaults(self):
         before = self.config.read_bytes()
-        self.command("install", "--open-with")
+        self.command("install", "--open-with", "--quick-open")
         self.assertFalse(self.helper.exists())
         self.command("install", "--choose-files")
         subprocess.run(["desktop-file-validate", self.helper], check=True, timeout=8)

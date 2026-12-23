@@ -174,7 +174,7 @@ class Downloads(Case):
         config.parent.mkdir(exist_ok=True)
         original = b"[Default Applications]\ntext/plain=system-editor.desktop;\n"
         config.write_bytes(original)
-        self.install("--open-with")
+        self.install("--open-with", "--quick-open")
         entry = desktop.destinations()["entry"]
         self.assertNotIn("text/plain;", entry.read_text())
         self.install("--text-files")

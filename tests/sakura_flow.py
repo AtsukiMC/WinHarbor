@@ -88,7 +88,7 @@ def prepare():
     defaults.write_text(defaults.read_text() + "text/plain=test.baseline.desktop;\ntext/markdown=test.baseline.desktop;\n")
     saved = defaults.read_bytes()
     options = [] if LIBRARY else ["--text-files"]
-    command(APP, "install", "--open-with", *options)
+    command(APP, "install", "--open-with", "--quick-open", *options)
     if KDE:
         command("kbuildsycoca5", "--noincremental")
     assert "test.baseline.desktop" in default("text/plain")

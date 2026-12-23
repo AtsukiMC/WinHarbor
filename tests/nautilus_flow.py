@@ -94,7 +94,7 @@ def choose(path, label, stem, *, quick=False):
 
 def line_from_files(source):
     setup()
-    command(APP, "install", "--open-with")
+    command(APP, "install", "--open-with", "--quick-open")
     assert " desktop --quick %f" in ENTRY.read_text()
     sys.path.insert(0, str(APP))
     from winharbor.line_setup import BOOTSTRAP_SHA256
@@ -148,7 +148,7 @@ def main():
     assert len(cli("status", "--all")) == 2
     print("PASS trusted replay, changed executable confirmation and cancel", flush=True)
 
-    command(APP, "install", "--open-with")
+    command(APP, "install", "--open-with", "--quick-open")
     direct = HOME / "DirectEXE/初回 100% & 新規.exe"
     direct.parent.mkdir()
     shutil.copyfile("build/fixtures/probe.exe", direct)
@@ -174,7 +174,7 @@ def main():
     assert "test.baseline.desktop" in default(MSI)
     print("PASS Nautilus MSI right-click -> same environment -> installed bytes", flush=True)
 
-    command(APP, "install", "--open-with")
+    command(APP, "install", "--open-with", "--quick-open")
     for mime in (EXE, MSI, "application/x-msdownload"):
         assert ENTRY.name in command("gio", "mime", mime)
         assert "test.baseline.desktop" in default(mime)
