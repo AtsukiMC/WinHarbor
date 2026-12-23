@@ -124,7 +124,8 @@ class Preferences:
         report = button(tr("問題を報告"), self.app.guard(lambda: report_view.show(self.app, self.app.window)),
                         "dialog-warning-symbolic")
         if desktop.advertisement(self.store) is not None:
-            info.append(button(tr("アンインストール"), self.app.guard(self.uninstall), style="flat"))
+            remove = tr("登録を解除") if desktop.system_integration(self.store) else tr("アンインストール")
+            info.append(button(remove, self.app.guard(self.uninstall), style="flat"))
         logs = button(tr("ログの管理"), self.app.guard(self.manage_logs))
         language, selected = choice(tr("表示言語"), {
             "auto": tr("システムに合わせる"), "ja": "日本語", "en": "English",
@@ -243,6 +244,11 @@ class Preferences:
 
             self.app.background(lambda: desktop.install(remove=True), done, failed=failed)
 
+        if desktop.system_integration(self.store):
+            alert(self.app.window, tr("登録を解除しますか？"),
+                  tr("このアカウントのメニューとブラウザーの連携を解除します。システム版とアプリのデータは残ります。"),
+                  confirm=tr("登録を解除"), action=self.app.guard(remove))
+            return
         alert(self.app.window, tr("WinHarbor をアンインストールしますか？"),
               tr("このアカウントから WinHarbor 本体とメニューの登録を削除し、ブラウザーとの連携を解除します。"
               "追加した Windows アプリ、保存したファイル、設定、ログは残ります。"),

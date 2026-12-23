@@ -46,6 +46,34 @@ class Installation(Case):
             self.assertEqual(0, proc.returncode, proc.stderr)
         return proc
 
+    def test_system_package_keeps_shortcuts_without_copying_the_binary(self):
+        original = ARCHIVE.read_bytes()
+        item = self.apps.add(self.info)
+        key = item["id"]
+        with (patch.object(desktop, "SYSTEM_PROGRAM", ARCHIVE),
+              patch.object(desktop, "executable", return_value=ARCHIVE)):
+            desktop.install(advertise=True, choose_files=True)
+            self.assertTrue(desktop.system_integration(self.store))
+            self.assertFalse(self.paths["program"].exists())
+            with patch.object(desktop, "VERSION", "99.1.0"):
+                self.assertTrue(desktop.advertisement(self.store))
+                desktop.set_advertisement(self.store, True, quick=True)
+                desktop.update_menu(self.store, [item], enabled=True)
+                self.assertTrue(desktop.in_menu(self.store, key))
+                for name in (desktop.CHOOSER_DESKTOP, self.paths["entry"].name, f"{DESKTOP_ID}.App{key}.desktop"):
+                    self.assertIn(str(ARCHIVE), self.paths["entry"].with_name(name).read_text())
+                desktop.install(remove=True)
+        self.assertEqual(original, ARCHIVE.read_bytes())
+        self.assertFalse(self.paths["program"].exists() or self.paths["entry"].exists())
+
+    def test_package_registration_cannot_replace_a_personal_install(self):
+        self.command("install", "--open-with")
+        previous = self.paths["program"].read_bytes()
+        with (patch.object(desktop, "SYSTEM_PROGRAM", ARCHIVE),
+              patch.object(desktop, "executable", return_value=ARCHIVE), self.assertRaises(Problem)):
+            desktop.install(advertise=True)
+        self.assertEqual(previous, self.paths["program"].read_bytes())
+
     def test_opt_in_app_menu_only_references_the_stable_id(self):
         before = self.config.read_bytes()
         item = self.apps.add(self.info, name=r'見本 $ %f "A" \nExec=other')

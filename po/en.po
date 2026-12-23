@@ -3801,3 +3801,6 @@ msgstr "Music and audio"
 
 msgid "（場所が変わったか、接続されていません）"
 msgstr "(Moved or disconnected)"
+
+msgid "このアカウントのメニューとブラウザーの連携を解除します。システム版とアプリのデータは残ります。"
+msgstr "Remove this account’s menu entries and browser integration. Keep the system package and app data."

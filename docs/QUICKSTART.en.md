@@ -112,6 +112,8 @@ Check the contents and remove personal information, login links, codes and crede
 
 **In a system installation**, use the release page button. Install the new package for your distribution from [Releases](https://github.com/AtsukiMC/WinHarbor/releases/latest). WinHarbor will not install a separate copy when you check for updates from the system package.
 
+When you add menu integration from a system package, shortcuts refer directly to `/usr/bin/winharbor`. Before removing the package, select **Settings → Unregister** if you enabled this integration. This removes your menu and browser integrations while keeping your app data.
+
 To remove a user installation, close the Windows apps you started and select **Settings → Uninstall → Remove**. If a system package is also installed, it becomes available again. Remove it separately with your Linux software manager. Windows environments, app data and logs remain on disk.
 
 [Compatibility and troubleshooting](COMPATIBILITY.en.md) · [Full guide in Japanese](GUIDE.md) · [Safety notes in Japanese](../SECURITY.md)

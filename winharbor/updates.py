@@ -25,8 +25,8 @@ ACCESS = tr("更新を取得できません。インターネット接続を確�
 
 
 def install_source(program=None):
-    program = program or Path(__file__).absolute().parents[1]
-    if program == Path("/usr/bin/winharbor"):
+    program = program or desktop.executable()
+    if program == desktop.SYSTEM_PROGRAM:
         return "system"
     if program == desktop.destinations()["program"]:
         return "user"

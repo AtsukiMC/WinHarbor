@@ -77,7 +77,7 @@ def chooser_entry(executable, types):
             "Keywords=Windows;WinHarbor;EXE;\n").encode()
 
 
-def _chooser_changes(paths, old, hashes, enabled):
+def _chooser_changes(paths, old, hashes, enabled, *, target=None):
     """Own only the chooser we installed; upgrades of old receipts are additive."""
     if not enabled and not old:
         return []
@@ -85,7 +85,7 @@ def _chooser_changes(paths, old, hashes, enabled):
     if not enabled:
         hashes.pop("chooser", None)
         return [(path, old, None)]
-    content = chooser_entry(paths["program"], associations.chooser_types())
+    content = chooser_entry(target or paths["program"], associations.chooser_types())
     hashes["chooser"] = _hash(content)
     return [(path, old, (content, 0o644))]
 
@@ -106,6 +106,29 @@ def _validate_entries(changes):
                 raise Problem("アプリメニューの検査が時間内に終わりませんでした。") from exc
             if result.returncode:
                 raise Problem(result.stdout + result.stderr)
+
+
+SYSTEM_PROGRAM = Path("/usr/bin/winharbor")
+
+
+def executable():
+    return Path(__file__).absolute().parents[1]
+
+
+def _program(receipt):
+    # Only the launch target can be system-wide. Writes always use destinations().
+    return SYSTEM_PROGRAM if receipt.get("system") else destinations()["program"]
+
+
+def _available(receipt):
+    if receipt.get("system"):
+        return SYSTEM_PROGRAM.is_file()
+    return (receipt.get("version") == VERSION
+            and _owned(_program(receipt), receipt.get("hashes", {}).get("program")))
+
+
+def system_integration(store):
+    return bool(_receipt(store.paths.data / "installation.json").get("system"))
 
 
 def destinations():
@@ -183,6 +206,12 @@ def _receipt(record):
     if not isinstance(data, dict) or not all(isinstance(data.get(k, {}), dict)
                                              for k in ("shortcuts", "hashes", "browser", "documents", "shortcut_icons")):
         raise Problem("インストール記録を確認できません。")
+    if not isinstance(data.get("system", False), bool) or (
+            data.get("system") and "program" in data.get("hashes", {})):
+        raise Problem("インストール記録を確認できません。")
+    # The OS owns the binary and upgrades it independently of this receipt.
+    if data.get("system") and executable() == SYSTEM_PROGRAM:
+        data["version"] = VERSION
     for group in ("shortcuts", "hashes"):
         for key, digest in data.get(group, {}).items():
             if group == "shortcuts":
@@ -318,10 +347,10 @@ def _window_hint(app):
     return ""
 
 
-def _shortcut(app, *, hidden, group=None, icon=None, multiple=False):
+def _shortcut(app, *, target=None, hidden, group=None, icon=None, multiple=False):
     # An app name, file path or saved argument is never part of the Exec command.
     name = label(app["name"]).replace("\\", "\\\\")
-    program = _exec_argument(destinations()["program"])
+    program = _exec_argument(target or destinations()["program"])
     icon_name = str(icon).replace("\\", "\\\\") if icon else ICON_NAME
     if any(ch in icon_name for ch in "\n\r\t"):
         raise Problem("アイコンの保存先に改行やタブは使えません。")
@@ -366,13 +395,13 @@ def document_apps(store, group):
 def document_shortcuts(store):
     """One snapshot for the entire application list. None means shortcuts are unavailable."""
     data = _receipt(store.paths.data / "installation.json")
-    if data.get("version") == VERSION and destinations()["program"].is_file():
+    if data.get("version") == VERSION and _program(data).is_file():
         return data.get("documents", {})
 
 
 def _menu_entries(store):
     receipt = _receipt(store.paths.data / "installation.json")
-    if receipt.get("version") == VERSION and destinations()["program"].is_file():
+    if receipt.get("version") == VERSION and _program(receipt).is_file():
         return receipt.get("shortcuts", {})
 
 
@@ -430,7 +459,7 @@ def set_advertisement(store, enabled, *, quick=False, archives=None, text_files=
     with locked(store.paths.data / "installation.lock"):
         data = _receipt(record)
         hashes = data.get("hashes", {})
-        if data.get("version") != VERSION or not _owned(paths["program"], hashes.get("program")):
+        if not _available(data):
             raise Problem("現在のインストールを確認できません。WinHarbor を更新してください。")
         if archives is None:
             archives = data.get("archives", False)
@@ -438,7 +467,7 @@ def set_advertisement(store, enabled, *, quick=False, archives=None, text_files=
             text_files = data.get("text_files", False)
         data["archives"] = enabled and archives
         data["text_files"] = enabled and text_files
-        content = render(paths["program"], advertise=enabled, quick=quick, archives=archives, text_files=text_files)
+        content = render(_program(data), advertise=enabled, quick=quick, archives=archives, text_files=text_files)
         previous = hashes.get("entry")
         hashes["entry"] = _hash(content)
         data["advertise"] = enabled
@@ -446,7 +475,7 @@ def set_advertisement(store, enabled, *, quick=False, archives=None, text_files=
         if choose_files is None:
             choose_files = enabled and "chooser" in hashes
         changes = [(paths["entry"], previous, (content, 0o644))]
-        changes.extend(_chooser_changes(paths, hashes.get("chooser"), hashes, choose_files))
+        changes.extend(_chooser_changes(paths, hashes.get("chooser"), hashes, choose_files, target=_program(data)))
         _validate_entries(changes)
         _publish(record, data, changes)
         return _update_cache(paths["entry"].parent)
@@ -472,10 +501,8 @@ def update_menu(store, apps, *, enabled=None, hidden=False, forget_links=False, 
         rebuild_cache = False
         removed = set()
         changes = []
-        if enabled is True:
-            program = destinations()["program"]
-            if data.get("version") != VERSION or not _owned(program, data.get("hashes", {}).get("program")):
-                raise Problem("メニューに追加する前に、この版の WinHarbor をインストールしてください。")
+        if enabled is True and not _available(data):
+            raise Problem("メニューに追加する前に、この版の WinHarbor をインストールしてください。")
         for app in apps:
             key = checked_id(app["id"])
             if forget_links:
@@ -513,7 +540,7 @@ def update_menu(store, apps, *, enabled=None, hidden=False, forget_links=False, 
                 shortcuts.pop(key)
                 changes.append((path, before, None))
             else:
-                content = _shortcut(app, hidden=hidden, group=groups.get(key), multiple=key in batches,
+                content = _shortcut(app, target=_program(data), hidden=hidden, group=groups.get(key), multiple=key in batches,
                                     icon=icon if key in icons else None)
                 shortcuts[key] = _hash(content)
                 changes.append((path, before, (content, 0o644)))
@@ -552,9 +579,9 @@ def _link_path(scheme):
     return destinations()["entry"].with_name(filename)
 
 
-def _link_entry(scheme):
+def _link_entry(scheme, target=None):
     check_scheme(scheme)
-    program = _exec_argument(destinations()["program"])
+    program = _exec_argument(target or destinations()["program"])
     name = "Claude" if scheme == "claude" else scheme
     command = "_claude-link" if scheme == "claude" else "_app-link " + scheme
     return (f"[Desktop Entry]\nType=Application\nName={name} (WinHarbor)\nNoDisplay=true\n"
@@ -669,8 +696,7 @@ def confirm_handoff(store, scheme, job):
 
 def _installed(record):
     data = _receipt(record)
-    if (data.get("version") != VERSION
-            or not _owned(destinations()["program"], data.get("hashes", {}).get("program"))):
+    if not _available(data):
         raise Problem("WinHarbor を自分のアカウントにインストールしてから設定してください。")
     return data
 
@@ -699,7 +725,7 @@ def _publish_links(record, data, changes, *, activating=None):
 def _activate(record, data, scheme):
     path = _link_path(scheme)
     prior = _previous_handler(scheme)
-    content = _link_entry(scheme)
+    content = _link_entry(scheme, _program(data))
     change, created = Preference.read("x-scheme-handler/" + scheme).prepend(path.name)
     session = {"hash": _hash(content), "previous": prior, "created": created}
     if rule := data.get("browser", {}).get(scheme):
@@ -817,7 +843,7 @@ def _refresh_shortcuts(base, data, changes):
             image = menu_icon(app["path"])
             if not image and key in icons:
                 continue
-            entry = _shortcut(app, hidden=False, group=data.get("documents", {}).get(key),
+            entry = _shortcut(app, target=_program(data), hidden=False, group=data.get("documents", {}).get(key),
                               icon=icon if image else None, multiple=key in data.get("multiple_documents", ()))
         except (Problem, OSError) as exc:
             logging.getLogger(__name__).warning("ショートカットを変更せずに残しました: %s", exc)
@@ -871,27 +897,34 @@ def install(*, remove=False, advertise=None, quick=None, archives=None, text_fil
                            for key, checksum in installation.get("shortcut_icons", {}).items())
             changes = _release(installation, sessions) + changes
         else:
-            archive = Path(__file__).absolute().parents[1]
+            archive = executable()
+            system = archive == SYSTEM_PROGRAM
+            if system and "program" in previous:
+                raise Problem("個人用の WinHarbor がインストールされています。先に個人用の登録を解除してください。")
+            target = SYSTEM_PROGRAM if system else paths["program"]
             if not archive.is_file() or not zipfile.is_zipfile(archive):
                 raise Problem("make build の後、dist/winharbor install を実行してください。")
-            payload = {"program": archive.read_bytes(),
-                       "badges": asset("winharbor_badges.py"),
-                       "entry": render(paths["program"], advertise=advertise, quick=quick, archives=archives,
+            payload = {"badges": asset("winharbor_badges.py"),
+                       "entry": render(target, advertise=advertise, quick=quick, archives=archives,
                                        text_files=text_files),
                        "icon": asset("icon.svg")}
+            if not system:
+                payload["program"] = archive.read_bytes()
             payload["launcher_icon"] = payload["icon"]
             hashes = {k: _hash(v) for k, v in payload.items()}
             metadata = {"version": VERSION, "hashes": hashes, "advertise": advertise, "quick": quick,
                         "archives": archives, "text_files": text_files, "shortcuts": installation.get("shortcuts", {})}
             changes = [(path, previous.get(key), (payload[key], 0o755 if key == "program" else 0o644))
-                       for key, path in paths.items()]
-            changes.extend(_chooser_changes(paths, previous.get("chooser"), hashes, choose_files))
+                       for key, path in paths.items() if key in payload]
+            if system:
+                metadata["system"] = True
+            changes.extend(_chooser_changes(paths, previous.get("chooser"), hashes, choose_files, target=target))
             for key in ("claude_links", "browser", "documents", "multiple_documents", "shortcut_icons"):
                 if key in installation:
                     metadata[key] = installation[key]
             _refresh_shortcuts(base, metadata, changes)
             for scheme, settings in _sessions(installation):
-                content = _link_entry(scheme)
+                content = _link_entry(scheme, _program(metadata))
                 changes.append((_link_path(scheme), settings["hash"], (content, 0o644)))
                 settings["hash"] = _hash(content)
             _validate_entries(changes)
@@ -903,4 +936,4 @@ def install(*, remove=False, advertise=None, quick=None, archives=None, text_fil
             warning = _update_cache(paths["entry"].parent)
         installed = "インストール完了（右クリックの候補も登録）" if advertise or choose_files else "インストール完了（メニュー登録）"
         return {"name": "アンインストール完了（環境と設定は保持）" if remove else installed,
-                "path": str(paths["program"]), "entry": str(paths["entry"]), "error": warning}
+                "path": str(_program(installation if remove else metadata)), "entry": str(paths["entry"]), "error": warning}
