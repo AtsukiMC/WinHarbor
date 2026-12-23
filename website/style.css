@@ -1136,3 +1136,70 @@ small {
   color: #101d2f;
   font-weight: 700;
 }
+
+.gate {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  position: relative;
+  isolation: isolate;
+}
+.gate-art {
+  position: absolute;
+  inset: 0 0 0 48%;
+  z-index: -1;
+  background: url(/assets/harbor.webp) 78% bottom / cover;
+}
+.gate main {
+  align-self: center;
+  padding: 3rem 0 12vh;
+  padding-right: 46%;
+}
+.gate strong {
+  font-size: clamp(62px, 8vw, 128px);
+  line-height: 1;
+  letter-spacing: -.05em;
+}
+.gate h1 {
+  font-size: clamp(26px, 3vw, 52px);
+  line-height: 1.35;
+  margin: 18px 0;
+  text-wrap: balance;
+}
+.gate p {
+  font-size: 16px;
+  line-height: 1.8;
+  max-width: 24em;
+  margin-bottom: 18px;
+}
+.gate-action, .gate-home {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  margin-top: 24px;
+}
+.gate-action {
+  border-radius: 32px;
+  background: var(--gold);
+  color: #101d2f;
+  padding: 15px 25px;
+}
+.gate-action:hover { background: #ffdc4e; }
+.gate-action svg { width: 23px; height: 23px; }
+.gate-home { font-size: 14px; }
+.gate-home:hover { text-decoration: underline; }
+[data-theme="dark"] .gate-art {
+  background-color: #697c9d;
+  background-blend-mode: multiply;
+}
+@media (max-width: 800px) {
+  .gate { grid-template-rows: auto 1fr auto; }
+  .gate main { padding: 32px 0 48px; }
+  .gate-art {
+    position: static;
+    height: min(40svh, 75vw);
+    background-position: 80% 65%;
+  }
+}

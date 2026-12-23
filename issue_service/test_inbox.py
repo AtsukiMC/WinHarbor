@@ -58,6 +58,31 @@ class Reports(unittest.TestCase):
         )
         return client
 
+    def test_login_and_access_pages(self):
+        self.assertEqual(self.web.get("/reports").location, "/login")
+        login = self.web.get("/login").get_data(as_text=True)
+        self.assertIn("/auth/login", login)
+        self.assertNotIn("報告一覧", login)
+        self.sign_in(12)
+        denied = self.web.get("/reports")
+        self.assertEqual(denied.status_code, 403)
+        self.assertIn("管理者専用ページです", denied.get_data(as_text=True))
+        self.assertNotIn("報告一覧", denied.get_data(as_text=True))
+        self.sign_in(OWNER)
+        self.assertEqual(self.web.get("/login").location, "/reports")
+        with self.web.get("/reports") as reports:
+            self.assertIn("報告一覧", reports.get_data(as_text=True))
+
+    def test_home_and_discovery(self):
+        missing = self.web.get("/a/b")
+        self.assertEqual(missing.status_code, 404)
+        self.assertIn('href="/"', missing.get_data(as_text=True))
+        self.assertEqual(self.web.get("/api/missing").status_code, 404)
+        self.assertIn("/sitemap.xml", self.web.get("/robots.txt").get_data(as_text=True))
+        sitemap = self.web.get("/sitemap.xml").get_data(as_text=True)
+        self.assertIn(f"<loc>{self.url}/</loc>", sitemap)
+        self.assertNotIn("reports", sitemap)
+
     def test_resolution_and_read_receipts(self):
         reporter, other = self.desktop(12), self.desktop(13)
         data = {"title": "文書", "body": "<img>日本語", "uid": OWNER, "log": "private"}

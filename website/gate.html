@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#e4ebec" />
+    <title>{{ heading }} · WinHarbor</title>
+    <link rel="icon" href="/assets/icon.svg" />
+    <script src="/preferences.js"></script>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/gate.js"></script>
+  </head>
+  <body class="gate">
+    <header class="wrap">
+      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" />WinHarbor</a>
+    </header>
+    <main class="wrap">
+      {% if kind == 'missing' %}<strong>404</strong>{% endif %}
+      <h1 data-en="{{ english }}">{{ heading }}</h1>
+      {% if kind == 'login' %}
+        {% if failed %}
+          <p role="alert" data-en="Sign-in failed. Please try again.">ログインできませんでした。もう一度お試しください。</p>
+        {% endif %}
+        {% if configured %}
+          <a class="gate-action" href="/auth/login">
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path
+          fill="currentColor"
+          stroke="none"
+          d="M12 .5a12 12 0 0 0-3.8 23.38c.6.11.82-.26.82-.58v-2.2c-3.34.72-4.04-1.42-4.04-1.42-.54-1.4-1.33-1.76-1.33-1.76-1.09-.74.08-.73.08-.73 1.2.08 1.84 1.24 1.84 1.24 1.07 1.84 2.8 1.31 3.48 1 .1-.78.42-1.31.76-1.61-2.66-.3-5.46-1.33-5.46-5.93 0-1.31.47-2.38 1.24-3.22-.13-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6 0c2.29-1.55 3.29-1.23 3.29-1.23.67 1.66.25 2.88.13 3.18a4.63 4.63 0 0 1 1.23 3.22c0 4.61-2.8 5.62-5.47 5.92.43.37.81 1.1.81 2.22v3.27c0 .32.22.7.83.58A12 12 0 0 0 12 .5"
+        />
+      </svg>
+            <span data-en="Sign in with GitHub">GitHub でログイン</span>
+          </a>
+        {% else %}
+          <p data-en="Sign-in is currently unavailable.">現在ログインできません。</p>
+        {% endif %}
+      {% elif kind == 'denied' %}
+        <p data-en="This account does not have access.">このアカウントでは閲覧できません。</p>
+        <button class="gate-action" data-en="Sign out" id="logout">ログアウト</button>
+        <p role="alert" hidden data-en="Could not sign out. Please try again.">ログアウトできませんでした。もう一度お試しください。</p>
+      {% else %}
+        <p data-en="The address may be incorrect or the page may have moved.">URL が間違っているか、ページが移動した可能性があります。</p>
+      {% endif %}
+      <a href="/" class="{{ 'gate-action' if kind == 'missing' else 'gate-home' }}">
+        <span aria-hidden="true">←</span> <span data-en="Back to home">ホームに戻る</span>
+      </a>
+    </main>
+    <div aria-hidden="true" class="gate-art"></div>
+  </body>
+</html>

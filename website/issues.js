@@ -39,16 +39,8 @@
 
   function showAccount(data) {
     account.replaceChildren();
-    if (data.login || data.denied) {
-      account.append(element("span", data.login ? "@" + data.login : ""),
-        element("button", t("ログアウト", "Sign out"), button => update(button, "/api/logout")));
-    } else if (data.configured) {
-      const link = element("a", t("GitHub でログイン", "Sign in with GitHub"));
-      link.href = "/auth/login";
-      account.append(link);
-    } else {
-      account.textContent = t("GitHub ログインは準備中です", "GitHub sign-in is not configured yet");
-    }
+    account.append(element("span", "@" + data.login),
+      element("button", t("ログアウト", "Sign out"), button => update(button, "/api/logout")));
   }
 
   function report(item) {
@@ -85,22 +77,7 @@
       if (generation !== current) return;
       if (response.status === 401 || response.status === 403) {
         clearReports();
-        const denied = response.status === 403;
-        if (denied) {
-          showAccount({denied});
-          status.textContent = t("このアカウントでは報告を閲覧できません。", "Access denied for this account.");
-        } else {
-          const ready = await fetch("/api/ready", {cache: "no-store"});
-          if (!ready.ok) throw new Error();
-          const settings = await ready.json();
-          if (generation !== current) return;
-          showAccount(settings);
-          status.textContent = t("管理者アカウントでログインしてください。", "Sign in with the administrator account.");
-        }
-        if (new URLSearchParams(location.search).get("login") === "failed") {
-          status.textContent = t("ログインを完了できませんでした。", "Sign-in was not completed.");
-          history.replaceState(null, "", location.pathname);
-        }
+        location.replace("/login");
         return;
       }
       if (!response.ok) throw new Error();
