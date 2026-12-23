@@ -3,11 +3,24 @@
 import gettext
 import os
 import tempfile
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 
 LANGUAGES = ("auto", "ja", "en")
+_source_messages = ContextVar("source_messages", default=False)
+
+
+@contextmanager
+def source_messages():
+    """Preserve pre-localization values while constructing CLI JSON results."""
+    token = _source_messages.set(True)
+    try:
+        yield
+    finally:
+        _source_messages.reset(token)
 
 
 def _settings():
@@ -76,5 +89,5 @@ def catalog():
 
 
 def tr(message, *values):
-    translated = catalog().gettext(message)
+    translated = message if _source_messages.get() else catalog().gettext(message)
     return translated.format(*values) if values else translated

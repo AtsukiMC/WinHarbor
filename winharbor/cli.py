@@ -6,6 +6,7 @@ import platform
 import sqlite3
 import subprocess
 import sys
+from contextlib import nullcontext
 from datetime import datetime
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from .common import (
     inspect_file,
     unprivileged,
 )
-from .i18n import tr
+from .i18n import source_messages, tr
 from .jobs import Jobs, phase_label, supervise
 from .store import Store
 
@@ -137,14 +138,18 @@ def main(argv=None):
             return launch(getattr(opts, "path", None), failure=failure, quick=getattr(opts, "quick", False),
                           document=document, show=getattr(opts, "show", None) if opts.group == "gui" else None,
                           choose_files=opts.files if opts.group == "open-with" else None)
-        if opts.group in ("install", "uninstall"):
-            from .desktop import install
-            result = install(remove=opts.group == "uninstall", advertise=getattr(opts, "open_with", None),
-                             quick=getattr(opts, "quick_open", None), archives=getattr(opts, "zip", None),
-                             text_files=getattr(opts, "text_files", None), choose_files=getattr(opts, "choose_files", None))
-        else:
-            result = dispatch(opts, Store(), extra)
-        if opts.json or opts.group == "deps" and opts.action == "list":
+        # Scripts rely on the original Japanese phase and name fields. Preserve
+        # them at the source so user-provided names and paths remain untouched.
+        as_json = opts.json or (opts.group == "deps" and opts.action == "list")
+        with source_messages() if as_json else nullcontext():
+            if opts.group in ("install", "uninstall"):
+                from .desktop import install
+                result = install(remove=opts.group == "uninstall", advertise=getattr(opts, "open_with", None),
+                                 quick=getattr(opts, "quick_open", None), archives=getattr(opts, "zip", None),
+                                 text_files=getattr(opts, "text_files", None), choose_files=getattr(opts, "choose_files", None))
+            else:
+                result = dispatch(opts, Store(), extra)
+        if as_json:
             print(json.dumps(result, ensure_ascii=False, indent=2))
         elif opts.group == "games" and opts.action == "list":
             print("Steam  " + (", ".join(result["clients"]) or tr("未導入")))
