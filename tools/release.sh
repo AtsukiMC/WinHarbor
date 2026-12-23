@@ -15,7 +15,10 @@ case "$mode" in
     --prepare) test "$branch" = "release/$version" ;;
     --publish)
         test "$branch" = main
-        test "$#" = 2 && test -s "$2" || { echo 'Pass a release notes file.' >&2; exit 1; }
+        if [[ $# != 2 || ! -s $2 ]]; then
+            echo 'Pass a release notes file.' >&2
+            exit 1
+        fi
         ;;
     *) echo "Usage: $0 [--prepare | --publish NOTES.md]" >&2; exit 2 ;;
 esac
