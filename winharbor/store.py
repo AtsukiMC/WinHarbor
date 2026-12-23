@@ -56,7 +56,7 @@ class Store:
             with self.transaction() as db:
                 if db.execute("PRAGMA user_version").fetchone()[0] == 1:
                     tables = db.execute("SELECT name FROM sqlite_master WHERE type='table'")
-                    if {"preferences", "games", "game_mode"} <= {row[0] for row in tables}:
+                    if {"preferences", "games", "game_mode", "file_sets", "file_set_entries"} <= {row[0] for row in tables}:
                         return
         # Another launcher may have completed initialization since our read.
         with self.transaction(write=True) as db:
@@ -74,6 +74,13 @@ class Store:
                        "UNIQUE(platform,target))")
             db.execute("CREATE TABLE IF NOT EXISTS game_mode (app TEXT PRIMARY KEY "
                        "REFERENCES apps(id) ON DELETE CASCADE)")
+            db.execute("CREATE TABLE IF NOT EXISTS file_sets (id TEXT PRIMARY KEY, "
+                       "name TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL)")
+            # Keep the original target visible for repair if an app is removed.
+            db.execute("CREATE TABLE IF NOT EXISTS file_set_entries ("
+                       "set_id TEXT NOT NULL REFERENCES file_sets(id) ON DELETE CASCADE, "
+                       "path TEXT NOT NULL, app_id TEXT NOT NULL, app_name TEXT NOT NULL, "
+                       "app_path TEXT NOT NULL, fingerprint TEXT NOT NULL, PRIMARY KEY(set_id, path))")
         os.chmod(self.filename, 0o600)
 
     @contextmanager

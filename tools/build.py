@@ -25,7 +25,7 @@ DOCS = ("LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/QUICKSTA
 MODULES = (
     "__init__", "app_list", "apps", "archives", "associations", "browser", "chooser", "claude_links", "cli", "cli_commands", "cli_parser", "common", "components", "dependency_view", "desktop",
     "diagnostics", "dialogs", "diskmark", "discord", "discord_updates", "document_view", "documents", "downloads", "drives",
-    "environments", "file_prompt", "file_support", "folder_view", "fonts", "game_files", "game_scan", "games", "graphics",
+    "environments", "file_prompt", "file_set_view", "file_sets", "file_support", "folder_view", "fonts", "game_files", "game_scan", "games", "graphics",
     "heroic", "i18n", "icons", "installers", "inventory", "jobs", "launch", "line_setup", "locations", "log_storage", "mimeapps", "packages",
     "pc", "pe_resources", "play", "portable", "portable_view", "portal", "preferences", "processes",
     "protocols", "redistributables", "registry", "report_view", "reports", "resolve", "start_menu", "steam_runtime", "store", "ui", "updates", "widgets",

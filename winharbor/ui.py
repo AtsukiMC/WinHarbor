@@ -28,6 +28,7 @@ from .desktop import (
 from .dialogs import ARCH, WINDOWS, Dialogs
 from .document_view import choose_again, download_directory
 from .environments import Environments
+from .file_set_view import FileSetView
 from .folder_view import FolderView
 from .i18n import tr
 from .icons import embedded_icon
@@ -62,6 +63,7 @@ from .workspace import Workspace
 class Page(Enum):
     APPS = tr("アプリ"), "view-grid-symbolic"
     GAMES = tr("ゲーム"), "applications-games-symbolic"
+    FILE_SETS = tr("ファイルセット"), "folder-documents-symbolic"
     FOLDERS = tr("フォルダー"), "folder-symbolic"
     ACTIVITY = tr("実行状況"), "applications-system-symbolic"
     SETTINGS = tr("設定"), "preferences-system-symbolic"
@@ -74,7 +76,7 @@ class Page(Enum):
         self.icon_name = icon_name
 
 
-NAVIGATION = (Page.APPS, Page.GAMES, Page.FOLDERS, Page.ACTIVITY, Page.SETTINGS)
+NAVIGATION = (Page.APPS, Page.GAMES, Page.FILE_SETS, Page.FOLDERS, Page.ACTIVITY, Page.SETTINGS)
 LAUNCH_PAGES = {"open": Page.APPS, "games": Page.GAMES, "folders": Page.FOLDERS, "activity": Page.ACTIVITY}
 
 ENV_PHASE = {
@@ -183,6 +185,7 @@ class Harbor(Adw.Application):
             self.workspace = Workspace(self)
             self.library = GameLibrary(self)
             self.folders = FolderView(self)
+            self.file_sets = FileSetView(self, lambda: self.show_page(Page.ACTIVITY))
             self.installers = Installers(self)
             self.preferences = Preferences(self)
             if self.failure:
@@ -340,7 +343,7 @@ class Harbor(Adw.Application):
             self.refresh()
         elif self.page == Page.GAMES and self.library.search:
             self.library.resize()
-        elif self.page == Page.FOLDERS:
+        elif self.page in (Page.FOLDERS, Page.FILE_SETS):
             self.refresh()
 
     def _sync_navigation(self):
@@ -385,6 +388,8 @@ class Harbor(Adw.Application):
                                      "folder-open-symbolic", compact=compact)
             self.actions.append(self.open_files)
             title, symbol, action = tr("アプリを追加"), "list-add-symbolic", self.pick_program
+        elif self.page == Page.FILE_SETS:
+            title, symbol, action = tr("セットを作成"), "list-add-symbolic", self.file_sets.edit
         elif self.page == Page.FOLDERS:
             # FolderView supplies the actions when the first Windows drive is ready.
             return
@@ -528,6 +533,7 @@ class Harbor(Adw.Application):
             self.clear(self.body)
             renderer = {
                 Page.APPS: self.app_page,
+                Page.FILE_SETS: self.file_sets.page,
                 Page.ACTIVITY: self.status_page,
                 Page.SETTINGS: self.settings_page,
                 Page.ENVIRONMENTS: self.env_page,

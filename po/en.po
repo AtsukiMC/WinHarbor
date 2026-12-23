@@ -983,6 +983,10 @@ msgid "{0} 件のファイル"
 msgstr "{0} files"
 
 #, python-brace-format
+msgid "{0} 件のファイルを開いています"
+msgstr "Opening {0} files"
+
+#, python-brace-format
 msgid "{0} 件を実行中"
 msgstr "Running ({0})"
 
@@ -1036,6 +1040,22 @@ msgid "「Windows アプリで開く」を追加。文書や画像から使う�
 msgstr "Add “Open with Windows App” to choose an app for each document or image"
 
 #, python-brace-format
+msgid "「{0}」が変更されました。アプリ本体を確認し、セットを保存し直してください。"
+msgstr "“{0}” has changed. Review the app, then save the set again."
+
+#, python-brace-format
+msgid "「{0}」が見つかりません。セットを編集してアプリを選び直してください。"
+msgstr "“{0}” is missing. Edit the set and choose the app again."
+
+#, python-brace-format
+msgid ""
+"「{0}」で中断しました。起動を依頼したファイルは {1} 件です。\n"
+"{2}"
+msgstr ""
+"Stopped at “{0}” after requesting {1} files.\n"
+"{2}"
+
+#, python-brace-format
 msgid "「{0}」のアプリから、この場所をドライブとして開けます。ファイルは移動しません。変更や削除は Linux 側にも反映されます。"
 msgstr "Apps in “{0}” can access this location as a drive. Files stay where they are. Edits and deletions also affect Linux."
 
@@ -1054,6 +1074,14 @@ msgstr "“{0}” hasn’t been passed to an app yet."
 #, python-brace-format
 msgid "「{0}」を一覧から外しますか？"
 msgstr "Remove “{0}” from the list?"
+
+#, python-brace-format
+msgid "「{0}」を起動できませんでした。"
+msgstr "Could not start “{0}”."
+
+#, python-brace-format
+msgid "「{0}」を削除しますか？"
+msgstr "Delete “{0}”?"
 
 #, python-brace-format
 msgid "「{0}」を強制停止しますか？"
@@ -1311,6 +1339,9 @@ msgstr "No output yet."
 msgid "まだ実行していません。"
 msgstr "No runs yet."
 
+msgid "まとめて開く"
+msgstr "Open all"
+
 msgid "もう一度探す"
 msgstr "Search again"
 
@@ -1322,6 +1353,9 @@ msgstr "Try again"
 
 msgid "もう一度開く"
 msgstr "Open again"
+
+msgid "よく使うファイルをまとめて開く"
+msgstr "Open frequently used files together"
 
 msgid "よく使うフォルダー"
 msgstr "Favorites"
@@ -1479,6 +1513,9 @@ msgstr "Add app"
 
 msgid "アプリを選ぶ"
 msgstr "Choose app"
+
+msgid "アプリを選択"
+msgstr "Choose an app"
 
 msgid "アプリメニューから直接開けます"
 msgstr "Open directly from the app menu"
@@ -1753,6 +1790,31 @@ msgstr "Name in Start menu"
 msgid "セキュリティの問題を非公開で報告"
 msgstr "Report a security issue privately"
 
+msgid "セットから外す"
+msgstr "Remove from set"
+
+msgid "セットが変更または削除されました。もう一度選んでください。"
+msgstr "This set was changed or deleted. Choose it again."
+
+msgid "セットだけを削除します。ファイルとアプリは残ります。"
+msgstr "Only the set will be deleted. Your files and apps will stay where they are."
+
+#, python-brace-format
+msgid "セットには 1～{0} 件のファイルを追加してください。"
+msgstr "Add between 1 and {0} files to a set."
+
+msgid "セットに使う Windows アプリを「アプリ」に追加してください。"
+msgstr "Add the Windows apps you want to use to Apps."
+
+msgid "セットを作成"
+msgstr "Create set"
+
+msgid "セットを保存しました"
+msgstr "File set saved"
+
+msgid "セットを編集"
+msgstr "Edit set"
+
 msgid "セットアップ"
 msgstr "Setup"
 
@@ -1773,6 +1835,9 @@ msgstr "Setup encountered a problem"
 
 msgid "セットアップ画面が開いている場合は、最後まで進めてから「もう一度探す」を押してください。"
 msgstr "If setup is still running, complete it and choose “Search again”."
+
+msgid "セット名"
+msgstr "Set name"
 
 msgid "ソフトの追加と削除"
 msgstr "Add or remove programs"
@@ -1867,6 +1932,12 @@ msgstr "Downloaded · Not registered"
 msgid "ファイルが変更されました。もう一度選択してください。"
 msgstr "The file changed. Select it again."
 
+msgid "ファイルごとに Windows アプリを選んで保存すると、次からは 1 回のクリックですべて開けます。"
+msgstr "Choose a Windows app for each file. Save the set to open them all with one click."
+
+msgid "ファイルごとに開くアプリを選びます。既定のアプリは変わりません。"
+msgstr "Choose an app for each file. Your default apps will stay the same."
+
 msgid "ファイルのパスをコピー"
 msgstr "Copy file path"
 
@@ -1878,6 +1949,9 @@ msgstr "You’ll be asked again if the file changes."
 
 msgid "ファイルの再ダウンロードは不要です"
 msgstr "No need to download again"
+
+msgid "ファイルの場所が変わりました。セットを編集して選び直してください。"
+msgstr "The file location has changed. Edit the set and choose the file again."
 
 msgid "ファイルの場所を開く"
 msgstr "Show in folder"
@@ -1915,6 +1989,9 @@ msgstr "Register a file"
 msgid "ファイルを確認中…"
 msgstr "Checking file…"
 
+msgid "ファイルを追加"
+msgstr "Add files"
+
 msgid "ファイルを選択"
 msgstr "Choose file"
 
@@ -1941,6 +2018,9 @@ msgstr "Adding to Open With…"
 
 msgid "ファイルを開けませんでした"
 msgstr "Couldn’t open file"
+
+msgid "ファイルセット"
+msgstr "File sets"
 
 msgid "ファイルマネージャー"
 msgstr "File manager"
@@ -2437,6 +2517,9 @@ msgstr "Close apps launched by WinHarbor first."
 msgid "先にアプリをインストールしてから、もう一度検索してください。"
 msgstr "Install an app first, then search again."
 
+msgid "先にアプリを追加してください"
+msgstr "Add an app first"
+
 msgid "先にインストールを済ませてから、文書を開くアプリ本体を選んでください。"
 msgstr "Install the app first, then choose its executable to open documents."
 
@@ -2604,11 +2687,17 @@ msgstr "File types to add to Open With (.txt, .png, text, image, etc.). Repeat f
 msgid "右クリックの候補に追加する種類（.txt、.png、text、image など）。繰り返し指定可。none は全解除"
 msgstr "File types for Open With (.txt, .png, text, image, etc.). Repeat for each type or use none to remove all"
 
+msgid "同じファイルが複数あります。1 件だけ残してください。"
+msgstr "Each file can appear only once in a set."
+
 msgid "同じフォルダー以下のアプリと環境を共有"
 msgstr "Share this environment with apps in the same folder"
 
 msgid "同じフォルダー以下の未登録アプリにもこの環境を使う"
 msgstr "Use this environment for unregistered apps in this folder and its subfolders"
+
+msgid "同じ名前のセットがあります。別の名前を入力してください。"
+msgstr "A set with that name already exists. Choose a different name."
 
 msgid "同じ版がある場合もセットアップを開く"
 msgstr "Run the installer even if this version is installed"
@@ -3384,6 +3473,9 @@ msgstr "Check exit code"
 msgid "結果を JSON で出力"
 msgstr "Output JSON"
 
+msgid "編集"
+msgstr "Edit"
+
 msgid "署名と中身を検証して Win32 アプリを登録する"
 msgstr "Check the signature and contents, then register the Win32 app"
 
@@ -3774,6 +3866,9 @@ msgstr "Reopen…"
 
 msgid "開く"
 msgstr "Open"
+
+msgid "開くアプリ"
+msgstr "Open with"
 
 msgid "開くファイルの種類…"
 msgstr "File types…"

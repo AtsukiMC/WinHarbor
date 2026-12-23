@@ -62,6 +62,7 @@ jobs:
         run: |
           make test-report-ui test-presentation
           sh tools/isolated.sh tests/inbox_ui.py
+          sh tools/isolated.sh tests/file_sets_ui.py
           sh tools/isolated.sh tests/update_ui.py
       - name: Build and validate native packages
         run: |

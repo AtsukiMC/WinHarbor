@@ -337,7 +337,7 @@ def exercise():
                   if isinstance(item, Gtk.ListBoxRow)]
     check("No search or runtime controls before adding the first app",
           not app.search_box.get_visible() and not app.primary.get_visible()
-          and navigation == ["アプリ", "ゲーム", "フォルダー", "実行状況", "設定"])
+          and navigation == ["アプリ", "ゲーム", "ファイルセット", "フォルダー", "実行状況", "設定"])
     yield from drag_from_gtk(Path("build/fixtures/probe.exe").resolve())
     yield 400
     press_shortcut("ctrl+o")
