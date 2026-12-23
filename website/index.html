@@ -199,7 +199,7 @@
       </div>
     </section>
     <section class="preview wrap" aria-labelledby="preview-title">
-      <a href="/assets/{{ screenshot }}">
+      <a href="/assets/{{ screenshot }}" data-preview aria-label="{{ t('初回起動画面を拡大', 'Enlarge the first launch screenshot') }}">
         <img src="/assets/{{ screenshot }}" loading="lazy" alt="{{ screenshot_alt }}" width="1024" height="680" />
       </a>
       <div>
@@ -361,6 +361,12 @@
         </div>
       </div>
     </footer>
+    <dialog id="screenshot" aria-label="{{ screenshot_alt }}">
+      <button class="close" aria-label="{{ t('閉じる', 'Close') }}">
+        <svg><use href="#close" /></svg>
+      </button>
+      <img src="/assets/{{ screenshot }}" loading="lazy" alt="{{ screenshot_alt }}" width="1024" height="680" />
+    </dialog>
     <dialog id="download" aria-labelledby="title">
       <button class="close" aria-label="{{ t('閉じる', 'Close') }}">
         <svg><use href="#close" /></svg>

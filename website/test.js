@@ -19,6 +19,17 @@ async function check(browser, origin) {
       await page.waitForURL(origin + "/" + language);
       assert.equal(await page.locator("html").getAttribute("lang"), language);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      const preview = page.locator("[data-preview]");
+      await preview.click();
+      const image = page.locator("#screenshot img");
+      await image.evaluate((img) => img.decode());
+      assert.equal(await image.getAttribute("src"), await preview.getAttribute("href"));
+      assert.equal(page.url(), origin + "/" + language);
+      if (width === 320) await page.click("#screenshot .close");
+      else if (width === 851) await page.keyboard.press("Escape");
+      else await page.mouse.click(4, 4);
+      await page.waitForSelector("#screenshot", { state: "hidden" });
+      assert.ok(await preview.evaluate((link) => link === document.activeElement));
       await page.click(".hero [data-download]");
       assert.equal(await page.locator("dialog[open] .packages a").count(), 4);
       await page.keyboard.press("Escape");
