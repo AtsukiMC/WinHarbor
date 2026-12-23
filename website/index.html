@@ -14,7 +14,6 @@
     <link rel="preload" href="assets/Manrope.ttf" as="font" type="font/ttf" crossorigin />
     <link rel="stylesheet" href="style.css" />
     <script defer src="main.js"></script>
-    <script defer src="issues.js"></script>
   </head>
   <body id="top">
     <svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -51,9 +50,6 @@
           <a href="#features"><span data-en="Features">機能</span></a
           ><a href="#start"><span data-en="Guide">使い方</span></a
           ><a href="#faq"><span class="full-label" data-en="FAQ">よくある質問</span><span class="short-label">FAQ</span></a>
-          <a href="#known-issues" aria-label="既知の不具合" data-label="Known issues">
-            <span class="full-label" data-en="Known issues">既知の不具合</span><span class="short-label" data-en="Issues">不具合</span>
-          </a>
           <div class="social">
             <a href="https://github.com/AtsukiMC/WinHarbor" aria-label="GitHub">
               <svg aria-hidden="true"><use href="#git" /></svg>
@@ -331,29 +327,10 @@
         </details>
       </div>
     </section>
-    <section id="known-issues" class="wrap" aria-labelledby="issues-title">
-      <div>
-        <h2 id="issues-title" data-en="Known issues">既知の不具合</h2>
-        <span class="issues-version" data-en="Reported in WinHarbor">アプリから届いた報告</span>
-        <div id="issue-account"></div>
-      </div>
-      <div>
-        <div class="issue-tabs">
-          <button id="pending" aria-pressed="true" data-en="Open">未解決</button>
-          <button id="resolved" aria-pressed="false" data-en="Resolved">解決済み</button>
-        </div>
-        <p id="issue-status" role="status"></p>
-        <div id="issue-list"></div>
-        <button id="issue-more" hidden data-en="Show more">さらに表示</button>
-        <div class="issue-links">
-          <a class="more" href="https://github.com/AtsukiMC/WinHarbor/blob/main/docs/COMPATIBILITY.md"><span data-en="Compatibility guide (Japanese)">ほかの症状と対処法</span><svg><use href="#outside" /></svg></a>
-          <a class="more" href="https://github.com/AtsukiMC/WinHarbor/issues?q=is%3Aissue%20is%3Aopen%20label%3Abug"><span data-en="Open bugs on GitHub">GitHub で未解決のバグを見る</span><svg><use href="#outside" /></svg></a>
-        </div>
-      </div>
-    </section>
     <footer>
       <div class="wrap">
         <a class="brand" href="#top"><img src="assets/icon.svg" alt="" />WinHarbor</a>
+        <a href="/reports" data-en="Admin sign-in">管理者ログイン</a>
         <div class="social">
           <a href="https://github.com/AtsukiMC/WinHarbor" aria-label="GitHub">
             <svg aria-hidden="true"><use href="#git" /></svg>

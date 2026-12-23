@@ -195,7 +195,7 @@ def create_app(origin, database, client="", secret=""):
                 ),
             ).fetchone()
         if not configured or not flow or not request.args.get("code"):
-            return redirect("/?login=failed#known-issues")
+            return redirect("/reports?login=failed")
         uid, name = identify(client, secret, callback, request.args["code"], flow["verifier"])
         with connection() as db:
             if flow["port"]:
@@ -206,7 +206,7 @@ def create_app(origin, database, client="", secret=""):
                 )
                 response = redirect(f"http://127.0.0.1:{flow['port']}/finish?code={code}")
             else:
-                response = redirect("/#known-issues")
+                response = redirect("/reports")
                 response.set_cookie(SESSION, create_session(db, "web", uid, name), **cookie)
         response.delete_cookie("wh_flow")
         return response
@@ -247,7 +247,9 @@ def create_app(origin, database, client="", secret=""):
 
     @app.get("/api/issues")
     def issues():
-        user = current(required=False)
+        user = current()
+        if user["uid"] != OWNER:
+            abort(403)
         resolved = request.args.get("status") == "resolved"
         cursor = request.args.get("before", 2**63 - 1, type=int)
         if not 0 < cursor < 2**63:
@@ -264,9 +266,7 @@ def create_app(origin, database, client="", secret=""):
         return jsonify(
             items=[dict(r) for r in rows[:20]],
             more=len(rows) > 20,
-            configured=configured,
-            login=user["login"] if user else None,
-            owner=bool(user and user["uid"] == OWNER),
+            login=user["login"],
         )
 
     @app.post("/api/issues")
@@ -326,6 +326,10 @@ def create_app(origin, database, client="", secret=""):
                 [(int(time.time()), i, user["uid"]) for i in ids],
             )
         return jsonify(ok=True)
+
+    @app.get("/reports")
+    def inbox():
+        return send_from_directory(SITE, "reports.html")
 
     @app.get("/")
     def index():

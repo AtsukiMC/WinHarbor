@@ -66,14 +66,21 @@ class Reports(unittest.TestCase):
         result = reporter.request("issues", data, token=reporter.token())
         self.assertEqual(result["id"], 1)
         url = "/api/issues/1/resolve"
-        page = self.web.get("/api/issues").json
-        self.assertEqual(set(page["items"][0]), {"title", "body", "id", "created", "resolved"})
-        self.assertFalse(page["owner"])
+        self.assertEqual(self.web.get("/api/issues").status_code, 401)
         self.assertEqual(self.web.post(url, headers=self.origin, json={}).status_code, 401)
-        self.sign_in(12)
+        # sign_in deliberately returns the owner login with a different account ID.
+        self.assertEqual(self.sign_in(12), "/reports")
+        for query in ("", "?status=resolved", "?before=10"):
+            denied = self.web.get("/api/issues" + query)
+            self.assertEqual(denied.status_code, 403)
+            self.assertNotIn("文書", denied.get_data(as_text=True))
         self.assertEqual(self.web.post(url, headers=self.origin, json={"uid": OWNER}).status_code, 403)
         self.sign_in(OWNER)
-        self.assertTrue(self.web.get("/api/issues").json["owner"])
+        page = self.web.get("/api/issues")
+        self.assertEqual(page.headers["Cache-Control"], "no-store")
+        self.assertEqual(set(page.json["items"][0]), {"title", "body", "id", "created", "resolved"})
+        self.assertEqual(page.json["items"][0]["body"], data["body"])
+        self.assertEqual(self.web.get("/api/issues").status_code, 200)
         self.assertEqual(self.web.post(url, json={}).status_code, 403)
         self.assertEqual(self.web.post(url, headers=self.origin, json={}).status_code, 200)
         self.assertEqual(self.web.post(url, headers=self.origin, json={}).status_code, 409)
@@ -90,7 +97,7 @@ class Reports(unittest.TestCase):
             self.web.get("/api/mine", headers={"Authorization": "Bearer " + token}).status_code, 401
         )
         self.web.post("/api/logout", headers=self.origin, json={})
-        self.assertFalse(self.web.get("/api/issues").json["owner"])
+        self.assertEqual(self.web.get("/api/issues").status_code, 401)
 
     def test_invalid_inputs_and_session_boundaries(self):
         self.assertEqual(self.web.post("/api/issues", json={}).status_code, 401)
@@ -101,7 +108,7 @@ class Reports(unittest.TestCase):
             self.web.post("/api/issues", json={}, headers={"Origin": "https://example.com"}).status_code, 403
         )
         client = self.desktop(OWNER)
-        self.assertFalse(self.web.get("/api/issues").json["owner"])
+        self.assertEqual(self.web.get("/api/issues").status_code, 401)
         headers = {"Authorization": "Bearer " + client.token()}
         self.assertEqual(
             self.web.post("/api/issues/1/resolve", headers=headers | self.origin, json={}).status_code, 401
@@ -127,7 +134,7 @@ class Reports(unittest.TestCase):
             self.assertIn("code_verifier", token.call_args.kwargs["data"])
             self.assertEqual(profile.call_args.args[0], "https://api.github.com/user")
             self.assertEqual(profile.call_args.kwargs["headers"]["Authorization"], "Bearer test-only")
-            self.assertTrue(self.web.get("/api/issues").json["owner"])
+            self.assertEqual(self.web.get("/api/issues").status_code, 200)
 
     def test_cannot_redeem_someone_elses_app_code(self):
         with Login(self.url) as flow:
@@ -135,12 +142,12 @@ class Reports(unittest.TestCase):
             code = parse_qs(urlsplit(callback).query)["code"][0]
             response = self.web.post("/api/exchange", json={"code": code, "verifier": "wrong"})
             self.assertEqual(response.status_code, 401)
-            self.assertFalse(self.web.get("/api/issues").json["owner"])
+            self.assertEqual(self.web.get("/api/issues").status_code, 401)
 
     def test_read_only_preview(self):
         preview = create_app(self.url, self.state / "preview")
         preview.config["SERVER_NAME"] = urlsplit(self.url).netloc
         web = preview.test_client()
-        self.assertFalse(web.get("/api/issues").json["configured"])
+        self.assertFalse(web.get("/api/ready").json["configured"])
         self.assertEqual(web.get("/auth/login").status_code, 503)
         self.assertEqual(web.get("/api/mine").status_code, 401)

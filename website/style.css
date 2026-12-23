@@ -354,12 +354,12 @@ video {
   border-bottom: 1px solid;
   padding-bottom: 4px;
 }
-:is(#faq, #known-issues) {
+:is(#faq, #reports) {
   padding: 100px 0;
   display: grid;
   grid-template-columns: 39% 61%;
 }
-#known-issues {
+#reports {
   border-top: 1px solid var(--line);
 }
 .issues-version {
@@ -367,12 +367,7 @@ video {
   margin: 12px 20px 24px 0;
   font-size: 14px;
 }
-.issue-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 28px;
-  margin-top: 28px;
-}
+.issue-tabs[hidden] { display: none; }
 details:first-child {
   border-top: 1px solid var(--line);
 }
@@ -624,7 +619,7 @@ small {
   .steps button {
     padding: 15px 0;
   }
-  :is(#faq, #known-issues) {
+  :is(#faq, #reports) {
     grid-template-columns: 32% 68%;
   }
 }
@@ -710,11 +705,11 @@ small {
     justify-content: center;
   }
   #start,
-  :is(#faq, #known-issues) {
+  :is(#faq, #reports) {
     padding: 58px 0;
   }
   .guide,
-  :is(#faq, #known-issues) {
+  :is(#faq, #reports) {
     display: block;
   }
   .guide {
@@ -746,7 +741,7 @@ small {
   .guide-heading .more {
     font-size: 14px;
   }
-  :is(#faq, #known-issues) h2 {
+  :is(#faq, #reports) h2 {
     margin-bottom: 18px;
   }
   summary {

@@ -100,7 +100,7 @@ def show(app, parent, job=None):
 
     if Inbox(app.store.paths.logs.parent).origin:
         form.content_box.insert_child_after(
-            button("公式サイトに報告する…", lambda: online(app, form, description.props.text)), field)
+            button("開発者に報告する…", lambda: online(app, form, description.props.text)), field)
 
     def saved(result):
         path, body = result
@@ -178,7 +178,7 @@ def online(app, parent, description=None):
     def render(account):
         app.clear(form.content_box)
         if not account:
-            form.append(text("GitHub でログインすると、公式サイトに不具合を報告できます。"
+            form.append(text("GitHub でログインすると、開発者に不具合を報告できます。"
                              "解決したときは WinHarbor でお知らせします。"),
                         button("GitHub でログイン", lambda: form.invoke(sign_in), style="suggested-action"))
             return
@@ -192,7 +192,7 @@ def online(app, parent, description=None):
             area, body = editor(140)
             body.set_text(description)
 
-            def publish():
+            def submit():
                 data = {"title": title.get_text().strip(), "body": body.props.text.strip()}
                 if not data["title"] or not data["body"] or len(data["body"]) > 2000:
                     raise Problem("件名と本文を入力してください。本文は 2,000 文字までです。")
@@ -200,14 +200,13 @@ def online(app, parent, description=None):
 
             def sent(result):
                 app.clear(form.content_box)
-                form.append(text(f"報告 #{result['id']} を公開しました。", "title-3"),
-                            text("解決すると「設定」の「報告と通知」に届きます。"),
-                            button("公式サイトを見る", lambda: open_page(form, client.origin + "/#known-issues")))
+                form.append(text(f"報告 #{result['id']} を送信しました。", "title-3"),
+                            text("解決すると「設定」の「報告と通知」に届きます。"))
 
-            form.append(text("公式サイトに公開する内容", "heading"), title, area,
-                        text("件名と本文は誰でも読めます。個人情報やセキュリティの問題は書かないでください。"
-                             "ログ、画像、アカウント名は公開されません。"),
-                        button("件名と本文を公開する", lambda: form.invoke(publish), style="suggested-action"))
+            form.append(text("開発者に送信する内容", "heading"), title, area,
+                        text("報告一覧は開発者だけが閲覧できます。個人情報やセキュリティの問題は書かないでください。"
+                             "ログや画像は送信されません。"),
+                        button("件名と本文を送信する", lambda: form.invoke(submit), style="suggested-action"))
         else:
             items = account["items"]
             form.append(text("自分の報告" if items else "まだ報告はありません。", "heading"),
