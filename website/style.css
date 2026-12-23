@@ -66,8 +66,29 @@ svg {
   margin: auto;
 }
 .cover {
-  background: #fce9d4 url(assets/harbor.webp) center bottom/cover no-repeat;
+  position: relative;
+  --harbor-x: 0.50;
+  background: #fce9d4 url(assets/harbor.webp) calc(var(--harbor-x) * 100%) bottom/cover no-repeat;
   min-height: max(645px, 50.6vw);
+}
+/* Match the bottom-aligned artwork, including its horizontal crop. */
+.harbor-map {
+  position: absolute;
+  inset: 0;
+  container-type: size;
+  pointer-events: none;
+}
+.harbor-map a {
+  --height: var(--harbor-height, max(100cqh, 100cqw * 846 / 1859));
+  --width: calc(var(--height) * 1859 / 846);
+  position: absolute;
+  left: calc((100% - var(--width)) * var(--harbor-x) + var(--width) * 1049 / 1859);
+  bottom: calc(var(--height) * (846 - 355) / 846);
+  transform: translate(-50%, 50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  pointer-events: auto;
 }
 .guide-heading,
 header,
@@ -354,12 +375,12 @@ video {
   border-bottom: 1px solid;
   padding-bottom: 4px;
 }
-:is(#faq, #known-issues) {
+:is(#faq, #reports) {
   padding: 100px 0;
   display: grid;
   grid-template-columns: 39% 61%;
 }
-#known-issues {
+#reports {
   border-top: 1px solid var(--line);
 }
 .issues-version {
@@ -367,12 +388,7 @@ video {
   margin: 12px 20px 24px 0;
   font-size: 14px;
 }
-.issue-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px 28px;
-  margin-top: 28px;
-}
+.issue-tabs[hidden] { display: none; }
 details:first-child {
   border-top: 1px solid var(--line);
 }
@@ -529,16 +545,6 @@ small {
   font-weight: 500;
   font-size: 0.82em;
 }
-#cinema {
-  background: #091420;
-  padding: 0;
-  width: min(94vw, 138vh, 1280px);
-  overflow: visible;
-}
-#cinema .close {
-  top: -46px;
-  right: 0;
-}
 @media (min-width: 1600px) {
   .wrap {
     width: 86%;
@@ -559,7 +565,7 @@ small {
     width: 89%;
   }
   .cover {
-    background-position: 53% bottom;
+    --harbor-x: 0.53;
   }
   .hero {
     padding-top: 54px;
@@ -576,7 +582,7 @@ small {
 }
 @media (max-width: 980px) {
   .cover {
-    background-position: 55% bottom;
+    --harbor-x: 0.55;
     min-height: 590px;
   }
   .hero {
@@ -624,7 +630,7 @@ small {
   .steps button {
     padding: 15px 0;
   }
-  :is(#faq, #known-issues) {
+  :is(#faq, #reports) {
     grid-template-columns: 32% 68%;
   }
 }
@@ -671,9 +677,9 @@ small {
     padding: 15px;
   }
   .cover {
-    background-size: auto 83vw;
-    background-position: 79% bottom;
-    position: relative;
+    --harbor-height: 83vw;
+    background-size: auto var(--harbor-height);
+    --harbor-x: 0.79;
     isolation: isolate;
     background-color: #ffebd2;
   }
@@ -710,11 +716,11 @@ small {
     justify-content: center;
   }
   #start,
-  :is(#faq, #known-issues) {
+  :is(#faq, #reports) {
     padding: 58px 0;
   }
   .guide,
-  :is(#faq, #known-issues) {
+  :is(#faq, #reports) {
     display: block;
   }
   .guide {
@@ -746,7 +752,7 @@ small {
   .guide-heading .more {
     font-size: 14px;
   }
-  :is(#faq, #known-issues) h2 {
+  :is(#faq, #reports) h2 {
     margin-bottom: 18px;
   }
   summary {
@@ -782,7 +788,7 @@ small {
     padding-top: 24px;
   }
   .cover {
-    background-position: 76% bottom;
+    --harbor-x: 0.76;
   }
   .gold {
     font-size: 14px;
@@ -905,9 +911,6 @@ small {
 }
 .preference:hover {
   background: #849db52b;
-}
-.preference:focus-within {
-  outline: 2px solid #398ee3;
 }
 .moon,
 [data-theme="dark"] .sun {
@@ -1119,4 +1122,71 @@ small {
   background: var(--gold);
   color: #101d2f;
   font-weight: 700;
+}
+
+.gate {
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  position: relative;
+  isolation: isolate;
+}
+.gate-art {
+  position: absolute;
+  inset: 0 0 0 48%;
+  z-index: -1;
+  background: url(/assets/harbor.webp) 78% bottom / cover;
+}
+.gate main {
+  align-self: center;
+  padding: 3rem 0 12vh;
+  padding-right: 46%;
+}
+.gate strong {
+  font-size: clamp(62px, 8vw, 128px);
+  line-height: 1;
+  letter-spacing: -.05em;
+}
+.gate h1 {
+  font-size: clamp(26px, 3vw, 52px);
+  line-height: 1.35;
+  margin: 18px 0;
+  text-wrap: balance;
+}
+.gate p {
+  font-size: 16px;
+  line-height: 1.8;
+  max-width: 24em;
+  margin-bottom: 18px;
+}
+.gate-action, .gate-home {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  margin-top: 24px;
+}
+.gate-action {
+  border-radius: 32px;
+  background: var(--gold);
+  color: #101d2f;
+  padding: 15px 25px;
+}
+.gate-action:hover { background: #ffdc4e; }
+.gate-action svg { width: 23px; height: 23px; }
+.gate-home { font-size: 14px; }
+.gate-home:hover { text-decoration: underline; }
+[data-theme="dark"] .gate-art {
+  background-color: #697c9d;
+  background-blend-mode: multiply;
+}
+@media (max-width: 800px) {
+  .gate { grid-template-rows: auto 1fr auto; }
+  .gate main { padding: 32px 0 48px; }
+  .gate-art {
+    position: static;
+    height: min(40svh, 75vw);
+    background-position: 80% 65%;
+  }
 }

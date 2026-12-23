@@ -1,8 +1,6 @@
 const menu = document.querySelector("#menu");
 const nav = document.querySelector("#links");
 const guide = document.querySelector(".example video");
-const film = document.querySelector("#cinema video");
-const cinema = document.querySelector("#cinema");
 const download = document.querySelector("#download");
 const steps = Array.from(document.querySelectorAll(".steps button"));
 const descriptions = document.querySelectorAll(".example p");
@@ -28,11 +26,6 @@ document.querySelectorAll("[data-download]").forEach((button) => {
     download.showModal();
   };
 });
-document.querySelector("#watch").onclick = () => {
-  cinema.showModal();
-  film.play().catch(() => film.focus());
-};
-cinema.onclose = () => film.pause();
 
 document.querySelectorAll("dialog").forEach((dialog) => {
   dialog.querySelector(".close").onclick = () => dialog.close();

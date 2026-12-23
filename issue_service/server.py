@@ -11,7 +11,16 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 
 import requests
-from flask import Flask, abort, g, jsonify, redirect, request, send_from_directory
+from flask import (
+    Flask,
+    abort,
+    g,
+    jsonify,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+)
 
 OWNER = 234357904  # GitHub numeric account ID, not a mutable login or a client claim.
 SITE = Path(__file__).resolve().parents[1] / "website"
@@ -83,7 +92,7 @@ def create_app(origin, database, client="", secret=""):
         or not (url.scheme == "https" or url.scheme == "http" and url.hostname == "127.0.0.1")
     ):
         raise ValueError("Use HTTPS or local 127.0.0.1")
-    app = Flask(__name__, static_folder=None)
+    app = Flask(__name__, static_folder=None, template_folder=str(SITE))
     app.config.update(MAX_CONTENT_LENGTH=16384, TRUSTED_HOSTS=[url.hostname])
     callback = origin + "/auth/callback"
     cookie = {"secure": url.scheme == "https", "httponly": True, "samesite": "Lax"}
@@ -195,7 +204,7 @@ def create_app(origin, database, client="", secret=""):
                 ),
             ).fetchone()
         if not configured or not flow or not request.args.get("code"):
-            return redirect("/?login=failed#known-issues")
+            return redirect("/login?login=failed")
         uid, name = identify(client, secret, callback, request.args["code"], flow["verifier"])
         with connection() as db:
             if flow["port"]:
@@ -206,7 +215,7 @@ def create_app(origin, database, client="", secret=""):
                 )
                 response = redirect(f"http://127.0.0.1:{flow['port']}/finish?code={code}")
             else:
-                response = redirect("/#known-issues")
+                response = redirect("/reports")
                 response.set_cookie(SESSION, create_session(db, "web", uid, name), **cookie)
         response.delete_cookie("wh_flow")
         return response
@@ -247,7 +256,9 @@ def create_app(origin, database, client="", secret=""):
 
     @app.get("/api/issues")
     def issues():
-        user = current(required=False)
+        user = current()
+        if user["uid"] != OWNER:
+            abort(403)
         resolved = request.args.get("status") == "resolved"
         cursor = request.args.get("before", 2**63 - 1, type=int)
         if not 0 < cursor < 2**63:
@@ -264,9 +275,7 @@ def create_app(origin, database, client="", secret=""):
         return jsonify(
             items=[dict(r) for r in rows[:20]],
             more=len(rows) > 20,
-            configured=configured,
-            login=user["login"] if user else None,
-            owner=bool(user and user["uid"] == OWNER),
+            login=user["login"],
         )
 
     @app.post("/api/issues")
@@ -327,13 +336,57 @@ def create_app(origin, database, client="", secret=""):
             )
         return jsonify(ok=True)
 
+    def gate(kind, heading, english, status):
+        return render_template(
+            "gate.html", kind=kind, heading=heading, english=english,
+            configured=configured, failed=request.args.get("login") == "failed",
+        ), status
+
+    @app.errorhandler(404)
+    def missing(_error):
+        if request.path.startswith("/api/"):
+            return jsonify(error="Not found"), 404
+        return gate("missing", "ページが見つかりません", "Page not found", 404)
+
+    @app.get("/robots.txt")
+    def robots():
+        return app.response_class(
+            f"User-agent: *\nDisallow: /api/\nDisallow: /auth/\nSitemap: {origin}/sitemap.xml\n",
+            mimetype="text/plain",
+        )
+
+    @app.get("/sitemap.xml")
+    def sitemap():
+        return app.response_class(
+            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+            f'<url><loc>{origin}/</loc></url></urlset>', mimetype="application/xml",
+        )
+
+    @app.get("/login")
+    @app.get("/reports")
+    def inbox():
+        user = current(required=False)
+        if not user:
+            if request.path == "/reports":
+                return redirect("/login")
+            return gate("login", "ログイン", "Sign in", 200)
+        if user["uid"] != OWNER:
+            return gate("denied", "管理者専用ページです", "Administrators only", 403)
+        if request.path == "/login":
+            return redirect("/reports")
+        return send_from_directory(SITE, "reports.html")
+
     @app.get("/")
     def index():
         return send_from_directory(SITE, "index.html")
 
     @app.get("/<path:name>")
     def files(name):
-        if name not in {"main.js", "issues.js", "preferences.js", "style.css"} and not name.startswith(
+        if re.fullmatch(r"google[a-f0-9]{16}\.html", name) or name == "BingSiteAuth.xml":
+            return send_from_directory(SITE / "verification", name)
+        if re.fullmatch(r"[a-f0-9]{32}\.txt", name):
+            return send_from_directory(SITE / "indexnow", name, mimetype="text/plain")
+        if name not in {"gate.js", "main.js", "issues.js", "preferences.js", "style.css"} and not name.startswith(
             "assets/"
         ):
             abort(404)

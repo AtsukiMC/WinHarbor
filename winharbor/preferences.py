@@ -112,9 +112,7 @@ class Preferences:
                         "dialog-warning-symbolic")
         if desktop.advertisement(self.store) is not None:
             info.append(button("アンインストール", self.app.guard(self.uninstall), style="flat"))
-        inbox = button("報告と通知", self.app.guard(lambda: report_view.online(self.app, self.app.window)),
-                       "preferences-system-notifications-symbolic")
-        return box(report, inbox, info)
+        return box(report, info)
 
     def check_updates(self):
         form = Form(self.app, self.app.window, "WinHarbor の更新", width=450, height=250)

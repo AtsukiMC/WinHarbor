@@ -5,6 +5,10 @@
   const status = byId("issue-status");
   const more = byId("issue-more");
   const t = (ja, en) => document.documentElement.lang === "ja" ? ja : en;
+  const tabs = document.querySelector(".issue-tabs");
+  document.querySelectorAll("[data-en]").forEach(node => {
+    node.textContent = t(node.textContent, node.dataset.en);
+  });
   let resolved = false;
   let before;
   let generation = 0;
@@ -20,7 +24,11 @@
     button.disabled = true;
     try {
       const response = await fetch(url, { method: "POST", headers: {"Content-Type": "application/json"}, body: "{}" });
-      if (!response.ok) throw new Error();
+      if (response.status === 401 || response.status === 403) {
+        clearReports();
+      } else if (!response.ok) {
+        throw new Error();
+      }
       await load();
     } catch {
       status.textContent = t("変更できませんでした。再読み込みしてログイン状態を確認してください。",
@@ -31,19 +39,11 @@
 
   function showAccount(data) {
     account.replaceChildren();
-    if (data.login) {
-      account.append(element("span", "@" + data.login),
-        element("button", t("ログアウト", "Sign out"), button => update(button, "/api/logout")));
-    } else if (data.configured) {
-      const link = element("a", t("GitHub でログイン", "Sign in with GitHub"));
-      link.href = "/auth/login";
-      account.append(link);
-    } else {
-      account.textContent = t("GitHub ログインは準備中です", "GitHub sign-in is not configured yet");
-    }
+    account.append(element("span", "@" + data.login),
+      element("button", t("ログアウト", "Sign out"), button => update(button, "/api/logout")));
   }
 
-  function report(item, owner) {
+  function report(item) {
     const row = document.createElement("details");
     row.name = "reports";
     const date = new Date((item.resolved || item.created) * 1000).toLocaleDateString(document.documentElement.lang);
@@ -51,7 +51,7 @@
     summary.append(element("span", "#" + item.id + "  " + item.title));
     const body = element("p", item.body);
     body.append(element("small", (item.resolved ? t("解決日 ", "Resolved ") : t("報告日 ", "Reported ")) + date));
-    if (owner && !item.resolved) {
+    if (!item.resolved) {
       body.append(element("button", t("解決済みにする", "Mark as resolved"), button => {
         if (confirm(t("解決済みにして報告者に通知しますか？", "Resolve and notify the reporter?"))) {
           update(button, "/api/issues/" + item.id + "/resolve");
@@ -74,20 +74,23 @@
       const params = new URLSearchParams({status: resolved ? "resolved" : "open"});
       if (before) params.set("before", before);
       const response = await fetch("/api/issues?" + params, {cache: "no-store", signal: AbortSignal.timeout(10000)});
+      if (generation !== current) return;
+      if (response.status === 401 || response.status === 403) {
+        clearReports();
+        location.replace("/login");
+        return;
+      }
       if (!response.ok) throw new Error();
       const data = await response.json();
       if (generation !== current) return;
+      tabs.hidden = false;
       showAccount(data);
-      for (const item of data.items) list.append(report(item, data.owner));
+      for (const item of data.items) list.append(report(item));
       before = data.items.at(-1)?.id;
       more.hidden = !data.more;
       status.textContent = list.childElementCount ? "" : resolved
         ? t("解決済みの報告はまだありません。", "No resolved reports yet.")
         : t("現在、未解決の報告はありません。", "No open reports.");
-      if (new URLSearchParams(location.search).get("login") === "failed") {
-        status.textContent = t("ログインを完了できませんでした。", "Sign-in was not completed.");
-        history.replaceState(null, "", location.pathname + location.hash);
-      }
     } catch {
       if (generation !== current) return;
       status.replaceChildren(element("button", t("報告を取得できませんでした。再試行", "Could not load reports. Retry"), () => load(append)));
@@ -103,7 +106,25 @@
     };
   }
   more.onclick = () => load(true);
-  new MutationObserver(() => load()).observe(document.documentElement, {attributes:true, attributeFilter:["lang"]});
+  function clearReports() {
+    list.replaceChildren();
+    account.replaceChildren();
+    tabs.hidden = more.hidden = true;
+    before = null;
+  }
+
+  // Recheck the session on return, including after sign-out in another tab.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      generation++;
+      clearReports();
+    } else {
+      load();
+    }
+  });
+  window.addEventListener("pagehide", () => {
+    generation++;
+    clearReports();
+  });
   window.addEventListener("pageshow", () => load());
-  document.querySelector('a[href="#known-issues"]').addEventListener("click", () => load());
 })();

@@ -81,7 +81,7 @@ Windows 専用のドライバーや一部のアンチチートが必要なゲー
 | WinHarbor を更新する | **設定 → 更新を確認** を開きます。新しいバージョンがあれば、作業を保存して Windows アプリを閉じ、**更新する** を押します。 |
 | インストールしたアプリを探す | **アプリ → インストール済みを探す** を選びます。[一覧に見つからないとき](docs/GUIDE.md#候補に本体が出てこないとき) |
 | 起動できない原因を調べる | アプリの **原因を確認** を押します。以前の記録は **設定 → ログ** から開けます。[症状別の対処方法](docs/COMPATIBILITY.md#症状別の確認方法) |
-| 不具合を報告する | **設定 → 問題を報告** から、公式サイトに件名と本文を公開できます（連携版）。添付ファイルがある場合は ZIP を作成して GitHub に投稿します。[報告の手順](docs/GUIDE.md#問題を報告する) |
+| 不具合を報告する | **設定 → 問題を報告** から、説明やログ、画像を ZIP に保存できます。投稿する場合はブラウザーで GitHub を開きます。[報告の手順](docs/GUIDE.md#問題を報告する) |
 
 [不具合の一覧](https://github.com/AtsukiMC/WinHarbor/issues?q=is%3Aissue+is%3Aopen+label%3Abug) · [新しい不具合を報告](https://github.com/AtsukiMC/WinHarbor/issues/new?template=bug.yml) · [脆弱性を非公開で報告](https://github.com/AtsukiMC/WinHarbor/security/advisories/new)
 
