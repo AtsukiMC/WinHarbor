@@ -272,6 +272,9 @@ dialog p {
   padding: 60px 0 90px;
   border-top: 1px solid var(--line);
 }
+[data-preview] {
+  cursor: zoom-in;
+}
 .preview img {
   display: block;
   width: 100%;
@@ -550,6 +553,23 @@ dialog::backdrop {
 }
 .close:hover {
   background: var(--gold);
+}
+#screenshot {
+  width: min(94vw, 1024px, (94dvh - 52px) * 1024 / 680);
+  max-height: 94dvh;
+  padding: 52px 0 0;
+  border-radius: 14px;
+}
+#screenshot .close {
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+}
+#screenshot img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 dialog h2 {
   font-size: 29px;

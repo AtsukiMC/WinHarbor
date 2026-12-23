@@ -1,7 +1,6 @@
 const menu = document.querySelector("#menu");
 const nav = document.querySelector("#links");
 const guide = document.querySelector(".example video");
-const download = document.querySelector("#download");
 const steps = Array.from(document.querySelectorAll(".steps button"));
 const descriptions = document.querySelectorAll(".example p");
 
@@ -21,19 +20,18 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-if (download.showModal) {
-  document.querySelectorAll("[data-download]").forEach((link) => {
+function bindDialog(selector, dialog) {
+  if (!dialog.showModal) return;
+  document.querySelectorAll(selector).forEach((link) => {
     link.setAttribute("aria-haspopup", "dialog");
     link.onclick = (event) => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-      download.showModal();
+      dialog.showModal();
       event.preventDefault();
       guide.pause();
     };
   });
-}
-
-document.querySelectorAll("dialog").forEach((dialog) => {
+  dialog.addEventListener("close", syncPlayback);
   dialog.querySelector(".close").onclick = () => dialog.close();
   dialog.onclick = (event) => {
     if (event.target !== dialog) return;
@@ -46,7 +44,10 @@ document.querySelectorAll("dialog").forEach((dialog) => {
     )
       dialog.close();
   };
-});
+}
+
+bindDialog("[data-download]", document.querySelector("#download"));
+bindDialog("[data-preview]", document.querySelector("#screenshot"));
 
 function selectGuide(index) {
   const button = steps[index];
@@ -120,7 +121,7 @@ function updateButton() {
 }
 
 function syncPlayback() {
-  if (!visible || document.hidden || download.open || !wantsPlayback) {
+  if (!visible || document.hidden || document.querySelector("dialog[open]") || !wantsPlayback) {
     guide.pause();
     return;
   }
@@ -139,7 +140,6 @@ guide.addEventListener("pause", updateButton);
 guide.addEventListener("emptied", updateButton);
 guide.addEventListener("error", () => { playback.hidden = true; });
 guide.addEventListener("loadstart", () => { playback.hidden = false; });
-download.addEventListener("close", syncPlayback);
 document.addEventListener("visibilitychange", syncPlayback);
 reducedMotion.addEventListener("change", () => {
   if (reducedMotion.matches) wantsPlayback = false;
