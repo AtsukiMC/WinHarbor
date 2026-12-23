@@ -99,7 +99,7 @@ def prepare():
     command("update-desktop-database", ENTRY.parent)
     original = CONFIG.read_bytes()
     assert all(baseline.name in default(key) for key in types)
-    command(APP, "install", "--open-with", "--choose-files")
+    command(APP, "install", "--open-with", "--quick-open", "--choose-files")
     command("desktop-file-validate", CHOOSER)
     if KDE:
         command("kbuildsycoca5", "--noincremental")

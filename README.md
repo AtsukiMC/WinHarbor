@@ -1,6 +1,12 @@
 # WinHarbor
 
-**いつもの Windows アプリを、Linux でも。**
+Open a file on Linux, pick a Windows app, and save changes back to the original. WinHarbor manages Wine, installers and portable ZIP apps. Its game library also lists local games and titles installed through Steam or Heroic.
+
+[Download for x86-64 Linux](https://github.com/AtsukiMC/WinHarbor/releases/latest) · [Get started](docs/QUICKSTART.en.md) · [Compatibility](docs/COMPATIBILITY.en.md) · [Changes](CHANGELOG.md) · [CI results](https://github.com/AtsukiMC/WinHarbor/actions/workflows/ci.yml)
+
+Wine apps can access your files. Only open software you trust. The desktop supports English and Japanese. Some diagnostics are still in Japanese.
+
+## Linux で Windows アプリを使う
 
 WinHarbor は、Linux で Windows 向けのアプリやゲームを使うためのオープンソースソフトウェアです。Linux に保存した文書や画像も、使い慣れた Windows アプリで開いて編集できます。
 
@@ -19,7 +25,7 @@ WinHarbor は、Linux で Windows 向けのアプリやゲームを使うため�
 | Arch Linux | `-x86_64.pkg.tar.zst` | [pacman でインストール](docs/GUIDE.md#linux-ごとのインストール方法)します。 |
 | その他の Linux、自分のアカウントだけで使う場合 | `-linux-x86_64.tar.gz` | 展開して `dist` フォルダーの **winharbor** を開きます。 |
 
-[必要なソフトウェア](docs/GUIDE.md#必要なもの) · [動作を確認した環境](docs/TESTING.md#linux-別の動作確認)
+[必要なソフトウェア](docs/GUIDE.md#必要なもの) · [動作を確認した環境](docs/TESTING-HISTORY.md#linux-別の動作確認)
 
 パッケージのインストールが終わったら、アプリメニューから **WinHarbor** を開きます。管理者権限がない場合は、[tar.gz 版の使い方](docs/GUIDE.md#ユーザー単位でインストールする)をご覧ください。
 
@@ -39,7 +45,7 @@ WinHarbor は、Linux で Windows 向けのアプリやゲームを使うため�
 
 ## 右クリックで Windows アプリを起動する
 
-ファイルマネージャーで EXE または MSI を右クリックし、**別のアプリケーションで開く → WinHarbor** を選びます。先に WinHarbor を起動する必要はありません。
+ファイルマネージャーで EXE または MSI を右クリックし、**別のアプリケーションで開く → WinHarbor** を選びます。初めて登録するときは、開く前に確認画面が出ます。確認を省くには **選んだらすぐに起動** をオンにします。
 
 候補に WinHarbor がないときは、WinHarbor を開いて次の設定を確認してください。
 
@@ -78,7 +84,7 @@ Windows 専用のドライバーや一部のアンチチートが必要なゲー
 
 | やりたいこと | 操作 |
 | --- | --- |
-| WinHarbor を更新する | **設定 → 更新を確認** を開きます。新しいバージョンがあれば、作業を保存して Windows アプリを閉じ、**更新する** を押します。 |
+| WinHarbor を更新する | **設定 → 更新を確認** を開きます。システム版は **配布ページを開く** から同じ形式のパッケージを入手します。個人用は作業を保存し、Windows アプリを閉じて **更新する** を押します。 |
 | インストールしたアプリを探す | **アプリ → インストール済みを探す** を選びます。[一覧に見つからないとき](docs/GUIDE.md#候補に本体が出てこないとき) |
 | 起動できない原因を調べる | アプリの **原因を確認** を押します。以前の記録は **設定 → ログ** から開けます。[症状別の対処方法](docs/COMPATIBILITY.md#症状別の確認方法) |
 | 不具合を報告する | **設定 → 問題を報告** から、説明やログ、画像を ZIP に保存できます。投稿する場合はブラウザーで GitHub を開きます。[報告の手順](docs/GUIDE.md#問題を報告する) |
@@ -86,6 +92,8 @@ Windows 専用のドライバーや一部のアンチチートが必要なゲー
 [不具合の一覧](https://github.com/AtsukiMC/WinHarbor/issues?q=is%3Aissue+is%3Aopen+label%3Abug) · [新しい不具合を報告](https://github.com/AtsukiMC/WinHarbor/issues/new?template=bug.yml) · [脆弱性を非公開で報告](https://github.com/AtsukiMC/WinHarbor/security/advisories/new)
 
 ## 関連ドキュメント
+
+[公式サイト](https://winharbor.hikariserver.com/ja) · [変更履歴](CHANGELOG.md) · [互換機能の仕組みと無効化（英語）](docs/ADAPTERS.md) · [参加ルール](CODE_OF_CONDUCT.md)
 
 - **ユーザー向け**：[使い方ガイド](docs/GUIDE.md) · [アンインストール](docs/GUIDE.md#更新と削除)
 - **開発者向け**：[開発に参加する](CONTRIBUTING.md) · [設計](docs/ARCHITECTURE.md) · [テスト](docs/TESTING.md)

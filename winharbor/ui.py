@@ -1,6 +1,5 @@
 """GTK front end. desktop FILE uses only the small confirmation window."""
 
-from collections import Counter
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
@@ -16,6 +15,7 @@ from . import (
     line_setup,
     packages,
 )
+from .app_list import APP_BATCH, AppList
 from .apps import Applications, unavailable_paths
 from .common import Problem, search_key
 from .desktop import (
@@ -26,14 +26,10 @@ from .desktop import (
     receipt_revision,
 )
 from .dialogs import ARCH, WINDOWS, Dialogs
-from .document_view import (
-    choose_again,
-    download_directory,
-    download_list,
-    offer_shortcut,
-)
+from .document_view import choose_again, download_directory
 from .environments import Environments
 from .folder_view import FolderView
+from .i18n import tr
 from .icons import embedded_icon
 from .installers import Installers
 from .jobs import Jobs, phase_label
@@ -47,11 +43,9 @@ from .widgets import (
     Gio,
     GLib,
     Gtk,
-    adaptive_status,
     box,
     button,
     choose_file,
-    details,
     error,
     icon,
     listing,
@@ -66,14 +60,14 @@ from .workspace import Workspace
 
 
 class Page(Enum):
-    APPS = "アプリ", "view-grid-symbolic"
-    GAMES = "ゲーム", "applications-games-symbolic"
-    FOLDERS = "フォルダー", "folder-symbolic"
-    ACTIVITY = "実行状況", "applications-system-symbolic"
-    SETTINGS = "設定", "preferences-system-symbolic"
-    ENVIRONMENTS = "実行環境", "drive-harddisk-symbolic"
-    RUNTIMES = "ランタイム", "package-x-generic-symbolic"
-    LOGS = "ログ", "text-x-generic-symbolic"
+    APPS = tr("アプリ"), "view-grid-symbolic"
+    GAMES = tr("ゲーム"), "applications-games-symbolic"
+    FOLDERS = tr("フォルダー"), "folder-symbolic"
+    ACTIVITY = tr("実行状況"), "applications-system-symbolic"
+    SETTINGS = tr("設定"), "preferences-system-symbolic"
+    ENVIRONMENTS = tr("実行環境"), "drive-harddisk-symbolic"
+    RUNTIMES = tr("ランタイム"), "package-x-generic-symbolic"
+    LOGS = tr("ログ"), "text-x-generic-symbolic"
 
     def __init__(self, title, icon_name):
         self.title = title
@@ -82,11 +76,10 @@ class Page(Enum):
 
 NAVIGATION = (Page.APPS, Page.GAMES, Page.FOLDERS, Page.ACTIVITY, Page.SETTINGS)
 LAUNCH_PAGES = {"open": Page.APPS, "games": Page.GAMES, "folders": Page.FOLDERS, "activity": Page.ACTIVITY}
-APP_BATCH = 60
 
 ENV_PHASE = {
-    "new": "初回起動時に準備", "ready": "使用可能", "preparing": "準備中",
-    "failed": "準備に失敗", "purging": "完全削除を中断",
+    "new": tr("初回起動時に準備"), "ready": tr("使用可能"), "preparing": tr("準備中"),
+    "failed": tr("準備に失敗"), "purging": tr("完全削除を中断"),
 }
 
 
@@ -95,14 +88,14 @@ def stamp(job):
 
 
 def job_subtitle(job):
-    code = f' ・ 終了値 {job["code"]}' if job["code"] is not None else ""
+    code = tr(" ・ 終了値 {0}", job['code']) if job["code"] is not None else ""
     phase = phase_label(job)
     if job["phase"] == "running":
         code = ""  # The launcher can exit before its replacement window.
         if job["kind"] in ("msi", "dependency"):
-            phase = "インストール中"
+            phase = tr("インストール中")
     elif job["phase"] == "draining" and job["code"] == 0:
-        phase, code = "ほかの処理が続いています", ""
+        phase, code = tr("ほかの処理が続いています"), ""
     return f'{stamp(job)}  {job["env_name"]}  ・  {phase}{code}'
 
 
@@ -141,7 +134,9 @@ class Harbor(Adw.Application):
         self.type_hints = {}
         self.document_shortcuts = None
         self.menu_revision = 0
-        self.installers_expanded = False
+        self.app_list = AppList(
+            self, show_activity=lambda: self.show_page(Page.ACTIVITY), log_icon=Page.LOGS.icon_name
+        )
         self.scanning = False
         self.incompatible = set()
         self.last_toast = None
@@ -174,7 +169,7 @@ class Harbor(Adw.Application):
             return
         with report_errors(self.activation_error):
             if Adw.get_minor_version() < 4 or Gtk.get_minor_version() < 10:
-                raise Problem("GTK 4.10 以上と libadwaita 1.4 以上が必要です。")
+                raise Problem(tr("GTK 4.10 以上と libadwaita 1.4 以上が必要です。"))
             Gtk.Window.set_default_icon_name(ICON_NAME)
             css = Gtk.CssProvider()
             css.load_from_data(asset("style.css"))
@@ -220,7 +215,7 @@ class Harbor(Adw.Application):
             self.release()
 
         choose_file(None, selected, programs=False, multiple=True, cancelled=self.release,
-                    title="Windows アプリで開くファイルを選択")
+                    title=tr("Windows アプリで開くファイルを選択"))
 
     def activation_error(self, exc):
         self.error_code = 1
@@ -229,7 +224,7 @@ class Harbor(Adw.Application):
             error(self.window, exc)
         else:
             window = Form(self, None, "WinHarbor", width=470, height=245)
-            window.append(text("ファイルを開けませんでした", "title-3"), text(str(exc), selectable=True))
+            window.append(text(tr("ファイルを開けませんでした"), "title-3"), text(str(exc), selectable=True))
             if self.document:
                 window.append(choose_again(self, window, self.document[1]))
             window.present()
@@ -259,8 +254,8 @@ class Harbor(Adw.Application):
         self.nav.set_activate_on_single_click(True)
         self.nav.connect("row-activated", self.activate_row)
         self.runtime_icon = icon("content-loading-symbolic", 17)
-        self.runtime_text = text("確認中…", "caption", hexpand=True)
-        self.add_to_menu = button("メニューに追加", self.guard(self.preferences.install),
+        self.runtime_text = text(tr("確認中…"), "caption", hexpand=True)
+        self.add_to_menu = button(tr("メニューに追加"), self.guard(self.preferences.install),
                                   "list-add-symbolic", style="flat")
         side.set_content(box(scroll(self.nav), box(self.add_to_menu, margin=10), gap=0))
         self.split.set_sidebar(side)
@@ -268,10 +263,10 @@ class Harbor(Adw.Application):
         self.header = Adw.HeaderBar()
         self.heading = Adw.WindowTitle(title=self.page.title)
         self.header.set_title_widget(self.heading)
-        self.menu_button = button("サイドバー", self.toggle_sidebar, "open-menu-symbolic", compact=True)
+        self.menu_button = button(tr("サイドバー"), self.toggle_sidebar, "open-menu-symbolic", compact=True)
         self.menu_button.set_visible(False)
         self.header.pack_start(self.menu_button)
-        self.back = button("設定に戻る", self.go_back, "go-previous-symbolic", compact=True)
+        self.back = button(tr("設定に戻る"), self.go_back, "go-previous-symbolic", compact=True)
         self.header.pack_start(self.back)
         self.actions = box(horizontal=True, gap=6)
         self.header.pack_end(self.actions)
@@ -321,10 +316,10 @@ class Harbor(Adw.Application):
     def open_drop(self, _, files, x, y):
         paths = [file.get_path() for file in files.get_files()]
         if not paths or not all(paths):
-            self.notify("この PC に保存したファイルをドロップしてください。")
+            self.notify(tr("この PC に保存したファイルをドロップしてください。"))
             return False
         if len(paths) > 1 and any(documents.extension(path) in documents.BLOCKED for path in paths):
-            self.notify("アプリとインストーラーは 1 件ずつ開いてください。")
+            self.notify(tr("アプリとインストーラーは 1 件ずつ開いてください。"))
             return False
         with report_errors(lambda exc: error(self.window, exc)):
             self.open_selection(paths)
@@ -366,7 +361,7 @@ class Harbor(Adw.Application):
         content = box(gap=2)
         popup = Gtk.Popover(child=content)
         menu = Gtk.MenuButton(icon_name="view-more-symbolic", popover=popup)
-        label = self.page.title + "の操作"
+        label = self.page.title + tr("の操作")
         menu.set_tooltip_text(label)
         menu.update_property([Gtk.AccessibleProperty.LABEL], [label])
         for title, symbol, action in items:
@@ -386,31 +381,31 @@ class Harbor(Adw.Application):
         if self.page == Page.SETTINGS:
             return
         if self.page == Page.APPS:
-            self.open_files = button("文書や画像を開く", self.guard(self.pick_documents),
+            self.open_files = button(tr("文書や画像を開く"), self.guard(self.pick_documents),
                                      "folder-open-symbolic", compact=compact)
             self.actions.append(self.open_files)
-            title, symbol, action = "アプリを追加", "list-add-symbolic", self.pick_program
+            title, symbol, action = tr("アプリを追加"), "list-add-symbolic", self.pick_program
         elif self.page == Page.FOLDERS:
             # FolderView supplies the actions when the first Windows drive is ready.
             return
         elif self.page == Page.ENVIRONMENTS:
-            title, symbol, action = "環境を作成", "list-add-symbolic", self.dialogs.create_env
+            title, symbol, action = tr("環境を作成"), "list-add-symbolic", self.dialogs.create_env
         elif self.page == Page.RUNTIMES:
-            title, symbol, action = "Wine を登録", "list-add-symbolic", self.dialogs.add_runtime
+            title, symbol, action = tr("Wine を登録"), "list-add-symbolic", self.dialogs.add_runtime
             if compact:
-                self.action_menu((title, symbol, action), ("再確認", "view-refresh-symbolic", self.refresh_wine))
+                self.action_menu((title, symbol, action), (tr("再確認"), "view-refresh-symbolic", self.refresh_wine))
                 return
-            self.actions.append(button("再確認", self.refresh_wine, "view-refresh-symbolic", compact=True))
+            self.actions.append(button(tr("再確認"), self.refresh_wine, "view-refresh-symbolic", compact=True))
         elif self.page == Page.GAMES:
             if compact:
-                self.action_menu(("GPU の設定", "video-display-symbolic", self.library.gpu),
-                                 ("更新", "view-refresh-symbolic", self.refresh))
+                self.action_menu((tr("GPU の設定"), "video-display-symbolic", self.library.gpu),
+                                 (tr("更新"), "view-refresh-symbolic", self.refresh))
             else:
-                self.actions.append(button("GPU の設定", self.guard(self.library.gpu), "video-display-symbolic"))
-                self.actions.append(button("更新", self.refresh, "view-refresh-symbolic", compact=True))
-            title, symbol, action = "ゲームを追加", "list-add-symbolic", self.library.add
+                self.actions.append(button(tr("GPU の設定"), self.guard(self.library.gpu), "video-display-symbolic"))
+                self.actions.append(button(tr("更新"), self.refresh, "view-refresh-symbolic", compact=True))
+            title, symbol, action = tr("ゲームを追加"), "list-add-symbolic", self.library.add
         else:
-            self.actions.append(button("更新", self.refresh, "view-refresh-symbolic", compact=True))
+            self.actions.append(button(tr("更新"), self.refresh, "view-refresh-symbolic", compact=True))
             return
         self.primary = button(title, self.guard(action), symbol, style="suggested-action", compact=compact)
         self.actions.append(self.primary)
@@ -449,7 +444,7 @@ class Harbor(Adw.Application):
         self.probe_number += 1
         version = self.probe_number
         self.runtime_rows = []
-        self.runtime_text.set_label("Wine を確認中")
+        self.runtime_text.set_label(tr("Wine を確認中"))
         self.runtime_icon.remove_css_class("warning")
         self.runtime_icon.remove_css_class("accent")
         self.runtime_icon.set_from_icon_name("content-loading-symbolic")
@@ -463,7 +458,7 @@ class Harbor(Adw.Application):
             default = self.envs.defaults().get("runtime")
             current = next((r for r in rows if r["id"] == default), rows[0])
             good = "version" in current
-            self.runtime_text.set_label(f'Wine {current["version"]}' if good else "Wine を確認してください")
+            self.runtime_text.set_label(f'Wine {current["version"]}' if good else tr("Wine を確認してください"))
             self.runtime_text.set_tooltip_text(current.get("error", current["loader"]))
             self.runtime_icon.set_from_icon_name("emblem-ok-symbolic" if good else "dialog-warning-symbolic")
             self.runtime_icon.add_css_class("accent" if good else "warning")
@@ -515,8 +510,8 @@ class Harbor(Adw.Application):
             return
         def failed(exc):
             self.clear(self.body)
-            self.body.append(placeholder("読み込めませんでした", str(exc), "dialog-warning-symbolic"))
-            self.body.append(button("再読み込み", self.refresh))
+            self.body.append(placeholder(tr("読み込めませんでした"), str(exc), "dialog-warning-symbolic"))
+            self.body.append(button(tr("再読み込み"), self.refresh))
 
         with report_errors(failed):
             self.add_to_menu.set_visible(Path(__file__).absolute().parents[1].is_file()
@@ -554,13 +549,13 @@ class Harbor(Adw.Application):
         if self.page != Page.APPS:
             self.show_page(Page.APPS)
         choose_file(self.window, self.dialogs.open_path, packages=True, archives=True,
-                    initial_folder=download_directory(self.store), title="Windows アプリを選ぶ")
+                    initial_folder=download_directory(self.store), title=tr("Windows アプリを選ぶ"))
 
     def pick_documents(self):
         # Choose by file type, just like the desktop's Open With entry. A ZIP here
         # is a document for an app to open, never a request to install a program.
         choose_file(self.window, lambda paths: self.folders.choose_app(paths, precise=True),
-                    programs=False, multiple=True, title="Windows アプリで開くファイルを選択")
+                    programs=False, multiple=True, title=tr("Windows アプリで開くファイルを選択"))
 
     def open_selection(self, selection):
         paths = documents.paths(selection)
@@ -579,12 +574,12 @@ class Harbor(Adw.Application):
         return bool(self.store.query("SELECT 1 FROM environments WHERE archived=0 AND phase='ready' LIMIT 1"))
 
     def app_page(self):
-        search = Gtk.SearchEntry(placeholder_text="一覧を絞り込む", hexpand=True)
+        search = Gtk.SearchEntry(placeholder_text=tr("一覧を絞り込む"), hexpand=True)
         search.set_text(self.filter)
         search.connect("search-changed", self.search)
         search.connect("stop-search", lambda *_: search.set_text(""))
         self.search_box = search
-        self.find_apps = button("インストール済みを探す", self.guard(self.find_installed), "edit-find-symbolic",
+        self.find_apps = button(tr("インストール済みを探す"), self.guard(self.find_installed), "edit-find-symbolic",
                                 style="flat")
         self.find_apps.set_visible(self.has_ready_environment())
         self.app_tools = box(search, self.find_apps, horizontal=True, gap=8)
@@ -670,121 +665,13 @@ class Harbor(Adw.Application):
         self.background(read, display, failed=failed)
 
     def show_apps(self):
-        self.clear(self.app_rows)
-        apps = self.library_rows
-        total = len(apps) + len(self.menu_rows) + len(self.downloads)
-        self.search_box.set_visible(bool(total) and (total > 1 or bool(self.filter)))
-        layout = Gtk.Orientation.VERTICAL if self.split.get_collapsed() else Gtk.Orientation.HORIZONTAL
-        self.app_tools.set_orientation(layout)
-        self.app_tools.set_visible(self.search_box.get_visible() or self.find_apps.get_visible())
-        self.open_files.set_visible(bool(total))
-        self.primary.set_visible(bool(total))
-        if self.menu_warnings:
-            self.app_rows.append(text("一部の場所を検索できませんでした。「インストール済みを探す」で詳細を確認できます。",
-                                      "warning"))
-        if not total:
-            self.filter = ""
-            self.search_box.set_text("")
-            start = placeholder(
-                "Windows アプリを追加",
-                "ダウンロードしたファイルを選ぶと、起動やインストールに進めます。\n"
-                ".exe、.msi、.zip をここにドロップしても開けます。", "icon.svg")
-            choose = button("アプリを選ぶ", self.guard(self.pick_program), "folder-open-symbolic",
-                            style="suggested-action")
-            choose.add_css_class("pill")
-            open_files = button("文書や画像を開く", self.guard(self.pick_documents), style="flat")
-            actions = box(choose, open_files, gap=6)
-            actions.set_halign(Gtk.Align.CENTER)
-            start.set_child(actions)
-            self.app_rows.append(adaptive_status(start, title="Windows アプリ",
-                                                 description=".exe、.msi、.zip を選べます。"))
-            return
-        query = search_key(self.filter)
-        matches = [app for app, terms in apps if query in terms]
-        found = [item for item, terms in self.menu_rows if query in terms]
-        recent = [item for item in self.downloads if query in search_key(f"{item.product.title} {item.path}")]
-        if not matches and not found and not recent:
-            hint = ("一覧にないアプリは「インストール済みを探す」で検索できます。"
-                    if self.find_apps.get_visible() else "「アプリを追加」からダウンロードしたアプリを選べます。")
-            empty = placeholder("見つかりません", hint, "edit-find-symbolic")
-            clear = button("すべて表示", lambda: self.search_box.set_text(""))
-            clear.set_halign(Gtk.Align.CENTER)
-            empty.set_child(clear)
-            self.app_rows.append(adaptive_status(empty, title="見つかりません"))
-            return
-        running, failures = self.app_states
-        programs, installers = [], []
-        shown = matches[:self.visible_apps]
-        for app in shown:
-            key = app["id"]
-            if key not in self.installer_rows:
-                self.installer_rows[key] = self.is_installer(app)
-            (installers if self.installer_rows[key] else programs).append(app)
-        if any(packages.is_claude(self.store, app) for app in shown):
-            self.preferences.claude_hint(self.app_rows)
-        suggestions = found[:self.visible_apps - len(shown)]
-        duplicates = Counter([app["name"] for app in matches] + [item.name for item in found])
-        if programs or suggestions:
-            view = listing()
-            view.add_css_class("programs")
-            for app in programs:
-                view.append(self.app_row(app, running, failures, installer=False,
-                                         duplicate=duplicates[app["name"]] > 1))
-            for program in suggestions:
-                view.append(self.menu_row(program, duplicate=duplicates[program.name] > 1))
-            self.app_rows.append(view)
-        if recent:
-            self.app_rows.append(text("ダウンロードから追加", "heading", margin_top=6))
-            self.app_rows.append(download_list(self.download_directory, recent, self.guard(self.dialogs.open_download),
-                                                accept_drop=self.accept_document))
-        if installers:
-            view = listing(*(self.app_row(item, running, failures, installer=True) for item in installers))
-            view.add_css_class("programs")
-            attention = any(item["id"] in running or (item["id"], item["path"], item["environment"]) in failures
-                            for item in installers)
-            if (programs or suggestions) and not query and not attention:
-                group = details(view, title=f"インストーラー（{len(installers)}）")
-                group.set_expanded(self.installers_expanded)
-                group.connect("notify::expanded", self._show_installers)
-                self.app_rows.append(group)
-            else:
-                self.app_rows.append(text("インストーラー", "heading", margin_top=8))
-                self.app_rows.append(view)
-        remaining = len(matches) + len(found) - len(shown) - len(suggestions)
-        if remaining:
-            def more():
-                self.visible_apps += APP_BATCH
-                self.show_apps()
-
-            self.app_rows.append(button(f"さらに {min(remaining, APP_BATCH)} 件を表示", self.guard(more)))
-
-    def _show_installers(self, group, _):
-        self.installers_expanded = group.get_expanded()
+        self.app_list.show_apps()
 
     def shortcut_button(self, item, path):
-        group = file_support.recommendation(path, self.type_hints)
-        if self.document_shortcuts is not None and group:
-            return button("開くファイルの種類…", self.guard(lambda: offer_shortcut(self, item, group)),
-                          "text-x-generic-symbolic", compact=self.split.get_collapsed(), style="flat")
+        return self.app_list.shortcut_button(item, path)
 
     def menu_row(self, program, *, duplicate=False):
-        blocked = program.path in self.incompatible
-        launch = button("原因を確認" if blocked else "起動", self.guard(lambda: self.dialogs.open_program(program)),
-                        "dialog-warning-symbolic" if blocked else "media-playback-start-symbolic",
-                        compact=self.split.get_collapsed())
-        more = button("アプリの詳細", self.guard(lambda: self.dialogs.program_details(program)),
-                      "view-more-symbolic", compact=True)
-        subtitle = line_setup.ISSUE_TITLE if blocked else Path(program.path).name
-        if duplicate:
-            subtitle += f"  ・  {program.env_name}"
-        controls = [launch]
-        if not blocked and (shortcut := self.shortcut_button(program, program.path)):
-            controls.append(shortcut)
-        item = row(program.name, subtitle, controls=(*controls, more))
-        self.program_icon(item, program.path)
-        self.accept_document(item, program)
-        item.set_tooltip_text(program.path if duplicate else None)
-        return item
+        return self.app_list.menu_row(program, duplicate=duplicate)
 
     def running_apps(self):
         """Index current handoffs once per list, including apps with no browser integration."""
@@ -807,98 +694,7 @@ class Harbor(Adw.Application):
     is_installer = staticmethod(diagnostics.is_installer)
 
     def app_row(self, app, active, failures, *, installer=None, duplicate=False):
-        if installer is None:
-            installer = self.is_installer(app)
-        settings = button("アプリ設定", self.guard(lambda: self.dialogs.edit_app(app)),
-                          "preferences-system-symbolic", compact=True)
-        jobs, links = active.get(app["id"], ([], {}))
-        running = bool(jobs)
-        subtitle = ""
-        if not running and not installer and (reason := self.unavailable_apps.get(app["path"])):
-            if reason == "missing":
-                message = "アプリ本体が見つかりません"
-                action = button("場所を選び直す", self.guard(lambda: self.folders.locate_app(app)),
-                                "folder-open-symbolic", compact=self.split.get_collapsed())
-            else:
-                message = "アプリの保存先にアクセスできません"
-                action = button("再確認", self.refresh, "view-refresh-symbolic", compact=self.split.get_collapsed())
-            if duplicate:
-                message += f'  ・  {app["env_name"]}  ・  {Path(app["path"]).name}'
-            item = row(app["name"], message, image="dialog-warning-symbolic", controls=(action, settings))
-            item.set_tooltip_text(app["path"])
-            return item
-        if not running and app["path"] in self.incompatible:
-            subtitle = line_setup.ISSUE_TITLE
-            primary = button("原因を確認", self.guard(lambda: self.dialogs.run_app(app)),
-                             "dialog-warning-symbolic", compact=self.split.get_collapsed())
-            controls = [primary]
-        elif not running:
-            title = "インストール" if installer else "起動"
-            primary = button(title, self.guard(lambda: self.dialogs.run_app(app)), "media-playback-start-symbolic",
-                             compact=self.split.get_collapsed())
-            controls = [primary]
-        else:
-            primary = settings
-            stoppable = [job for job in jobs if job["kind"] == "exe" and job["phase"] == "running"]
-            if stoppable:
-                controls = [self.stop_button(stoppable)]
-                if not installer:
-                    primary = button("表示", self.guard(lambda: self.dialogs.present_app(app, stoppable)),
-                                     "focus-windows-symbolic", compact=self.split.get_collapsed())
-                    controls.insert(0, primary)
-                subtitle = "実行中" if len(jobs) == 1 else f"{len(jobs)} 件を実行中"
-                if len(jobs) == 1 and jobs[0]["id"] in self.dialogs.close_requests:
-                    subtitle = "終了を依頼中"
-            elif any(job["phase"] in ("running", "app_stopping", "stopping") for job in jobs):
-                controls = []
-                subtitle = "インストール中" if any(j["phase"] == "running" for j in jobs) else "停止処理中"
-            else:
-                primary = button("実行状況", lambda: self.show_page(Page.ACTIVITY),
-                                 "content-loading-symbolic", compact=self.split.get_collapsed())
-                controls = [primary]
-                subtitle = "インストールの準備中" if installer else "起動の準備中"
-        if links:
-            subtitle += " ・ ログイン用リンクをアプリに送りました" if any(links.values()) else " ・ ブラウザー連携中"
-        if running and (len(links) == 1 or packages.is_claude(self.store, app)):
-            scheme = next(iter(links), "claude")
-            controls.append(button("ログイン設定", self.guard(lambda: self.preferences.configure_link(scheme, app)),
-                                   "web-browser-symbolic", compact=self.split.get_collapsed()))
-        elif (not running and app["path"] not in self.incompatible
-              and (failure := failures.get((app["id"], app["path"], app["environment"])))):
-            if diskmark.possible_window_close(failure):
-                subtitle = f'前回の終了値 {failure["code"]}'
-                action, icon = "ログを表示", Page.LOGS.icon_name
-            else:
-                subtitle = ("前回の実行でエラーが記録されました" if failure["code"]
-                            else "前回の起動を確認できませんでした")
-                action, icon = "原因を確認", "dialog-warning-symbolic"
-            controls.append(button(action, self.guard(lambda: self.dialogs.log(self.jobs.get(failure["id"]))),
-                                   icon, compact=self.split.get_collapsed()))
-        if installer and not running:
-            def find_program():
-                env = self.store.get("environments", app["environment"])
-                self.dialogs.discover(env, product=diagnostics.installer_product(app["path"]))
-            controls.insert(0, button("本体を探す", self.guard(find_program), "edit-find-symbolic",
-                                      compact=self.split.get_collapsed()))
-        elif not running and not subtitle and self.document_shortcuts is not None:
-            if group := self.document_shortcuts.get(app["id"]):
-                labels = [documents.type_title(k) for k in documents.groups(group)]
-                subtitle = "ファイルの種類  ・  " + "、".join(labels[:2])
-                if len(labels) > 2:
-                    subtitle += f" ほか {len(labels) - 2} 種類"
-            elif shortcut := self.shortcut_button(app, app["path"]):
-                controls.append(shortcut)
-        if duplicate:
-            subtitle = "  ・  ".join(filter(None, (subtitle, app["env_name"])))
-        item = row(app["name"], subtitle, controls=(*controls, settings))
-        if running:
-            # Activating the row itself must never shut down the app.
-            item.set_activatable_widget(primary)
-        self.program_icon(item, app["path"])
-        if not installer:
-            self.accept_document(item, app)
-        item.set_tooltip_text(app["path"] if duplicate else None)
-        return item
+        return self.app_list.app_row(app, active, failures, installer=installer, duplicate=duplicate)
 
     def program_icon(self, item, path):
         item.add_prefix(self.program_image(path, 38))
@@ -947,24 +743,24 @@ class Harbor(Adw.Application):
 
     def settings_page(self):
         self.preferences.integrations(self.body)
-        self.body.append(text("Windows の設定", "heading"))
+        self.body.append(text(tr("Windows の設定"), "heading"))
         self.body.append(self.workspace.summary())
         options = listing()
         if self.has_ready_environment():
-            edit = button("文字と表示を開く", self.guard(self.workspace.display_options),
+            edit = button(tr("文字と表示を開く"), self.guard(self.workspace.display_options),
                           "go-next-symbolic", compact=True, style="flat")
-            options.append(row("文字と表示", "文字の大きさや見え方を調整する", image="preferences-desktop-font-symbolic",
+            options.append(row(tr("文字と表示"), tr("文字の大きさや見え方を調整する"), image="preferences-desktop-font-symbolic",
                                controls=(edit,)))
         options.append(self.workspace.pc_row())
         self.body.append(options)
-        self.body.append(text("詳細", "heading"))
+        self.body.append(text(tr("詳細"), "heading"))
         pages = listing()
         for page, description in (
-            (Page.ENVIRONMENTS, "アプリごとの設定や追加ソフトを管理する"),
-            (Page.RUNTIMES, "Wine やゲームに必要な機能を管理する"),
-            (Page.LOGS, "起動履歴やエラーの詳細を見る"),
+            (Page.ENVIRONMENTS, tr("アプリごとの設定や追加ソフトを管理する")),
+            (Page.RUNTIMES, tr("Wine やゲームに必要な機能を管理する")),
+            (Page.LOGS, tr("起動履歴やエラーの詳細を見る")),
         ):
-            control = button(page.title + "を開く", self.guard(lambda p=page: self.show_page(p)),
+            control = button(page.title + tr("を開く"), self.guard(lambda p=page: self.show_page(p)),
                              "go-next-symbolic", compact=True, style="flat")
             pages.append(row(page.title, description, image=page.icon_name, controls=(control,)))
         self.body.append(pages)
@@ -972,80 +768,80 @@ class Harbor(Adw.Application):
 
     def env_page(self):
         envs, deleted = self.envs.list(), self.envs.list(archived=True)
-        self.body.append(text("標準環境", "heading"))
+        self.body.append(text(tr("標準環境"), "heading"))
         self.body.append(self.workspace.summary())
         default = self.envs.defaults().get("id")
         active = {j["environment"] for j in self.jobs.list(active=True)}
         if not envs and not deleted:
-            self.body.append(placeholder("実行環境はありません", "初めてアプリを開くときに自動で作成します。"
-                                         "先に用意するには「環境を作成」を選んでください。", Page.ENVIRONMENTS.icon_name))
+            self.body.append(placeholder(tr("実行環境はありません"), tr("初めてアプリを開くときに自動で作成します。"
+                                         "先に用意するには「環境を作成」を選んでください。"), Page.ENVIRONMENTS.icon_name))
         if envs:
-            self.body.append(text("すべての環境", "heading"))
+            self.body.append(text(tr("すべての環境"), "heading"))
             view = listing()
             for env in envs:
-                state = "使用中" if env["id"] in active else ENV_PHASE[env["phase"]]
-                runtime = "システム標準の Wine" if env["runtime"] == "system" else env["runtime_name"]
+                state = tr("使用中") if env["id"] in active else ENV_PHASE[env["phase"]]
+                runtime = tr("システム標準の Wine") if env["runtime"] == "system" else env["runtime_name"]
                 subtitle = f'{WINDOWS[env["windows"]]}  ・  {ARCH[env["arch"]]}  ・  {runtime}  ・  {state}'
-                actions = [button("管理", self.guard(lambda e=env: self.dialogs.manage(e)))]
+                actions = [button(tr("管理"), self.guard(lambda e=env: self.dialogs.manage(e)))]
                 if env["phase"] == "ready":
-                    actions.insert(0, button("アプリを探す", self.guard(lambda e=env: self.dialogs.discover(e)),
+                    actions.insert(0, button(tr("アプリを探す"), self.guard(lambda e=env: self.dialogs.discover(e)),
                                              "edit-find-symbolic", compact=True))
-                title = env["name"] + ("  ・  標準" if env["id"] == default else "")
+                title = env["name"] + (tr("  ・  標準") if env["id"] == default else "")
                 view.append(row(title, subtitle, image=Page.ENVIRONMENTS.icon_name, controls=actions))
             self.body.append(view)
         if deleted:
-            self.body.append(text("削除済み", "heading"))
+            self.body.append(text(tr("削除済み"), "heading"))
             view = listing()
             for env in deleted:
-                restore = button("復元", self.guard(lambda e=env: self.dialogs.restore(e)))
+                restore = button(tr("復元"), self.guard(lambda e=env: self.dialogs.restore(e)))
                 view.append(row(env["name"], env["id"], controls=(restore,)))
             self.body.append(view)
 
     def runtime_page(self):
         if not self.runtime_rows:
-            self.body.append(placeholder("確認中", "Wine のバージョンを確認しています。",
+            self.body.append(placeholder(tr("確認中"), tr("Wine のバージョンを確認しています。"),
                                          "content-loading-symbolic"))
             return
-        self.body.append(text("利用できる Wine", "heading"))
+        self.body.append(text(tr("利用できる Wine"), "heading"))
         self.body.append(box(self.runtime_icon, self.runtime_text, horizontal=True, gap=8))
         view = listing()
         for runtime in self.runtime_rows:
-            name = "システム" if runtime["id"] == "system" else runtime["name"]
+            name = tr("システム") if runtime["id"] == "system" else runtime["name"]
             controls = []
             if runtime["id"] != "system":
-                controls.append(button("登録解除", self.guard(lambda r=runtime: self.dialogs.remove_runtime(r))))
+                controls.append(button(tr("登録解除"), self.guard(lambda r=runtime: self.dialogs.remove_runtime(r))))
             detail = runtime.get("error") or f'{runtime["loader"]}\n{runtime["server"]}'
-            version = f'Wine {runtime["version"]}' if "version" in runtime else "使用不可"
+            version = f'Wine {runtime["version"]}' if "version" in runtime else tr("使用不可")
             view.append(row(f"{name}  ・  {version}", detail, controls=controls,
                             image="dialog-warning-symbolic" if "error" in runtime else Page.RUNTIMES.icon_name))
         self.body.append(view)
-        self.body.append(text("別の Wine を使うには、登録してから実行環境の作成時に選びます。"
-                              "登録を解除しても Wine 本体は残ります。", "dim-label"))
-        self.body.append(text("追加機能", "heading"))
+        self.body.append(text(tr("別の Wine を使うには、登録してから実行環境の作成時に選びます。"
+                              "登録を解除しても Wine 本体は残ります。"), "dim-label"))
+        self.body.append(text(tr("追加機能"), "heading"))
         self.body.append(self.workspace.component_rows())
 
     def status_page(self):
         active = self.jobs.list(active=True)
         if not active:
-            self.body.append(placeholder("実行中の処理はありません", "終了した処理は「ログ」で確認できます。",
+            self.body.append(placeholder(tr("実行中の処理はありません"), tr("終了した処理は「ログ」で確認できます。"),
                                          Page.ACTIVITY.icon_name))
             return
         for env_id in dict.fromkeys(j["environment"] for j in active):
             jobs = [j for j in active if j["environment"] == env_id]
             name = jobs[0]["env_name"]
-            stop = button("環境を停止", self.guard(lambda e=env_id, n=name: self.dialogs.stop(e, n)))
+            stop = button(tr("環境を停止"), self.guard(lambda e=env_id, n=name: self.dialogs.stop(e, n)))
             self.body.append(box(text(name, "heading", hexpand=True), stop, horizontal=True))
             self.body.append(listing(*(self.log_row(job) for job in jobs)))
-        self.body.append(text("アプリの画面を閉じても、更新などの処理が続くことがあります。",
+        self.body.append(text(tr("アプリの画面を閉じても、更新などの処理が続くことがあります。"),
                               "dim-label"))
 
     def stop_button(self, jobs):
-        title = self.dialogs.stop_label(jobs[0]) if len(jobs) == 1 else "停止"
+        title = self.dialogs.stop_label(jobs[0]) if len(jobs) == 1 else tr("停止")
         return button(title, self.guard(lambda: self.dialogs.stop_app(jobs)),
                       "media-playback-stop-symbolic", compact=self.split.get_collapsed())
 
     def log_row(self, job):
-        show = button("ログを表示", lambda: self.dialogs.log(job), "go-next-symbolic", compact=True, style="flat")
+        show = button(tr("ログを表示"), lambda: self.dialogs.log(job), "go-next-symbolic", compact=True, style="flat")
         warning = job["error"] and not diskmark.possible_window_close(job)
         symbol = "dialog-warning-symbolic" if warning else Page.LOGS.icon_name
         controls = [show]
@@ -1058,15 +854,15 @@ class Harbor(Adw.Application):
     def logs_page(self):
         recent = self.jobs.list()
         if recent:
-            self.body.append(text("最近の処理（最大 100 件）", "heading"))
+            self.body.append(text(tr("最近の処理（最大 100 件）"), "heading"))
             self.body.append(listing(*(self.log_row(job) for job in recent)))
         else:
-            self.body.append(placeholder("ログはありません", "アプリの起動や環境の初期化を記録します。", Page.LOGS.icon_name))
+            self.body.append(placeholder(tr("ログはありません"), tr("アプリの起動や環境の初期化を記録します。"), Page.LOGS.icon_name))
 
 
 def launch(filename=None, failure=None, *, quick=False, document=None, show=None, choose_files=None):
     if not Gtk.init_check() or not Gdk.Display.get_default():
-        raise Problem("画面に接続できません。端末では winharbor open または run を使用してください。")
+        raise Problem(tr("画面に接続できません。端末では winharbor open または run を使用してください。"))
     app = Harbor(filename, failure, quick=quick, document=document, choose_files=choose_files)
     code = app.run(["winharbor", show] if show else ["winharbor"])
     return code or app.error_code

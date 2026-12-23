@@ -1,6 +1,7 @@
 """Windows Resolve uses verified CUDA and CRT files without replacing drivers."""
 
 import hashlib
+import os
 import zipfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -15,6 +16,12 @@ from winharbor.wine import WineSession
 
 
 class Resolve(Case):
+    def test_disabled_adapter_does_not_request_setup_or_override(self):
+        with (patch.dict(os.environ, WINHARBOR_DISABLE_ADAPTERS="1"),
+              patch.object(Path, "is_file", return_value=True)):
+            self.assertFalse(resolve.supported(self.info))
+            self.assertIsNone(resolve.prompt(self.store, self.folder, self.info))
+
     def setUp(self):
         super().setUp()
         root = self.folder / "Blackmagic Design/DaVinci Resolve"
@@ -29,6 +36,22 @@ class Resolve(Case):
         self.source = self.folder / "source"
         self.source.write_bytes(b"verified")
         self.sha = hashlib.sha256(b"verified").hexdigest()
+
+    def test_runtime_uses_the_correct_ubuntu_archives(self):
+        tools = components.CATALOG["ucrt"].sources[:2]
+        self.assertEqual([item.url.rsplit("/", 1)[0] for item in tools], [
+            "https://archive.ubuntu.com/ubuntu/pool/universe/c/cabextract",
+            "https://archive.ubuntu.com/ubuntu/pool/main/libm/libmspack",
+        ])
+
+    def test_unavailable_crt_prevents_all_downloads(self):
+        with (patch.object(graphics, "supports_directx", return_value=True),
+              patch.object(components, "_noble", return_value=False),
+              patch.object(components, "install") as install):
+            env = self.envs.create("Editor")
+            with self.assertRaisesRegex(Problem, "Ubuntu 24.04"):
+                resolve.prepare(self.store, self.envs, env["id"], None)
+            install.assert_not_called()
 
     def test_only_target_program_on_nvidia(self):
         with patch.object(Path, "is_file", return_value=True):

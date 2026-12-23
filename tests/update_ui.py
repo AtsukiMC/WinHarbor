@@ -33,6 +33,23 @@ def workflow():
         click(form, "キャンセル")
         check("No update after cancellation", not apply.called)
 
+    with (patch.object(updates, "latest", return_value=release),
+          patch.object(updates, "install_source", return_value="system"),
+          patch.object(updates, "apply") as apply):
+        click(app.body, "更新を確認")
+        form = dialog()
+        yield from wait(lambda: not form.spinner.get_spinning())
+        check("System packages lead to the release page without a shadow install",
+              "システムのパッケージ" in labels(form) and "配布ページを開く" in labels(form)
+              and "更新する" not in labels(form) and not apply.called)
+        form.close()
+    click(app.body, "ログの管理")
+    form = dialog()
+    yield from wait(lambda: not form.spinner.get_spinning())
+    check("Log retention is opt-in and the usage is visible",
+          any("MiB" in label for label in labels(form)) and "自動で削除しない" in labels(form))
+    click(form, "キャンセル")
+
     with patch("winharbor.resolve.prepare") as prepare:
         retries = []
         for action in ("追加せずに起動", "準備して起動"):

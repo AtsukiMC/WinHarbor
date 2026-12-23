@@ -7,6 +7,7 @@ from . import desktop, documents, downloads, file_support
 from .apps import Program, unavailable_paths
 from .common import Problem, search_key
 from .document_view import download_directory, download_list
+from .i18n import tr
 from .widgets import Form, Gdk, Gtk, box, button, choose_file, listing, row, text
 
 
@@ -24,23 +25,23 @@ class AppChooser(Form):
         else:
             self.pending = documents.Selection.capture(selection, precise=precise, allow_folder=not precise)
         title = self.pending.title
-        super().__init__(app, app.window, "アプリを選ぶ", width=520, height=485)
+        super().__init__(app, app.window, tr("アプリを選ぶ"), width=520, height=485)
         self.app = app
         self.directory = download_directory(app.store)
         self.group = self.pending.groups
-        self.dismiss.set_label("キャンセル")
-        prompt = "フォルダーを開く Windows アプリ" if self.pending.folder else "このファイルを開く Windows アプリ"
-        browse = button("この PC から選ぶ…", self._browse, "folder-open-symbolic", style="suggested-action")
+        self.dismiss.set_label(tr("キャンセル"))
+        prompt = tr("フォルダーを開く Windows アプリ") if self.pending.folder else tr("このファイルを開く Windows アプリ")
+        browse = button(tr("この PC から選ぶ…"), self._browse, "folder-open-symbolic", style="suggested-action")
         browse.set_halign(Gtk.Align.START)
         heading = text(title, "title-3", selectable=True, can_focus=False)
         self.append(box(heading, text(prompt, "dim-label"), gap=4), browse)
         self.set_focus(browse)
-        self.append(text("アプリ本体（.exe）、ZIP、インストーラーを選ぶか、ここにドロップしてください。",
+        self.append(text(tr("アプリ本体（.exe）、ZIP、インストーラーを選ぶか、ここにドロップしてください。"),
                          "dim-label", "caption"))
         target = Gtk.DropTarget.new(Gdk.FileList, Gdk.DragAction.COPY)
         target.connect("drop", self._drop)
         self.add_controller(target)
-        self.status = text("登録済みのアプリを探しています…", "dim-label")
+        self.status = text(tr("登録済みのアプリを探しています…"), "dim-label")
         self.append(self.status)
 
     def show_choices(self):
@@ -54,12 +55,12 @@ class AppChooser(Form):
 
     def _browse(self):
         choose_file(self, lambda path: self.invoke(lambda: self._add(path)), archives=True,
-                    initial_folder=self.directory, title="Windows アプリを選ぶ")
+                    initial_folder=self.directory, title=tr("Windows アプリを選ぶ"))
 
     def _drop(self, _, files, x, y):
         paths = [file.get_path() for file in files.get_files()]
         if len(paths) != 1 or not paths[0]:
-            self.failure(Problem("この PC の Windows アプリを 1 件だけ選んでください。"))
+            self.failure(Problem(tr("この PC の Windows アプリを 1 件だけ選んでください。")))
             return False
         self.invoke(lambda: self._add(paths[0]))
         return True
@@ -78,7 +79,7 @@ class AppChooser(Form):
         records = [r for r in catalog if r["path"] not in unavailable and not app.is_installer(r)]
         programs, warnings = app.apps.scan(menu_only=True)
         if unavailable:
-            warnings.append("見つからないアプリがあります。WinHarbor の「アプリ」で保存場所を確認してください。")
+            warnings.append(tr("見つからないアプリがあります。WinHarbor の「アプリ」で保存場所を確認してください。"))
         sources = [a["path"] for a in records] + [item.path for item in programs]
         hints = {} if self.pending.folder else file_support.hints(app.store, sources, warnings)
 
@@ -115,7 +116,7 @@ class AppChooser(Form):
                 subtitle = "、".join(documents.type_title(k) for k in documents.groups(self.group))
             if counts[name] > 1:
                 subtitle = f"{source}  ·  {env_name}"
-            pick = button("選択", lambda target=item: self.invoke(lambda: self._select(target)),
+            pick = button(tr("選択"), lambda target=item: self.invoke(lambda: self._select(target)),
                           "go-next-symbolic", compact=True, style="flat")
             option = row(name, subtitle, controls=(pick,))
             option.set_tooltip_text(str(source))
@@ -133,7 +134,7 @@ class AppChooser(Form):
         if not rows and not recent:
             self.set_default_size(520, 300)
             return
-        search = Gtk.SearchEntry(placeholder_text="アプリを検索", visible=len(rows) + len(recent) > 6)
+        search = Gtk.SearchEntry(placeholder_text=tr("アプリを検索"), visible=len(rows) + len(recent) > 6)
         results = box()
 
         def render(*_):
@@ -148,15 +149,15 @@ class AppChooser(Form):
             if matches:
                 results.append(self._programs(matches, counts))
             if available:
-                results.append(text("ダウンロードから追加", "heading"))
+                results.append(text(tr("ダウンロードから追加"), "heading"))
                 results.append(download_list(self.directory, available, lambda item: self.invoke(lambda: self._select(item))))
             if others:
-                results.append(text("その他のアプリ" if matches or available else "登録済みのアプリ", "heading"))
+                results.append(text(tr("その他のアプリ") if matches or available else tr("登録済みのアプリ"), "heading"))
                 results.append(self._programs(others, counts))
             if not choices and not available:
-                results.append(text("一致するアプリがありません。", "dim-label"))
+                results.append(text(tr("一致するアプリがありません。"), "dim-label"))
             elif len(matches) > 60 or len(others) > 60:
-                results.append(text("先頭の 60 件を表示しています。検索で絞り込めます。", "dim-label"))
+                results.append(text(tr("先頭の 60 件を表示しています。検索で絞り込めます。"), "dim-label"))
 
         self.append(search, results)
         search.connect("search-changed", render)

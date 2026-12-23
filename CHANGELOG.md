@@ -1,0 +1,19 @@
+# WinHarbor changes
+
+[Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
+
+## 3.2.0
+
+- Choose English or Japanese in Settings. Some diagnostic details still use Japanese.
+- Adding WinHarbor to Open With now keeps the confirmation step by default. Upgrades retain your previous choice.
+- Check the size of completed logs and delete them manually or after 7, 30 or 90 days. Automatic deletion is off by default.
+- System installations direct you to the distribution package and keep menu shortcuts pointing at its binary. The user installer updates only your account.
+- Fixed two broken download paths for the Windows runtime used by the optional Resolve integration. Check all prerequisites before modifying a Wine prefix.
+- Use a local ZIP and GitHub Issues to report bugs. The desktop no longer offers the experimental GitHub login or resolution notifications. The old report service remains separate and its inbox requires administrator access.
+- The website includes English and Japanese pages, playback controls and direct download links. CI now exercises Wine, native packages, desktop dialogs and the website.
+
+**Upgrading from 3.1.0** — Replace the executable or update your package. You can keep existing environments, applications and preferences. If you operate the old report service, upgrade its code before exposing it and check the access policy in [SECURITY.md](SECURITY.md).
+
+## 3.1.0 and earlier
+
+See [the original 3.1.0 release](https://github.com/AtsukiMC/WinHarbor/releases/tag/v3.1.0) for the contents of that tag. The desktop's optional reporting integration was inactive in the standard 3.1.0 distribution. The [final changes to PR #17](https://github.com/AtsukiMC/WinHarbor/pull/17/files) removed the desktop login and notifications. The older API remains available to legacy clients. These changes shipped in 3.2.0.

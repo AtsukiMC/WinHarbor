@@ -757,6 +757,10 @@ def exercise():
         click(first(app.body, Adw.ActionRow, "ファイルマネージャー"), "設定")
         form = dialog()
         check(f"File-manager dialog waits for explicit {verb}", ("MimeType=" in menu.read_text()) != enabled)
+        if enabled:
+            quick = first(form, Adw.SwitchRow, "選んだらすぐに起動")
+            assert not quick.get_active()
+            quick.set_active(True)
         click(form, verb)
         yield from wait(lambda current=form: not current.get_visible())
         check(f"User launcher updated by {verb} without editing defaults",
@@ -896,7 +900,7 @@ def exercise():
         steam_launch.assert_called_once_with(app.store, "steam", "456", client="system")
         check("Steam choice passes only the detected App ID and client to the mock")
         steam_launch.reset_mock()
-        cli("install", "--open-with")
+        cli("install", "--open-with", "--quick-open")
         app.dialogs.open_path(str(game), quick=True)
         yield from wait(lambda: steam_launch.called and not app.library.pending)
         steam_launch.assert_called_once_with(app.store, "steam", "456", client="system")

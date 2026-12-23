@@ -1,10 +1,12 @@
 # WinHarbor の開発に参加する
 
+We welcome issues and pull requests in English or Japanese. Read the [code of conduct](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md). Start with a reproducible example. Run `make check`, then select [integration tests](docs/TESTING.md) for the features you changed. State which tests used mocks and which ran on Wine. See [the release guide](docs/RELEASING.md) for packaging and publishing.
+
 実装の前に、どの画面やコマンドで、誰が何をできるようになるかを決めてください。たとえば「インストール後に本体を一覧へ追加できる」という変更なら、候補が一つ、複数、ゼロの場合と、何も選ばず閉じた場合を確かめます。
 
 ## 手元で動かす
 
-x86_64 Linux の一般ユーザーで作業します。Python 3.11 以上、C コンパイラー、glibc と X11 の開発ファイル（Ubuntu の `libx11-dev`）、Make を使います。GUI や Wine を試すときは[動作条件](docs/GUIDE.md)も確認してください。
+x86_64 Linux の一般ユーザーで作業します。Python 3.11 以上、C コンパイラー、glibc と X11 の開発ファイル（Ubuntu の `libx11-dev`）、GNU gettext（msgfmt）、Make を使います。GUI や Wine を試すときは[動作条件](docs/GUIDE.md)も確認してください。
 
 ```sh
 make build
@@ -24,8 +26,8 @@ make check
 - ゲームの判定は `make test-game-ui`、実際のゲームは `make test-games`、`make test-games-local`、`make test-heroic`、`make test-heroic-proton` を使います。目録に載っただけのタイトルを動作確認済みにしないでください。
 - ブラウザー連携を変更した場合は、`make test-links` と `make test-portal` で、起動前・起動中・終了後の宛先を確認します。テスト用リンクと専用プロファイルを使ってください。実際のログイン URL や認証コードをテストや報告に含めないでください。
 - 自動表示、ファイルの受け渡し、検索範囲の変更は `make test-library` と `make test-folders` で確認します。実行対象は必ず検査済みの EXE に限定し、ショートカットに埋め込まれたコマンドや引数を実行しないでください。
-- Windows 版 LINE の変更は [`make test-line`、`make test-line-desktop`、`make test-line-client`](docs/TESTING.md#windows-版-line) で確認します。新しい配布物を扱うときは、発行元と署名、タイムスタンプ、サイズ、SHA-256、対象 CPU を確認してください。画面の遷移とボタンの位置を確認してからテスト専用のハッシュを更新します。自動操作は使用許諾画面で止めます。
-- Windows 版 Discord の変更は `make test-discord` で実際のセットアップと更新画面まで確認します。ハッシュを加える際は、発行元の署名、実際に使われるモジュールとパスを確認し、署名の失敗、破損、既存データとの衝突も検査します。ログイン画面の検証はオンラインの別試験です。[検証手順](docs/TESTING.md#windows-版-discord)
+- Windows 版 LINE の変更は [`make test-line`、`make test-line-desktop`、`make test-line-client`](docs/TESTING-HISTORY.md#windows-版-line) で確認します。新しい配布物を扱うときは、発行元と署名、タイムスタンプ、サイズ、SHA-256、対象 CPU を確認してください。画面の遷移とボタンの位置を確認してからテスト専用のハッシュを更新します。自動操作は使用許諾画面で止めます。
+- Windows 版 Discord の変更は `make test-discord` で実際のセットアップと更新画面まで確認します。ハッシュを加える際は、発行元の署名、実際に使われるモジュールとパスを確認し、署名の失敗、破損、既存データとの衝突も検査します。ログイン画面の検証はオンラインの別試験です。[検証手順](docs/TESTING-HISTORY.md#windows-版-discord)
 - 通知領域からの終了は Ubuntu で `make test-tray-gnome`、Openbox と stalonetray で `make test-tray` と `make test-tray-repeat` を別々に実行します。各試験は通知領域の種類と、終了後の関連付けを区別します。
 - 新しいモジュールや配布ファイルは `tools/build.py` の収録リストと配布テストの両方で確認します。アプリ本体、ゲーム、実行環境、認証情報を含むログをリポジトリや配布物に加えないでください。
 
@@ -41,9 +43,4 @@ WinHarbor は GitHub の `bug.yml` フォームを開きます。質問を変更
 
 ## リリース手順（メンテナー向け）
 
-1. `release/X.Y.Z` ブランチで、`winharbor/__init__.py` のバージョンとガイドの例を更新します。
-2. `bash tools/release.sh --prepare` でコミット済みの内容を検証し、ブランチを送信して PR を作成します。ローカルの post-commit フックを使う場合、`--hook` はバージョン変更時にこの準備だけを行います。
-3. レビューと検証を終えたら PR をマージし、ローカルの `main` を GitHub と同期します。
-4. 配布する内容を確認し、`main` で `bash tools/release.sh --publish リリースノート.md` を実行します。スクリプトは公式リポジトリとコミットを照合し、再ビルドした配布物と GitHub の下書きでファイル名と SHA-256 が一致した場合だけ公開します。
-
-既存のタグや Release は上書きしません。途中で停止した場合は、GitHub に下書きやタグが残っていないか確認してください。
+[リリースガイド（英語）](docs/RELEASING.md)に従い、変更範囲と移行手順を PR に記載してください。マージしたコミットの CI が通った後に、そのコミットから配布物を作ります。過去のタグや Release は上書きしません。

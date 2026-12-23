@@ -211,7 +211,7 @@ def exercise(source):
               and not any(j["path"] == str(exe) for j in cli("status", "--all")))
         launch.close()
         cli("app", "remove", restored["id"])
-        cli("install", "--open-with")
+        cli("install", "--open-with", "--quick-open")
         app.dialogs.open_path(str(exe), quick=True)
         form = dialog()
         yield from wait(lambda: not form.get_visible(), 30)

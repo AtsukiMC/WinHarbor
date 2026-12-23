@@ -43,6 +43,9 @@ def _library(stack):
 def prepare(info, env, stack):
     if info.arch != "x64" or Path(info.path).name.casefold() != "diskmark64.exe":
         return False
+    if os.environ.get("WINHARBOR_DISABLE_ADAPTERS") == "1":
+        print("[WinHarbor] Direct I/O adapter disabled", flush=True)
+        return False
     if platform.machine() != "x86_64" or digest(info) != DISKMARK:
         print("[WinHarbor] この版では測定値にメモリーの速度が含まれる場合があります。", flush=True)
         return False

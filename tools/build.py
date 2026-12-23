@@ -19,12 +19,14 @@ RELEASE = "WinHarbor-" + METADATA["VERSION"]
 TARGET = f"linux-{platform.machine()}"
 PACKAGE = f"{RELEASE}-{TARGET}.tar.gz"
 DOCS = ("LICENSE", "README.md", "CONTRIBUTING.md", "SECURITY.md", "docs/QUICKSTART.en.md", "docs/GUIDE.md",
-        "docs/ARCHITECTURE.md", "docs/COMPATIBILITY.md", "docs/TESTING.md", "docs/images/welcome.png")
+        "docs/ARCHITECTURE.md", "docs/COMPATIBILITY.md", "docs/TESTING.md", "docs/images/welcome.png",
+        "docs/COMPATIBILITY.en.md", "website/assets/welcome-en.png", "docs/RELEASING.md",
+        "docs/TESTING-HISTORY.md", "docs/ADAPTERS.md", "CHANGELOG.md", "CODE_OF_CONDUCT.md")
 MODULES = (
-    "__init__", "apps", "archives", "associations", "browser", "chooser", "claude_links", "cli", "common", "components", "desktop",
+    "__init__", "app_list", "apps", "archives", "associations", "browser", "chooser", "claude_links", "cli", "cli_commands", "cli_parser", "common", "components", "dependency_view", "desktop",
     "diagnostics", "dialogs", "diskmark", "discord", "discord_updates", "document_view", "documents", "downloads", "drives",
     "environments", "file_prompt", "file_support", "folder_view", "fonts", "game_files", "game_scan", "games", "graphics",
-    "heroic", "icons", "installers", "inventory", "jobs", "line_setup", "locations", "mimeapps", "packages",
+    "heroic", "i18n", "icons", "installers", "inventory", "jobs", "launch", "line_setup", "locations", "log_storage", "mimeapps", "packages",
     "pc", "pe_resources", "play", "portable", "portable_view", "portal", "preferences", "processes",
     "protocols", "redistributables", "registry", "report_view", "reports", "resolve", "start_menu", "steam_runtime", "store", "ui", "updates", "widgets",
     "wine", "wine_mono", "workers", "workspace", "xbox",
@@ -33,6 +35,11 @@ ASSETS = ("Play.cmd", "Xbox.cmd", "icon.svg", "program.svg", "style.css", "winha
 
 
 def zipapp(output):
+    # Fail closed rather than shipping a developer's local module by accident.
+    sources = {path.stem for path in (BASE / "winharbor").glob("*.py")}
+    mismatch = sources.symmetric_difference(MODULES)
+    if mismatch or len(set(MODULES)) != len(MODULES):
+        raise RuntimeError(f"Check the WinHarbor module manifest: {sorted(mismatch)}")
     files = ["__main__.py", *(f"winharbor/{name}.py" for name in MODULES),
              *(f"winharbor/assets/{name}" for name in ASSETS)]
     # Opening a Python script from Nautilus can start the user's text editor.
@@ -46,7 +53,9 @@ def zipapp(output):
     with output.open("rb") as program:
         if program.read(4) != b"\x7fELF":
             raise RuntimeError("The desktop launcher must be a Linux ELF executable")
-    adapters = {}
+    catalog = output.parent / "winharbor.mo"
+    subprocess.run(["msgfmt", "--check", "-o", catalog, BASE / "po/en.po"], check=True)
+    adapters = {"winharbor/locale/en/LC_MESSAGES/winharbor.mo": catalog}
     if platform.machine() == "x86_64":
         for name in ("diskmark", "resolve"):
             adapter = output.parent / f"{name}.so"
@@ -56,7 +65,7 @@ def zipapp(output):
                 "-Wl,-z,relro,-z,now", str(BASE / f"tools/{name}.c"), "-o", adapter,
             ], check=True)
             adapters[f"winharbor/assets/{adapter.name}"] = adapter
-        files.extend(adapters)
+    files.extend(adapters)
     with zipfile.ZipFile(output, "a") as archive:
         for name in sorted(files):
             content = adapters.get(name, BASE / name).read_bytes()

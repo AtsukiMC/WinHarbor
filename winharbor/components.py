@@ -45,7 +45,8 @@ class Component:
 
 _WINE = "https://dl.winehq.org/wine-builds/ubuntu/pool/main/w/wine/"
 _RELEASE = "https://github.com/"
-_UBUNTU = "https://archive.ubuntu.com/ubuntu/pool/main/"
+_POOL = "https://archive.ubuntu.com/ubuntu/pool/"
+_UBUNTU = _POOL + "main/"
 STEAM = "https://repo.steampowered.com/steam/"
 IPA = "https://archive.ubuntu.com/ubuntu/pool/universe/f/fonts-ipafont/"
 CUDA_HASH = "b8f55b5dd9540394821311ec6436bde56fba32021d3d3f821c65ac26483bf10a"
@@ -112,9 +113,9 @@ CATALOG = {
                "994e429b5a4550b46c5bd9a938af1f60c4aa4890e08f661603b9518a8df824d1"),
     ), 4),
     "ucrt": Component("Resolve 用 Microsoft Universal C Runtime", "resolve-ucrt-2019", "ucrtbase.dll", (
-        Source(_UBUNTU + "universe/c/cabextract/cabextract_1.11-2_amd64.deb", 24708,
+        Source(_POOL + "universe/c/cabextract/cabextract_1.11-2_amd64.deb", 24708,
                "69dc460096e894154eb3746baa65e8bcb1e09dc360d5f33288525abdad9ca5c2"),
-        Source(_UBUNTU + "main/libm/libmspack/libmspack0t64_0.11-1.1ubuntu0.24.04.1_amd64.deb", 40156,
+        Source(_UBUNTU + "libm/libmspack/libmspack0t64_0.11-1.1ubuntu0.24.04.1_amd64.deb", 40156,
                "7006693754e8430369195fade53c566eb0a97abe5638f105f8b707c368e56d22"),
         Source("https://download.visualstudio.microsoft.com/download/pr/85d47aa9-69ae-4162-8300-e6b7e4bf3cf3/"
                "52B196BBE9016488C735E7B41805B651261FFA5D7AA86EB6A1D0095BE83687B2/VC_redist.x64.exe", 14882064,

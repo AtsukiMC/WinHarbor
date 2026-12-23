@@ -1,15 +1,42 @@
+{%- macro t(ja, en) -%}{{ ja if language == "ja" else en }}{%- endmacro -%}
+{% set title = t("WinHarbor — いつもの Windows アプリを、Linux でも。", "WinHarbor — Windows apps on Linux") %}
+{% set description = t(
+  "WinHarbor は Windows アプリやゲームを Linux で使うための無料のオープンソースソフトウェアです。Wine の準備からファイルの編集、ゲームの起動までをサポートします。",
+  "Run Windows apps and games on Linux with WinHarbor. Set up Wine, edit local files and launch games from one free, open source desktop app."
+) %}
+{% set guide = "https://github.com/AtsukiMC/WinHarbor/blob/main/docs/" + t("GUIDE.md", "QUICKSTART.en.md") %}
+{% set compatibility = "https://github.com/AtsukiMC/WinHarbor/blob/main/docs/" + t("COMPATIBILITY.md", "COMPATIBILITY.en.md") %}
+{% set releases = "https://github.com/AtsukiMC/WinHarbor/releases" %}
+{% set download = releases + "/download/v" + version + "/" %}
+{% set language_hint = t("Switch to English", "日本語に切り替える") %}
+{% set screenshot = t("welcome.png", "welcome-en.png") %}
+{% set screenshot_alt = t("WinHarbor の初回起動画面", "The WinHarbor app on first launch") %}
 <!doctype html>
-<html lang="ja">
+<html lang="{{ language }}" data-home>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>WinHarbor — いつもの Windows アプリを、Linux でも。</title>
-    <meta
-      name="description"
-      content="WinHarbor は、Windows アプリやゲームを Linux で使うための無料のオープンソースソフトウェアです。インストール方法、使い方、対応環境をご紹介します。"
-    />
+    <title>{{ title }}</title>
+    <meta name="description" content="{{ description }}" />
     <meta name="theme-color" content="#e4ebec" />
-    <link rel="canonical" href="https://winharbor.hikariserver.com/" />
+    <link rel="canonical" href="{{ origin }}/{{ language }}" />
+    <link rel="alternate" hreflang="ja" href="{{ origin }}/ja" />
+    <link rel="alternate" hreflang="en" href="{{ origin }}/en" />
+    <link rel="alternate" hreflang="x-default" href="{{ origin }}/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="WinHarbor" />
+    <meta property="og:locale" content="{{ t('ja_JP', 'en_US') }}" />
+    <meta property="og:url" content="{{ origin }}/{{ language }}" />
+    <meta property="og:title" content="{{ title }}" />
+    <meta property="og:description" content="{{ description }}" />
+    <meta property="og:image" content="{{ origin }}/assets/{{ screenshot }}" />
+    <meta property="og:image:alt" content="{{ screenshot_alt }}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@AtsukiMC" />
+    <meta name="twitter:title" content="{{ title }}" />
+    <meta name="twitter:description" content="{{ description }}" />
+    <meta name="twitter:image" content="{{ origin }}/assets/{{ screenshot }}" />
+    <meta name="twitter:image:alt" content="{{ screenshot_alt }}" />
     <link rel="icon" href="assets/icon.svg" />
     <script src="preferences.js"></script>
     <link rel="preload" href="assets/Manrope.ttf" as="font" type="font/ttf" crossorigin />
@@ -47,10 +74,10 @@
     <div class="cover">
       <header class="wrap">
         <a class="brand" href="#top"><img src="assets/icon.svg" alt="" />WinHarbor</a>
-        <nav id="links" aria-label="メイン" data-label="Main">
-          <a href="#features"><span data-en="Features">機能</span></a
-          ><a href="#start"><span data-en="Guide">使い方</span></a
-          ><a href="#faq"><span class="full-label" data-en="FAQ">よくある質問</span><span class="short-label">FAQ</span></a>
+        <nav id="links" aria-label="{{ t('メイン', 'Main') }}">
+          <a href="#features">{{ t("機能", "Features") }}</a
+          ><a href="#start">{{ t("使い方", "Guide") }}</a
+          ><a href="#faq"><span class="full-label">{{ t("よくある質問", "FAQ") }}</span><span class="short-label">FAQ</span></a>
           <div class="social">
             <a href="https://github.com/AtsukiMC/WinHarbor" aria-label="GitHub">
               <svg aria-hidden="true"><use href="#git" /></svg>
@@ -61,15 +88,16 @@
           </div>
         </nav>
         <div class="preferences">
-          <button type="button" class="preference" id="language" aria-label="Switch to English">
+          <a class="preference" id="language" href="/{{ t('en', 'ja') }}"
+             hreflang="{{ t('en', 'ja') }}" title="{{ language_hint }}" aria-label="{{ language_hint }}">
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9.5" />
               <ellipse cx="12" cy="12" rx="4" ry="9.5" />
               <path d="M3 12h18" />
             </svg>
-            <span id="language-code" aria-hidden="true"></span>
-          </button>
-          <button type="button" class="preference" id="theme" aria-label="表示モードを切り替える">
+            <span aria-hidden="true">{{ language|upper }}</span>
+          </a>
+          <button type="button" class="preference" id="theme" aria-label="{{ t('表示モードを切り替える', 'Switch theme') }}">
             <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="4" />
               <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" />
@@ -79,38 +107,35 @@
             </svg>
           </button>
         </div>
-        <button class="pill dark" data-download>
-          <svg><use href="#down" /></svg><span data-en="Download">ダウンロード</span>
-        </button>
-        <button id="menu" aria-controls="links" aria-expanded="false" aria-label="メニュー" data-label="Menu">
+        <a class="pill dark" href="{{ releases }}/latest" data-download>
+          <svg><use href="#down" /></svg>{{ t("ダウンロード", "Download") }}
+        </a>
+        <button id="menu" aria-controls="links" aria-expanded="false" aria-label="{{ t('メニュー', 'Menu') }}">
           <span></span><span></span>
         </button>
       </header>
       <main class="hero wrap">
         <h1>
-          <span data-en="Windows apps on">Windows アプリを、</span><br /><span class="word"
+          {{ t("Windows アプリを、", "Windows apps on") }}<br /><span class="word"
             >Linux<svg aria-hidden="true" viewBox="0 0 212 17" preserveAspectRatio="none">
               <path d="M2 12Q82 -5 209 7Q118 6 7 16Z" />
               <path d="M40 15Q116 3 202 11Q139 9 40 15Z" /></svg></span
-          ><span data-en="">でも。</span>
+          >{{ t("でも。", "") }}
         </h1>
         <div class="actions">
-          <button class="pill gold" data-download>
-            <svg><use href="#down" /></svg><span data-en="Free download">無料でダウンロード</span>
-          </button>
+          <a class="pill gold" href="{{ releases }}/latest" data-download>
+            <svg><use href="#down" /></svg>{{ t("無料でダウンロード", "Free download") }}
+          </a>
           <a id="watch" href="https://youtu.be/ls6Oj9rqg7U" target="_blank" rel="noopener noreferrer"
-            ><b data-en="Watch video">紹介動画を見る</b></a
+            ><b>{{ t("紹介動画を見る", "Watch video") }}</b></a
           >
         </div>
       </main>
-      <div class="harbor-map">
-        <a href="/reports" aria-label="管理者ログイン" data-label="Admin sign-in"></a>
-      </div>
     </div>
 
     <section id="features" class="wrap">
       <div class="features">
-        <a href="#start" data-show="0">
+        <a href="{{ guide }}" data-show="0">
           <svg viewBox="0 0 72 64" aria-hidden="true">
             <rect x="9" y="11" width="54" height="39" rx="6" fill="#bfdaf1" />
             <rect x="5" y="7" width="54" height="39" rx="6" fill="white" />
@@ -118,14 +143,12 @@
             <path d="M13 26h12v12H13z" fill="#fcce25" />
             <path d="m34 26 31 12-12 5 8 11-7 5-8-12-6 10Z" fill="#ffcd12" />
           </svg>
-          <h2><span data-en="Right-click to launch">右クリックで起動</span></h2>
+          <h2>{{ t("右クリックで起動", "Right-click to launch") }}</h2>
           <p>
-            <span data-en="Open downloaded EXE and MSI files directly from your file manager."
-              >ダウンロードした EXE や MSI を、ファイル一覧からそのまま開けます。</span
-            >
+            {{ t("ファイルマネージャーから EXE や MSI を開けます。", "Open downloaded EXE and MSI files directly from your file manager.") }}
           </p>
         </a>
-        <a href="#start" data-show="2">
+        <a href="{{ guide }}" data-show="2">
           <svg viewBox="0 0 72 64" aria-hidden="true">
             <path d="M12 9h28l12 12v33H12Z" fill="#c1daef" transform="rotate(-10 32 32)" />
             <path d="M16 6h26l12 12v37H16Z" fill="white" />
@@ -133,14 +156,12 @@
             <path fill="#ffcc00" d="m36 45 22-24 8 7-22 24-11 4Z" />
             <path d="m55 25 7 7M36 45l8 7" />
           </svg>
-          <h2><span data-en="Edit files in place">ファイルを直接編集</span></h2>
+          <h2>{{ t("ファイルを直接編集", "Edit files in place") }}</h2>
           <p>
-            <span data-en="Open and save files on Linux with your favorite Windows apps."
-              >Linux 上の文書や画像を、いつもの Windows アプリで開いて保存。</span
-            >
+            {{ t("Linux 上の文書や画像を、いつもの Windows アプリで開いて保存。", "Open and save files on Linux with your favorite Windows apps.") }}
           </p>
         </a>
-        <a href="#start" data-show="3">
+        <a href="{{ guide }}" data-show="3">
           <svg viewBox="0 0 72 64" aria-hidden="true">
             <path d="M17 17h40l-3-6H20Z" fill="#ffcd12" />
             <path
@@ -156,14 +177,12 @@
             <circle cx="56" cy="25" r="4" fill="#ffcd12" />
             <path d="M34 21h4" />
           </svg>
-          <h2><span data-en="One game library">ゲームをまとめて検索</span></h2>
+          <h2>{{ t("ゲームをまとめて検索", "One game library") }}</h2>
           <p>
-            <span data-en="Find and launch games from your PC, Steam and Heroic in one place."
-              >PC 内のゲームも、Steam や Heroic のゲームも同じ画面から起動できます。</span
-            >
+            {{ t("PC 内のゲームも、Steam や Heroic のゲームも同じ画面から起動できます。", "Find and launch games from your PC, Steam and Heroic in one place.") }}
           </p>
         </a>
-        <a href="#start" data-show="4">
+        <a href="{{ guide }}" data-show="4">
           <svg viewBox="0 0 72 64" aria-hidden="true">
             <circle cx="38" cy="34" r="20" fill="#c1daef" stroke="none" />
             <circle cx="36" cy="31" r="18" fill="#ffcf18" />
@@ -172,45 +191,65 @@
               stroke-width="3"
             />
           </svg>
-          <h2><span data-en="In-app updates">アプリ内で更新</span></h2>
+          <h2>{{ t("アプリ内で更新", "In-app updates") }}</h2>
           <p>
-            <span data-en="Check for updates in Settings or include logs when reporting a problem."
-              >設定画面から更新を確認。困ったときはログを添えて報告できます。</span
-            >
+            {{ t("設定画面から更新を確認。困ったときはログを添えて報告できます。", "Check for updates in Settings or include logs when reporting a problem.") }}
           </p>
+        </a>
+      </div>
+    </section>
+    <section class="preview wrap" aria-labelledby="preview-title">
+      <a href="/assets/{{ screenshot }}">
+        <img src="/assets/{{ screenshot }}" loading="lazy" alt="{{ screenshot_alt }}" width="1024" height="680" />
+      </a>
+      <div>
+        <h2 id="preview-title">{{ t("最初のアプリを開く", "Open your first app") }}</h2>
+        <p>{{ t(
+          "ダウンロードした EXE、MSI、ZIP を WinHarbor にドラッグします。初回は、必要に応じて Wine のダウンロードを案内します。",
+          "Drop an EXE, MSI or ZIP file into WinHarbor. If you need Wine, WinHarbor offers to download it on first use."
+        ) }}</p>
+        <p>{{ t(
+          "Windows アプリも Linux のファイルにアクセスできます。信頼できる配布元から入手したファイルだけを開いてください。",
+          "Windows apps can access your Linux files. Only open files from sources you trust."
+        ) }}</p>
+        <a class="more" href="{{ compatibility }}">
+          {{ t("対応アプリと制限を確認する", "Check app compatibility") }}
+          <svg aria-hidden="true"><use href="#outside" /></svg>
         </a>
       </div>
     </section>
     <section id="start">
       <div class="wrap">
         <div class="guide-heading">
-          <h2><span data-en="How to use WinHarbor">WinHarbor の使い方</span></h2>
-          <a class="more" href="https://github.com/AtsukiMC/WinHarbor/blob/main/docs/GUIDE.md"
-            ><span data-en="Read the full guide">詳しい使い方を読む</span><svg><use href="#outside" /></svg
+          <h2>{{ t("WinHarbor の使い方", "How to use WinHarbor") }}</h2>
+          <a class="more" href="{{ guide }}"
+            >{{ t("詳しい使い方を読む", "Read the quick start") }}<svg><use href="#outside" /></svg
           ></a>
         </div>
         <div class="guide">
-          <div class="steps">
+          <div class="steps" role="group" aria-label="{{ t('操作例', 'Demos') }}">
             <button data-file="01-setup" aria-pressed="true">
-              <span data-en="Launch a Windows app">Windows アプリを起動する</span>
+              {{ t("Windows アプリを起動する", "Launch a Windows app") }}
             </button>
             <button data-file="02-zip" aria-pressed="false">
-              <span data-en="Add an app from a ZIP">ZIP からアプリを追加する</span>
+              {{ t("ZIP からアプリを追加する", "Add an app from a ZIP") }}
             </button>
             <button data-file="03-editor" aria-pressed="false">
-              <span data-en="Edit files on Linux">Linux のファイルを編集する</span>
+              {{ t("Linux のファイルを編集する", "Edit files on Linux") }}
             </button>
             <button data-file="04-games" aria-pressed="false">
-              <span data-en="Find and launch games">ゲームを探して起動する</span>
+              {{ t("ゲームを探して起動する", "Find and launch games") }}
             </button>
             <button data-file="05-support" aria-pressed="false">
-              <span data-en="Updates and bug reports">更新と問題の報告</span>
+              {{ t("更新と問題の報告", "Updates and bug reports") }}
             </button>
           </div>
           <div class="example">
             <div class="player">
               <video
-                autoplay
+                id="demo"
+                preload="none"
+                controls
                 muted
                 loop
                 playsinline
@@ -218,117 +257,93 @@
                 disableremoteplayback
                 poster="assets/01.webp"
                 src="assets/01-setup.mp4"
-                aria-label="Windows アプリを起動する"
-              ></video>
+                aria-label="{{ t('Windows アプリを起動する', 'Launch a Windows app') }}"
+              >
+                {% if language == "en" %}
+                <track default kind="subtitles" srclang="en" label="English" src="assets/01-setup.vtt" />
+                {% endif %}
+              </video>
+              <button id="playback" aria-controls="demo" hidden
+                      data-play="{{ t('動画を再生', 'Play demo') }}"
+                      data-pause="{{ t('動画を一時停止', 'Pause demo') }}">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path class="play" d="M6 3v18l14-9Z" />
+                  <path class="pause" d="M5 4h5v16H5zM14 4h5v16h-5z" />
+                </svg>
+              </button>
             </div>
             <div aria-live="polite">
-              <p>
-                <span
-                  data-en="Choose an EXE or MSI file in WinHarbor. To launch files by right-clicking, add WinHarbor to the Open With menu in your file manager."
-                  >初回は「アプリを選ぶ」から EXE や MSI
-                  を開きます。「メニューに追加」で「ファイルを開く候補に追加」をオンにすると、右クリックの「別のアプリケーションで開く」から
-                  WinHarbor を選べます。</span
-                >
-              </p>
-              <p hidden>
-                <span
-                  data-en="Drag a portable app’s ZIP file into WinHarbor. Check the executable, then choose Add and Open to extract and register the app."
-                  >ポータブル版の ZIP を WinHarbor
-                  にドラッグします。アプリ本体を確認し、「追加して開く」を押すと、自動で展開して一覧に登録します。</span
-                >
-              </p>
-              <p hidden>
-                <span
-                  data-en="Enable Open with a Windows app in the menu settings. Right-click a file and choose your editor. Saving updates the original file on Linux."
-                  >「メニューに追加」で「Windows
-                  アプリで開く」を追加します。文書や画像を右クリックしてアプリを選ぶと、元のファイルに直接保存できます。</span
-                >
-              </p>
-              <p hidden>
-                <span
-                  data-en="Add local games under Games or search Steam and Heroic. Epic Games, GOG and Amazon Games titles use Heroic. The racing scene is illustrative."
-                  >「ゲーム」から PC にあるゲームを追加できます。Steam と Heroic のゲームも検索できます。Epic
-                  Games、GOG、Amazon Games のタイトルは Heroic 経由です。映像のレースはイメージです。</span
-                >
-              </p>
-              <p hidden>
-                <span
-                  data-en="Check for updates in Settings. To report a problem, collect logs and screenshots and check them for personal information before sharing."
-                  >「設定」の「更新を確認」で新しいバージョンを確認できます。不具合があれば「問題を報告」からログや画像をまとめ、個人情報が含まれていないか確認してから共有してください。</span
-                >
-              </p>
+              <p>{{ t(
+                "「メニューに追加」で「ファイルを開く候補に追加」をオンにします。EXE や MSI を右クリックし、「別のアプリケーションで開く」から WinHarbor を選びます。「選んだらすぐに起動」をオンにするまでは、起動前に確認画面が表示されます。",
+                "In “Add to menu”, enable “Add to Open With”. Right-click an EXE or MSI and choose WinHarbor under Open With. WinHarbor asks for confirmation unless you turn on “Launch immediately”."
+              ) }}</p>
+              <p hidden>{{ t(
+                "ポータブル版の ZIP を WinHarbor にドラッグします。アプリ本体を確認し、「追加して開く」を押すと、自動で展開して一覧に登録します。",
+                "Drag a portable app’s ZIP file into WinHarbor. Check the executable, then choose “Add and open” to extract and register the app."
+              ) }}</p>
+              <p hidden>{{ t(
+                "「メニューに追加」で「Windows アプリで開く」を追加します。文書や画像を右クリックしてエディターを選び、編集後に上書き保存すると、Linux 上の元のファイルが更新されます。",
+                "In “Add to menu”, enable “Open with a Windows app”. Right-click a file and choose your editor. Saving updates the original file on Linux."
+              ) }}</p>
+              <p hidden>{{ t(
+                "「ゲーム」から PC にあるゲームを追加できます。Steam と Heroic のゲームも検索できます。Epic Games、GOG、Amazon Games のタイトルは Heroic 経由です。映像のレースはイメージです。",
+                "Add local games under Games or search Steam and Heroic. Epic Games, GOG and Amazon Games titles use Heroic. The racing scene is illustrative."
+              ) }}</p>
+              <p hidden>{{ t(
+                "「設定」で更新を確認できます。「問題を報告」ではログや画像を ZIP に保存します。個人情報を除き、必要なファイルだけを GitHub の公開フォームに添付してください。",
+                "Check for updates in Settings. Use “Report a problem” to save logs and images in a local ZIP file. Remove personal information before attaching anything to a public GitHub issue."
+              ) }}</p>
             </div>
+            <small>{{ t("一部の動画は旧バージョンでの操作例です。", "Videos use Japanese UI. Some show earlier versions.") }}</small>
           </div>
         </div>
       </div>
     </section>
     <section id="faq" class="wrap">
       <div>
-        <h2><span data-en="FAQ">よくある質問</span></h2>
+        <h2>{{ t("よくある質問", "FAQ") }}</h2>
         <img class="beacon" src="assets/beacon.svg" alt="" loading="lazy" />
       </div>
       <div>
         <details name="faq">
           <summary>
-            <span data-en="Do I need to set up Windows or Wine?">Windows や Wine の準備は必要ですか？</span>
+            {{ t("Windows や Wine の準備は必要ですか？", "Do I need to set up Windows or Wine?") }}
           </summary>
           <p>
-            <span
-              data-en="Usually, you do not need to install Windows or configure Wine yourself. Downloads may take a few minutes the first time you open an app."
-              >通常は Windows のインストールも、Wine
-              の手動設定も必要ありません。初回は必要なファイルのダウンロードに数分かかることがあります。</span
+            {{ t("通常は Windows のインストールも、Wine の手動設定も必要ありません。初回は必要なファイルのダウンロードに数分かかることがあります。", "Usually, you do not need to install Windows or configure Wine yourself. Downloads may take a few minutes the first time you open an app.") }}
+          </p>
+        </details>
+        <details name="faq">
+          <summary>
+            {{ t("どの Linux で使えますか？", "Which Linux distributions can I use?") }}
+          </summary>
+          <p>
+            {{ t("Intel・AMD の 64 ビット PC（x86_64）向けです。Ubuntu 24.04、Debian 13、Fedora、Arch Linux 用のパッケージがあります。", "Packages are available for Ubuntu 24.04, Debian 13, Fedora and Arch Linux on 64-bit Intel and AMD PCs (x86_64).") }}
+          </p>
+        </details>
+        <details name="faq">
+          <summary>
+            {{ t("すべてのアプリやゲームが動きますか？", "Can I run every Windows app and game?") }}
+          </summary>
+          <p>
+            {{ t("対応状況はタイトルや PC の構成によって異なります。Windows 専用のドライバーや一部のアンチチートを必要とするソフトには制限があります。", "Compatibility depends on the title and your hardware. Some apps require Windows-only drivers or unsupported anti-cheat software.") }}
+            <a href="{{ compatibility }}"
+              >{{ t("対応状況を確認する", "Check compatibility") }}</a
             >
           </p>
         </details>
         <details name="faq">
           <summary>
-            <span data-en="Which Linux distributions can I use?">どの Linux で使えますか？</span>
+            {{ t("Windows アプリは Linux のファイルにアクセスできますか？", "Can Windows apps access my Linux files?") }}
           </summary>
           <p>
-            <span
-              data-en="Packages are available for Ubuntu 24.04, Debian 13, Fedora and Arch Linux on 64-bit Intel and AMD PCs (x86_64)."
-              >Intel・AMD の 64 ビット PC（x86_64）向けです。Ubuntu 24.04、Debian 13、Fedora、Arch Linux
-              用のパッケージがあります。</span
-            >
+            {{ t("はい。Wine の実行環境はセキュリティ用のサンドボックスではありません。信頼できる配布元のアプリだけを開いてください。", "Yes. Wine does not provide a security sandbox. Only open apps from sources you trust.") }}
           </p>
         </details>
         <details name="faq">
-          <summary>
-            <span data-en="Can I run every Windows app and game?">すべてのアプリやゲームが動きますか？</span>
-          </summary>
+          <summary>{{ t("無料で使えますか？", "Is WinHarbor free?") }}</summary>
           <p>
-            <span
-              data-en="Compatibility depends on the title and your hardware. Some apps require Windows-only drivers or unsupported anti-cheat software."
-              >対応状況はタイトルや PC の構成によって異なります。Windows
-              専用のドライバーや一部のアンチチートを必要とするソフトには制限があります。</span
-            >
-            <a href="https://github.com/AtsukiMC/WinHarbor/blob/main/docs/COMPATIBILITY.md"
-              ><span data-en="Check compatibility">対応状況を確認する</span></a
-            >
-          </p>
-        </details>
-        <details name="faq">
-          <summary>
-            <span data-en="Can Windows apps access my Linux files?"
-              >Windows アプリは Linux のファイルにアクセスできますか？</span
-            >
-          </summary>
-          <p>
-            <span
-              data-en="Yes. Wine does not provide a security sandbox. Only open apps from sources you trust."
-              >はい。Wine
-              の実行環境はセキュリティ用のサンドボックスではありません。信頼できる配布元のアプリだけを開いてください。</span
-            >
-          </p>
-        </details>
-        <details name="faq">
-          <summary><span data-en="Is WinHarbor free?">無料で使えますか？</span></summary>
-          <p>
-            <span
-              data-en="Yes. WinHarbor is free and open source under the MIT license. Some apps and games require a separate purchase or subscription."
-              >WinHarbor は MIT
-              ライセンスのオープンソースソフトウェアです。無料で利用できます。アプリやゲームの利用には、別途購入や契約が必要な場合があります。</span
-            >
+            {{ t("WinHarbor は MIT ライセンスのオープンソースソフトウェアです。無料で利用できます。アプリやゲームの利用には、別途購入や契約が必要な場合があります。", "Yes. WinHarbor is free and open source under the MIT license. Some apps and games require a separate purchase or subscription.") }}
           </p>
         </details>
       </div>
@@ -347,37 +362,34 @@
       </div>
     </footer>
     <dialog id="download" aria-labelledby="title">
-      <button class="close" aria-label="閉じる" data-label="Close">
+      <button class="close" aria-label="{{ t('閉じる', 'Close') }}">
         <svg><use href="#close" /></svg>
       </button>
       <img src="assets/icon.svg" alt="" width="52" height="52" />
-      <h2 id="title">WinHarbor 3.1.0</h2>
+      <h2 id="title">WinHarbor {{ version }}</h2>
       <p>
-        <span data-en="Choose your Linux distribution.">お使いの Linux に合うファイルを選んでください。</span
-        ><br /><span data-en="For 64-bit Intel and AMD PCs (x86_64)"
-          >Intel・AMD の 64 ビット PC 向け（x86_64）</span
-        >
+        {{ t("お使いの Linux に合うファイルを選んでください。", "Choose your Linux distribution.") }}<br />{{ t("Intel・AMD の 64 ビット PC 向け（x86_64）", "For 64-bit Intel and AMD PCs (x86_64)") }}
       </p>
+      <a class="compatibility" href="{{ compatibility }}">{{ t("対応アプリと制限", "App compatibility and limitations") }}</a>
       <div class="packages">
-        <a href="https://github.com/AtsukiMC/WinHarbor/releases/download/v3.1.0/winharbor_3.1.0_amd64.deb"
+        <a href="{{ download }}winharbor_{{ version }}_amd64.deb"
           >Ubuntu 24.04 / Debian 13 <small>.deb</small><svg><use href="#down" /></svg
         ></a>
-        <a href="https://github.com/AtsukiMC/WinHarbor/releases/download/v3.1.0/winharbor-3.1.0-1.x86_64.rpm"
+        <a href="{{ download }}winharbor-{{ version }}-1.x86_64.rpm"
           >Fedora <small>.rpm</small><svg><use href="#down" /></svg
         ></a>
         <a
-          href="https://github.com/AtsukiMC/WinHarbor/releases/download/v3.1.0/winharbor-3.1.0-1-x86_64.pkg.tar.zst"
+          href="{{ download }}winharbor-{{ version }}-1-x86_64.pkg.tar.zst"
           >Arch Linux <small>.pkg.tar.zst</small><svg><use href="#down" /></svg
         ></a>
         <a
-          href="https://github.com/AtsukiMC/WinHarbor/releases/download/v3.1.0/WinHarbor-3.1.0-linux-x86_64.tar.gz"
-          ><span data-en="Install for my account">ユーザー単位で使う</span><small>.tar.gz</small
+          href="{{ download }}WinHarbor-{{ version }}-linux-x86_64.tar.gz"
+          >{{ t("ユーザー単位で使う", "Install for my account") }}<small>.tar.gz</small
           ><svg><use href="#down" /></svg
         ></a>
       </div>
-      <a class="more" href="https://github.com/AtsukiMC/WinHarbor/releases/latest"
-        ><span data-en="Installation instructions and latest release">インストール手順と最新のリリース</span
-        ><svg><use href="#outside" /></svg
+      <a class="more" href="{{ releases }}/latest"
+        >{{ t("インストール手順と最新のリリース", "View the release on GitHub") }}<svg><use href="#outside" /></svg
       ></a>
     </dialog>
   </body>

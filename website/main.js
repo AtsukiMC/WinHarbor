@@ -21,11 +21,17 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-document.querySelectorAll("[data-download]").forEach((button) => {
-  button.onclick = () => {
-    download.showModal();
-  };
-});
+if (download.showModal) {
+  document.querySelectorAll("[data-download]").forEach((link) => {
+    link.setAttribute("aria-haspopup", "dialog");
+    link.onclick = (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      download.showModal();
+      event.preventDefault();
+      guide.pause();
+    };
+  });
+}
 
 document.querySelectorAll("dialog").forEach((dialog) => {
   dialog.querySelector(".close").onclick = () => dialog.close();
@@ -50,29 +56,20 @@ function selectGuide(index) {
   });
   const list = button.parentElement;
   list.scrollLeft = button.offsetLeft - list.offsetLeft - 12;
-  guide.setAttribute("aria-label", button.textContent);
+  guide.setAttribute("aria-label", button.textContent.trim());
   guide.poster = "assets/" + button.dataset.file.slice(0, 2) + ".webp";
+  const track = guide.querySelector("track");
+  if (track) track.src = "assets/" + button.dataset.file + ".vtt";
   guide.src = "assets/" + button.dataset.file + ".mp4";
+  syncPlayback();
 }
 steps.forEach((button, i) => (button.onclick = () => selectGuide(i)));
 document.querySelectorAll("[data-show]").forEach((link) => {
+  link.href = "#start";
   link.onclick = () => selectGuide(Number(link.dataset.show));
 });
 
 const root = document.documentElement;
-const japaneseTitle = document.title;
-const meta = document.querySelector('meta[name="description"]');
-const japaneseDescription = meta.content;
-const strings = Array.from(document.querySelectorAll("[data-en], [data-label]"), (element) => {
-  const key = element.hasAttribute("data-label") ? "aria-label" : "textContent";
-  const japanese = key === "textContent" ? element.textContent : element.getAttribute(key);
-  const english = element.dataset.en ?? element.dataset.label;
-  return () => {
-    const text = root.lang === "ja" ? japanese : english;
-    if (key === "textContent") element.textContent = text;
-    else element.setAttribute(key, text);
-  };
-});
 const theme = document.querySelector("#theme");
 const language = document.querySelector("#language");
 
@@ -90,37 +87,73 @@ function refreshTheme() {
   theme.setAttribute("aria-label", theme.title);
 }
 
-function localize() {
-  refreshTheme();
-  strings.forEach((update) => update());
-  document.title = root.lang === "ja" ? japaneseTitle : "WinHarbor — Windows apps on Linux";
-  meta.content =
-    root.lang === "ja"
-      ? japaneseDescription
-      : "Run Windows apps and games on Linux with WinHarbor, a free and open source app. Download it, get started and check compatibility.";
-  document.querySelector("#language-code").textContent = root.lang.toUpperCase();
-  guide.setAttribute(
-    "aria-label",
-    steps.find((step) => step.getAttribute("aria-pressed") === "true").textContent.trim(),
-  );
-  language.title = root.lang === "ja" ? "Switch to English" : "日本語に切り替える";
-  language.setAttribute("aria-label", language.title);
-}
-
 function saveChoice(name, value) {
   preferences.choices[name] = value;
   try {
-    const key = "winharbor." + name;
-    localStorage.setItem(key, value);
+    localStorage.setItem("winharbor." + name, value);
   } catch {
     /* In private browsing the selection still applies until reload. */
   }
-  if (name === "language") localize();
-  else refreshTheme();
 }
 
-language.onclick = () => saveChoice("language", root.lang === "ja" ? "en" : "ja");
-theme.onclick = () => saveChoice("theme", root.dataset.theme === "dark" ? "light" : "dark");
+language.onclick = () => {
+  saveChoice("language", language.hreflang);
+  language.hash = location.hash;
+};
+theme.onclick = () => {
+  saveChoice("theme", root.dataset.theme === "dark" ? "light" : "dark");
+  refreshTheme();
+};
 preferences.dark.addEventListener("change", refreshTheme);
-window.addEventListener("languagechange", localize);
-localize();
+refreshTheme();
+
+const playback = document.querySelector("#playback");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let wantsPlayback = !reducedMotion.matches;
+let visible = false;
+
+function updateButton() {
+  const label = guide.paused ? playback.dataset.play : playback.dataset.pause;
+  playback.setAttribute("aria-label", label);
+  playback.title = label;
+  playback.classList.toggle("playing", !guide.paused);
+}
+
+function syncPlayback() {
+  if (!visible || document.hidden || download.open || !wantsPlayback) {
+    guide.pause();
+    return;
+  }
+  guide.play().catch((error) => {
+    // Switching clips cancels the previous play. Autoplay can also be blocked.
+    if (error.name !== "AbortError") updateButton();
+  });
+}
+
+playback.onclick = () => {
+  wantsPlayback = guide.paused;
+  syncPlayback();
+};
+guide.addEventListener("play", updateButton);
+guide.addEventListener("pause", updateButton);
+guide.addEventListener("emptied", updateButton);
+guide.addEventListener("error", () => { playback.hidden = true; });
+guide.addEventListener("loadstart", () => { playback.hidden = false; });
+download.addEventListener("close", syncPlayback);
+document.addEventListener("visibilitychange", syncPlayback);
+reducedMotion.addEventListener("change", () => {
+  if (reducedMotion.matches) wantsPlayback = false;
+  syncPlayback();
+});
+
+if ("IntersectionObserver" in window) {
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    syncPlayback();
+  });
+  observer.observe(guide);
+  guide.controls = false;
+  updateButton();
+  playback.hidden = false;
+}
+root.classList.add("enhanced");

@@ -4,6 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 umask 077
 root=$(mktemp -d /tmp/winharbor-qa.XXXXXXXX)
+export WINHARBOR_LANG=ja
 export WINHARBOR_TEST_ROOT="$root"
 export HOME="$root/検証 Home" XDG_RUNTIME_DIR="$root/runtime"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_STATE_HOME="$HOME/.local/state"

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from . import reports
 from .common import Problem
+from .i18n import tr
 from .widgets import (
     Form,
     Gdk,
@@ -36,21 +37,21 @@ def open_page(form, url):
         try:
             launcher.launch_finish(result)
         except GLib.Error:
-            form.failure(Problem(f"ブラウザーで次のページを開いてください。\n{url}"))
+            form.failure(Problem(tr("ブラウザーで次のページを開いてください。\n{0}", url)))
 
     Gtk.UriLauncher.new(url).launch(form, None, finished)
 
 
 def show(app, parent, job=None):
-    form = Form(app, parent, "問題を報告", width=580, height=650)
+    form = Form(app, parent, tr("問題を報告"), width=580, height=650)
     field, description = editor(92)
     view, log = editor(130)
     view.set_visible(False)
-    options = {None: "添付しない"}
+    options = {None: tr("添付しない")}
     for item in ([job] if job else app.jobs.list(limit=20)):
         when = datetime.fromtimestamp(item["started"]).strftime("%m/%d %H:%M")
         options[item["id"]] = f'{when}　{item["title"]}'
-    selector, current = choice("実行ログ", options)
+    selector, current = choice(tr("実行ログ"), options)
 
     def load(*_):
         key = current()
@@ -61,7 +62,7 @@ def show(app, parent, job=None):
                 if key == current():
                     log.set_text(value)
                     view.set_visible(True)
-            task(app, form, "ログを読み込み中…", lambda _: reports.redact(app.jobs.log(key)), ready)
+            task(app, form, tr("ログを読み込み中…"), lambda _: reports.redact(app.jobs.log(key)), ready)
 
     selector.connect("notify::selected", load)
     photos = box(gap=6)
@@ -74,7 +75,7 @@ def show(app, parent, job=None):
             picture.set_size_request(90, 50)
             line = box(picture, text(name, hexpand=True), horizontal=True)
             images[line] = data
-            line.append(button("外す", lambda line=line: remove(line), style="flat"))
+            line.append(button(tr("外す"), lambda line=line: remove(line), style="flat"))
             photos.append(line)
 
     def remove(line):
@@ -83,23 +84,23 @@ def show(app, parent, job=None):
 
     def attach(paths):
         if len(paths) + len(images) > reports.MAX_IMAGES:
-            raise Problem("画像は 5 枚までです。")
-        task(app, form, "画像を確認中…", lambda _: [(Path(p).name, reports.photo(p)) for p in paths], added)
+            raise Problem(tr("画像は 5 枚までです。"))
+        task(app, form, tr("画像を確認中…"), lambda _: [(Path(p).name, reports.photo(p)) for p in paths], added)
 
-    form.append(button("セキュリティの問題を非公開で報告", lambda: open_page(form, reports.SECURITY), style="flat"),
-                text("どんな問題が起きましたか？", "heading"),
-                text("使ったアプリ、直前の操作、起きたことを教えてください。"), field,
+    form.append(button(tr("セキュリティの問題を非公開で報告"), lambda: open_page(form, reports.SECURITY), style="flat"),
+                text(tr("どんな問題が起きましたか？"), "heading"),
+                text(tr("使ったアプリ、直前の操作、起きたことを教えてください。")), field,
                 selector, view, photos,
-                button("画像を追加", lambda: choose_file(form, attach, programs=False, multiple=True,
-                                                   title="スクリーンショットや写真を選択"), "list-add-symbolic"),
-                text("ここでは ZIP をこの PC に保存します。ログは編集できます。画像やログに個人情報が残っていないか確認してください。"
-                     "GitHub に投稿すると、内容は誰でも読めます。", "dim-label"))
+                button(tr("画像を追加"), lambda: choose_file(form, attach, programs=False, multiple=True,
+                                                   title=tr("スクリーンショットや写真を選択")), "list-add-symbolic"),
+                text(tr("ここでは ZIP をこの PC に保存します。ログは編集できます。画像やログに個人情報が残っていないか確認してください。"
+                     "GitHub に投稿すると、内容は誰でも読めます。"), "dim-label"))
 
     def saved(result):
         path, body = result
         form.header.remove(form.submit_button)
         form.submit_button = None
-        form.dismiss.set_label("閉じる")
+        form.dismiss.set_label(tr("閉じる"))
         app.clear(form.content_box)
 
         def open_issue():
@@ -114,29 +115,29 @@ def show(app, parent, job=None):
         preview = scroll(text(body.strip(), selectable=True))
         preview.set_vexpand(False)
         preview.set_min_content_height(82)
-        form.append(text("この PC に保存しました。まだ送信していません", "title-3"),
-                    text("ブラウザーで GitHub を開き、タイトルを入力します。コピーした説明は「起きたこと」に貼り付けてください。"),
+        form.append(text(tr("この PC に保存しました。まだ送信していません"), "title-3"),
+                    text(tr("ブラウザーで GitHub を開き、タイトルを入力します。コピーした説明は「起きたこと」に貼り付けてください。")),
                     preview,
-                    button("説明をコピーして GitHub を開く", lambda: form.invoke(open_issue), style="suggested-action"),
-                    text("ログや画像を送る場合は、下の ZIP の中身を確認してから添付してください。"
-                         "添付するとすぐにアップロードされ、誰でも閲覧できます。"),
+                    button(tr("説明をコピーして GitHub を開く"), lambda: form.invoke(open_issue), style="suggested-action"),
+                    text(tr("ログや画像を送る場合は、下の ZIP の中身を確認してから添付してください。"
+                         "添付するとすぐにアップロードされ、誰でも閲覧できます。")),
                     text(str(path), "dim-label", selectable=True),
-                    button("保存先を開く", lambda: launcher.open_containing_folder(form, None, folder_opened)),
-                    text("最後に GitHub で「Create」を押すと、報告が公開されます。"),
-                    button("報告済みの不具合を見る", lambda: open_page(form, reports.INBOX), style="flat"))
+                    button(tr("保存先を開く"), lambda: launcher.open_containing_folder(form, None, folder_opened)),
+                    text(tr("最後に GitHub で「Create」を押すと、報告が公開されます。")),
+                    button(tr("報告済みの不具合を見る"), lambda: open_page(form, reports.INBOX), style="flat"))
 
     def create():
         folder = app.store.paths.logs.parent / "reports"
         # Snapshot GTK values on the main thread. Compression and disk I/O can take time.
         body = description.props.text
         if not body.strip():
-            raise Problem("何が起きたかを入力してください。")
+            raise Problem(tr("何が起きたかを入力してください。"))
         preview = log.props.text if current() and view.get_visible() else ""
         attachments = list(images.values())
-        task(app, form, "報告ファイルを保存中…",
+        task(app, form, tr("報告ファイルを保存中…"),
              lambda _: reports.save(folder, body, preview, attachments), saved)
 
-    form.submit("報告ファイルを作成", create)
+    form.submit(tr("報告ファイルを作成"), create)
     form.present()
     if job:
         selector.set_selected(1)

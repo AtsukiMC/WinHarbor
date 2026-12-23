@@ -17,7 +17,8 @@ COMPONENTS = ("directx", "nvidia", "ucrt")
 
 
 def supported(info):
-    return (info.arch == "x64" and diagnostics.resolve_program(info.path)
+    return (os.environ.get("WINHARBOR_DISABLE_ADAPTERS") != "1"
+            and info.arch == "x64" and diagnostics.resolve_program(info.path)
             and Path("/proc/driver/nvidia/version").is_file())
 
 
@@ -31,6 +32,8 @@ def configured(store, prefix):
 
 
 def prompt(store, prefix, info):
+    if os.environ.get("WINHARBOR_DISABLE_ADAPTERS") == "1":
+        return None
     # A failure recorded before setup must not block the first CUDA launch.
     if supported(info):
         return None if configured(store, prefix) else "prepare"
@@ -56,6 +59,9 @@ def prepare(store, envs, key, progress):
     env = store.get("environments", key)
     if not graphics.supports_directx(env["arch"], envs.wine(env).version):
         raise Problem("Windows 版 Resolve で GPU を使うには 64 ビット版の Wine 11 以降が必要です。")
+    # Check the entire plan before downloading any part of it.
+    for component in COMPONENTS:
+        components.check_platform(component)
     for component in COMPONENTS:
         components.install(store, component, progress=progress)
     with envs.maintenance(key) as (current, prefix):

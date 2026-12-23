@@ -1,0 +1,83 @@
+"""Prepare compatibility hooks within a worker's prefix gate and lease."""
+
+from dataclasses import replace
+from pathlib import Path
+
+from . import browser, diskmark, drives, processes, resolve
+from .apps import compatible
+from .common import Problem, arguments, digest, inspect_file, working_directory
+from .diagnostics import installer_file
+from .graphics import launch_session
+from .locations import document_args
+
+
+def _prepare(store, envs, env, row, request, session, output, stack):
+    key = row["id"]
+    env_id = row["environment"]
+    mono = request.get("mono", False)
+    discord_setup = request.get("discord_setup", False)
+    info = inspect_file(row["path"])
+    cuda = resolve.supported(info) and resolve.configured(store, session.prefix)
+    try:
+        # The first Wine client determines how wineserver reads
+        # System32. Keep the Resolve runtime out of other clients.
+        stack.enter_context(envs.lease(env_id, shared=not (mono or discord_setup or cuda)))
+    except BlockingIOError as exc:
+        raise Problem("この環境は使用中です。アプリやインストーラーを閉じてからやり直してください。") from exc
+    if info.path != row["path"] or list(info.identity) != request["identity"]:
+        raise Problem("起動前にファイルが変更されました。もう一度選択してください。")
+    compatible(env, info)
+    # Determine this before a self-deleting installer disappears.
+    setup = row["kind"] in ("dependency", "msi") or installer_file(info.path)
+    if row["kind"] == "dependency" or request.get("expected_digest") is not None:
+        fingerprint = digest(info)
+        if request.get("expected_digest") and request["expected_digest"] != fingerprint:
+            raise Problem("確認後にファイルが変更されました。実行を中止します。")
+        store.update_job(key, fingerprint=fingerprint)
+        if mono:
+            from . import wine_mono
+            wine_mono.before_install(session, fingerprint)
+    if discord_setup:
+        from . import discord
+        discord.before_setup(session, output)
+    return info, setup, cuda
+
+
+def start(store, envs, env, row, request, session, output, stack, progress):
+    """Keep native helpers alive through wineserver drain via the caller's stack."""
+    key = row["id"]
+    info, setup, cuda = _prepare(store, envs, env, row, request, session, output, stack)
+    progress("starting")
+    game = request.get("game", False)
+    if game:
+        if info.kind != "exe":
+            raise Problem("ゲーム用 DirectX は EXE にだけ使用できます。")
+        print("[WinHarbor] ゲーム用 DirectX · DXVK / VKD3D-Proton", flush=True)
+    args = arguments(request["args"] + document_args(session.prefix, request.get("files", ()), store=store))
+    if row["app"] and Path(info.path).name == "Discord.exe":
+        from . import discord
+        if discord.first_run(store, session.prefix, info):
+            args = ["--squirrel-firstrun", *args]
+    if cuda:
+        session.wait_server(timeout=8)
+        launch = resolve.launch(store, env, session, info, stack=stack)
+    else:
+        launch = launch_session(store, env, session, game=game)
+    if row["kind"] == "exe":
+        # A per-application tag or preload must not affect later
+        # session helpers, even when launch_session returned session.
+        launch = replace(launch, env=launch.env.copy())
+        if diskmark.prepare(info, launch.env, stack):
+            store.update_job(key, fingerprint=diskmark.DISKMARK)
+        launch.env["WINHARBOR_JOB"] = processes.launch_tag(key, info)
+        stack.enter_context(processes.program_windows(info, launch.env["WINHARBOR_JOB"]))
+    try:
+        if row["app"]:
+            browser.start(store, request["app"])
+        pins = drives.routes(store, session.prefix) if info.kind == "msi" else ()
+        child = launch.start(info, args, working_directory(request["cwd"]), output, pins=pins)
+    except Exception:
+        if row["app"]:
+            browser.finish(store, row["app"])
+        raise
+    return child, info, setup

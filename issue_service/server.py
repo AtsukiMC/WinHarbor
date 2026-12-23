@@ -22,6 +22,8 @@ from flask import (
     send_from_directory,
 )
 
+from winharbor import VERSION
+
 OWNER = 234357904  # GitHub numeric account ID, not a mutable login or a client claim.
 SITE = Path(__file__).resolve().parents[1] / "website"
 SESSION = "wh_session"
@@ -75,7 +77,10 @@ def identify(client, secret, callback, code, verifier):
         )
         user.raise_for_status()
         data = user.json()
-        return int(data["id"]), data["login"]
+        uid, login = data["id"], data["login"]
+        if type(uid) is not int or not 0 < uid < 2**63 or not isinstance(login, str) or not login.strip():
+            abort(502, "GitHub returned an invalid account.")
+        return uid, login
     except (requests.RequestException, ValueError, KeyError, TypeError):
         abort(502, "GitHub login failed. Please try again.")
 
@@ -96,7 +101,7 @@ def create_app(origin, database, client="", secret=""):
     app.config.update(MAX_CONTENT_LENGTH=16384, TRUSTED_HOSTS=[url.hostname])
     callback = origin + "/auth/callback"
     cookie = {"secure": url.scheme == "https", "httponly": True, "samesite": "Lax"}
-    configured = bool(client and secret)
+    configured = bool(client and client.strip() and secret and secret.strip())
     db = sqlite3.connect(database)
     db.executescript(SCHEMA)
     db.close()
@@ -122,12 +127,18 @@ def create_app(origin, database, client="", secret=""):
 
     @app.after_request
     def headers(response):
+        cache = "no-store"
+        if response.status_code in (200, 206, 304):
+            if request.endpoint == "asset":
+                cache = "public, max-age=86400"
+            elif request.endpoint == "files":
+                cache = "public, no-cache"
         response.headers.update(
             {
                 "Referrer-Policy": "no-referrer",
                 "X-Content-Type-Options": "nosniff",
                 "X-Frame-Options": "DENY",
-                "Cache-Control": "no-store",
+                "Cache-Control": cache,
             }
         )
         return response
@@ -359,7 +370,9 @@ def create_app(origin, database, client="", secret=""):
     def sitemap():
         return app.response_class(
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-            f'<url><loc>{origin}/</loc></url></urlset>', mimetype="application/xml",
+            + "".join(f"<url><loc>{origin}/{language}</loc></url>" for language in ("", "ja", "en"))
+            + "</urlset>",
+            mimetype="application/xml",
         )
 
     @app.get("/login")
@@ -377,8 +390,25 @@ def create_app(origin, database, client="", secret=""):
         return send_from_directory(SITE, "reports.html")
 
     @app.get("/")
-    def index():
-        return send_from_directory(SITE, "index.html")
+    @app.get("/ja", defaults={"language": "ja"})
+    @app.get("/en", defaults={"language": "en"})
+    def index(language=None):
+        if language is None:
+            preferred = (tag.lower().split("-")[0] for tag, weight in request.accept_languages if weight > 0)
+            language = next((lang for lang in preferred if lang in {"ja", "en"}), "en")
+        page = app.make_response(render_template("index.html", language=language, origin=origin, version=VERSION))
+        page.headers["Content-Language"] = language
+        if request.path == "/":
+            page.vary.add("Accept-Language")
+        return page
+
+    @app.get("/assets/<name>")
+    def asset(name):
+        if name == "welcome.png":
+            return send_from_directory(SITE.parent / "docs/images", name)
+        if not re.fullmatch(r"[a-zA-Z0-9-]+\.(?:png|svg|webp|ttf|txt)|0[1-5]-[a-z]+\.(?:mp4|vtt)", name):
+            abort(404)
+        return send_from_directory(SITE / "assets", name, conditional=True)
 
     @app.get("/<path:name>")
     def files(name):
@@ -386,9 +416,7 @@ def create_app(origin, database, client="", secret=""):
             return send_from_directory(SITE / "verification", name)
         if re.fullmatch(r"[a-f0-9]{32}\.txt", name):
             return send_from_directory(SITE / "indexnow", name, mimetype="text/plain")
-        if name not in {"gate.js", "main.js", "issues.js", "preferences.js", "style.css"} and not name.startswith(
-            "assets/"
-        ):
+        if name not in {"gate.js", "main.js", "issues.js", "preferences.js", "style.css"}:
             abort(404)
         return send_from_directory(SITE, name, conditional=True)
 

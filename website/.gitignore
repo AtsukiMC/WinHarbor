@@ -1,6 +1,3 @@
-# Deployment-only media supplied with the promotional site bundle.
-assets/*.mp4
-assets/[0-9][0-9].webp
-
+# Search engine verification files are specific to the deployment.
 /indexnow/
 /verification/
