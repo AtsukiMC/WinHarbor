@@ -382,6 +382,8 @@ def create_app(origin, database, client="", secret=""):
 
     @app.get("/<path:name>")
     def files(name):
+        if re.fullmatch(r"google[a-f0-9]{16}\.html", name) or name == "BingSiteAuth.xml":
+            return send_from_directory(SITE / "verification", name)
         if re.fullmatch(r"[a-f0-9]{32}\.txt", name):
             return send_from_directory(SITE / "indexnow", name, mimetype="text/plain")
         if name not in {"gate.js", "main.js", "issues.js", "preferences.js", "style.css"} and not name.startswith(
