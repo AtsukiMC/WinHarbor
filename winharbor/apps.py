@@ -62,6 +62,8 @@ def discovered_name(info):
             return file_support.display_name(info)
         if Path(info.path).match(str(line_setup.LAUNCHER)):
             return "LINE"
+        if Path(info.path).match("Discord/phoenix-*/Discord.exe"):
+            return "Discord Phoenix"
         title = description(info.path)
         if title and not title.lower().endswith(".exe"):
             try:
@@ -393,13 +395,13 @@ class Applications:
         if env["phase"] != "ready" or not (path := Environments(self.store).prefix(env)):
             raise Problem("先にこの実行環境を初期化してください。")
         root = path / "drive_c"
-        from .discord import clients
+        from .discord import discover_clients
         seen = set(registered)
 
         def entries():
             yield line_setup.launcher(path)
             # A damaged menu must not prevent a manual scan of Program Files.
-            for source in (clients, start_menu.programs, registry.programs):
+            for source in (discover_clients, start_menu.programs, registry.programs):
                 try:
                     yield from source(path)
                 except (Problem, OSError) as exc:

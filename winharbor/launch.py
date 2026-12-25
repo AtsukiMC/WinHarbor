@@ -56,6 +56,7 @@ def start(store, envs, env, row, request, session, output, stack, progress):
     args = arguments(request["args"] + document_args(session.prefix, request.get("files", ()), store=store))
     if row["app"] and Path(info.path).name == "Discord.exe":
         from . import discord
+        discord.prepare_window(store, session, info, output)
         if discord.first_run(store, session.prefix, info):
             args = ["--squirrel-firstrun", *args]
     if cuda:
