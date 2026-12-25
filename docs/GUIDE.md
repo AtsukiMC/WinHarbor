@@ -81,11 +81,11 @@ tar.gz 版で画面が開かないときは、Python と GTK のバージョン�
 
 ### ユーザー単位でインストールする
 
-[ダウンロードページ](https://github.com/AtsukiMC/WinHarbor/releases/latest)でファイル名が `.tar.gz` で終わる Linux 版を選びます。新しいフォルダーに保存し、そのフォルダーで端末を開きます。以下は 3.1.0 の例です。
+[ダウンロードページ](https://github.com/AtsukiMC/WinHarbor/releases/latest)でファイル名が `.tar.gz` で終わる Linux 版を選びます。新しいフォルダーに保存し、そのフォルダーで端末を開きます。以下は 3.3.1 の例です。
 
 ```sh
-tar -xzf WinHarbor-3.3.0-linux-x86_64.tar.gz
-cd WinHarbor-3.3.0
+tar -xzf WinHarbor-3.3.1-linux-x86_64.tar.gz
+cd WinHarbor-3.3.1
 ```
 
 以下は展開先の `README.md` があるフォルダーで実行します。ソースから作る場合だけ、先に `make build` を実行してください。同梱のチェックサムでファイルの破損を確認できます。配布元の確認には別途、信頼できる入手経路が必要です。

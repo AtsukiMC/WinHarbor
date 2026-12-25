@@ -2,6 +2,13 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## 3.3.1
+
+- Restore the Windows Discord title bar and window controls under Wine in WinHarbor’s dedicated Discord environment. Explicit window decoration settings are preserved.
+- List installed Discord Phoenix builds separately when scanning for apps. This does not enable early access or change existing shortcuts. Phoenix itself has not been tested under Wine.
+
+**Upgrading from 3.3.0** — No migration is needed. Quit Discord, including its tray process, and reopen it after updating WinHarbor.
+
 ## 3.3.0
 
 - Save up to 12 Linux files as a named set, choose a Windows app for each and open them together. Editing or deleting the set leaves your files and default apps intact.
