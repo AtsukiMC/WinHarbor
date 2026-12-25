@@ -42,7 +42,7 @@ These are results for particular releases and tasks recorded in the [Japanese co
 | SumatraPDF 3.6.1 | Displayed a test image in a PDF. |
 | qView 7.1 | Displayed a PNG. |
 | VLC 3.0.24 | Played MP4 video. The test did not cover audio output. |
-| Discord 1.0.9273 and 1.0.9274 x64 | Reached the sign-in screen, stopped and restarted. Voice, video, overlays, signed-in use and later updates remain unverified. |
+| Discord 1.0.9273 and 1.0.9274 x64 | Reached the sign-in screen, stopped and restarted. If Discord has installed Phoenix, scan for installed apps to add **Discord Phoenix** separately. [Discord controls early access](https://support.discord.com/hc/en-us/articles/45653406599575). Phoenix, voice, video, overlays, signed-in use and later updates remain unverified. |
 | Claude 19.9903.1.0 x64 | Launched a verified Windows build under Wine 11 and delivered a test link to the running app. Real account sign-in, Cowork and automatic updates remain unverified. |
 | LINE 26.7.0.4043 | The full installer reached the license screen. The installed app failed a signature check on `CRYPT32.dll` under Wine 11. The small installer exited with code 255. |
 | DaVinci Resolve 21.2.2 | Tested with an NVIDIA RTX 5060 Ti. Quick Export worked with ProRes 422 HQ. H.264 Master failed to initialize its encoder. See [GPU setup](#resolve-shows-unsupported-gpu-processing-mode). |

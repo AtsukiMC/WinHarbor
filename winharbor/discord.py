@@ -55,6 +55,8 @@ RELEASES = (
             "f5929d08cb09dae57096c025b7b9233a2baba490165970edd09e56d0e7b4e8e3"),
 )
 VERSION_FOLDER = re.compile(r"app-(\d+\.\d+\.\d+)")
+PHOENIX_FOLDER = re.compile(r"phoenix-[0-9]+\.[0-9]+\.[0-9]+")
+WINDOW_KEY = r"Software\Wine\AppDefaults\Discord.exe\X11 Driver"
 PREFERENCE = "discord-environment"
 
 
@@ -69,7 +71,7 @@ def is_client(prefix, path):
             and path.parent.parent == directory(prefix))
 
 
-def clients(prefix):
+def clients(prefix, *, include_phoenix=False):
     """Limit discovery to the versioned client, excluding both updaters."""
     root = directory(prefix)
     if not root.is_dir() or root.resolve() != root:
@@ -77,11 +79,45 @@ def clients(prefix):
     for index, folder in enumerate(root.iterdir()):
         if index >= 512:
             raise Problem("Discord のフォルダーに多数のファイルがあります。インストール先を確認してください。")
-        if not VERSION_FOLDER.fullmatch(folder.name) or folder.is_symlink():
+        if folder.is_symlink():
+            continue
+        if not VERSION_FOLDER.fullmatch(folder.name) and not (
+                include_phoenix and PHOENIX_FOLDER.fullmatch(folder.name)):
             continue
         path = folder / "Discord.exe"
         if path.is_file() and path.resolve() == path:
             yield path
+
+
+def discover_clients(prefix):
+    # Phoenix has its own executable. Offer it for explicit registration,
+    # never substitute it for a previously approved desktop shortcut.
+    yield from clients(prefix, include_phoenix=True)
+
+
+def prepare_window(store, session, info, output):
+    """Let Electron draw its own caption before Wine calculates the client area."""
+    prefix = session.prefix
+    if not is_client(prefix, info.path):
+        return
+    with store.transaction() as db:
+        if store.preference(db, PREFERENCE) != prefix.name:
+            return
+    # Respect explicit settings (including Decorated=Y) and avoid starting
+    # reg.exe on every launch. Do not force replacement of a live value.
+    section = "[" + WINDOW_KEY.replace("\\", "\\\\").casefold() + "]"
+    match = False
+    with (prefix / "user.reg").open(encoding="utf-8", errors="replace") as source:
+        for line in source:
+            if line.startswith("["):
+                match = line.casefold().startswith(section)
+            elif match and line.casefold().startswith('"decorated"='):
+                return
+    command = session._helper("reg", "add", "HKCU\\" + WINDOW_KEY, "/v", "Decorated", "/d", "N")
+    try:
+        session._setup(command, output)
+    except Problem as exc:
+        print(f"[WinHarbor] Discord のタイトルバー設定を変更できませんでした: {exc}", flush=True)
 
 
 def first_run(store, prefix, info):

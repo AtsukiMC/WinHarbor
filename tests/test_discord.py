@@ -86,6 +86,47 @@ class WindowsDiscord(Case):
             (root / "installer.db").touch()
             self.assertFalse(discord.first_run(self.store, prefix, info))
 
+    def test_window_default_preserves_explicit_preferences_and_other_prefixes(self):
+        managed = discord._environment(self.store, "system")
+        for env in (self.envs.create("通常用"), managed):
+            prefix = self.store.paths.prefix(env["id"])
+            folder = discord.directory(prefix) / "app-1.0.9273"
+            folder.mkdir(parents=True)
+            info = inspect_file(pe(folder / "Discord.exe"))
+            session = Mock(prefix=prefix)
+            snapshot = prefix / "user.reg"
+            snapshot.write_text('[Other]\n"Decorated"="N"\n')
+            discord.prepare_window(self.store, session, info, 1)
+            if env != managed:
+                session._setup.assert_not_called()
+                continue
+            session._helper.assert_called_once_with(
+                "reg", "add", r"HKCU\Software\Wine\AppDefaults\Discord.exe\X11 Driver",
+                "/v", "Decorated", "/d", "N")
+            session._setup.assert_called_once_with(session._helper.return_value, 1)
+            session.reset_mock()
+            for value in ("Y", "N"):
+                snapshot.write_text(r'[Software\\Wine\\AppDefaults\\discord.exe\\X11 Driver] 1'
+                                    + f'\n"Decorated"="{value}"\n')
+                discord.prepare_window(self.store, session, info, 1)
+                session._setup.assert_not_called()
+
+    def test_phoenix_is_discoverable_but_never_replaces_the_classic_client(self):
+        env = self.initialized()
+        prefix = self.store.paths.prefix(env["id"])
+        root = discord.directory(prefix)
+        folders = ("app-1.0.9273", "phoenix-1.2.3", "phoenix-backup")
+        for folder in folders:
+            (root / folder).mkdir(parents=True)
+        classic, phoenix, invalid = (pe(root / folder / "Discord.exe") for folder in folders)
+        (root / "phoenix-2.0.0").symlink_to(invalid.parent)
+        self.assertEqual([classic], list(discord.clients(prefix)))
+        self.assertCountEqual([classic, phoenix], discord.discover_clients(prefix))
+        self.assertFalse(discord.is_client(prefix, phoenix))
+        items, warnings = self.apps.scan([env], menu_only=True)
+        self.assertFalse(warnings)
+        self.assertIn(("Discord Phoenix", str(phoenix)), [(item.name, item.path) for item in items])
+
     def test_dont_overwrite_shortcuts_or_follow_replaced_install_paths(self):
         session = Mock(prefix=self.root / "private")
         desktop = profile_path(session.prefix) / "Desktop"
