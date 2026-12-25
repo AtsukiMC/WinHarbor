@@ -38,7 +38,7 @@ NODE_PATH=build/browser/node_modules CHROME="$(command -v google-chrome)" \
 
 - トップページの文言は `index.html` の `t("日本語", "English")` で管理します。JavaScript が無効でも言語切り替えと GitHub Releases へのリンクを使えます。
 - 初回起動時の画面には、日本語版の `docs/images/welcome.png` と英語版の `website/assets/welcome-en.png` を使います。背景の帆船はサイト用に生成したイラストです。Manrope のライセンスは [manrope-OFL.txt](assets/manrope-OFL.txt) にあります。
-- メインの紹介動画は [YouTube](https://youtu.be/ls6Oj9rqg7U) で開きます。「WinHarbor の使い方」では、ファイルセットやフォルダーの操作を含む無音 MP4 8 本、プレビュー用 WebP、英語字幕の WebVTT を配信します。一部の操作例は旧版で撮影しているため、現行版と画面が異なる場合があります。
+- メインの紹介動画は [YouTube](https://youtu.be/6UlZQWWnz88) で開きます。「WinHarbor の使い方」では、ファイルセットやフォルダーの操作を含む無音 MP4 8 本、プレビュー用 WebP、英語字幕の WebVTT を配信します。一部の操作例は旧版で撮影しているため、現行版と画面が異なる場合があります。
 - 動画を差し替える際は対応するプレビューと字幕も確認し、`index.html` の `demo_revision` を更新してください。動画、プレビュー、字幕の URL が同時に切り替わります。
 - 操作例は画面内に入ると再生し、画面外やタブが非表示のときは停止します。端末で動きを減らす設定を使っている場合は再生ボタンを押すまで開始しません。
 
