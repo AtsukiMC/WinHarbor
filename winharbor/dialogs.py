@@ -436,10 +436,7 @@ class Dialogs:
                 menu.connect("notify::active", lambda *_: types.widget.set_visible(menu.get_active()))
                 main.append(types.widget)
         form.append(main)
-        if packages.is_claude(self.store, app) and current is not None:
-            login = button(tr("ログイン設定"), lambda: form.invoke(lambda: self.app.preferences.claude(form, app)))
-            form.append(listing(row(tr("Claude とブラウザーの連携"), controls=(login,))))
-        elif current is not None and app["arch"] != "msi":
+        if current is not None and app["arch"] != "msi":
             self.app.preferences.add_link_options(form, app)
         if not installer:
             def select_document():

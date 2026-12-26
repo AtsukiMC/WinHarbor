@@ -64,12 +64,12 @@ class Preferences:
                 subtitle = (subtitle + "  ·  " if enabled else "") + tr("Windows アプリで開く")
             change = button(tr("設定"), self.app.guard(lambda: self.app.workspace.file_manager(enabled)))
             items.append(row(tr("ファイルマネージャー"), subtitle, image="folder-open-symbolic", controls=(change,)))
-            state = desktop.claude_links(self.store)
-            if state["configured"] or next(packages.registered_claude(self.store), None):
-                items.append(self._login_row(state))
             for scheme, rule in desktop.browser_rules(self.store).items():
-                if scheme != "claude":
-                    items.append(self._link_row(scheme, rule))
+                items.append(self._link_row(scheme, rule))
+            # Version 2.1 stored a permanent handler outside the per-app rules.
+            legacy = desktop.claude_links(self.store)
+            if legacy["configured"] and not legacy["automatic"]:
+                items.append(self._legacy_login_row(legacy))
         suggestions = toggle(tr("ダウンロードしたアプリを表示"), downloads.enabled(self.store),
                              tr("ダウンロードフォルダーから対応する EXE と ZIP を探します。自動では追加しません。"))
 
@@ -254,32 +254,15 @@ class Preferences:
               "追加した Windows アプリ、保存したファイル、設定、ログは残ります。"),
               confirm=tr("削除する"), action=self.app.guard(remove))
 
-    def _login_row(self, state):
+    def _legacy_login_row(self, state):
         if state["enabled"]:
             subtitle = tr("ログイン後は起動中の Windows 版に戻ります")
-        elif state["configured"]:
-            subtitle = tr("ログイン後に開くアプリが変わりました。設定を確認してください")
         else:
-            subtitle = tr("ログイン後に Windows 版に戻るように設定できます")
+            subtitle = tr("ログイン後に開くアプリが変わりました。設定を確認してください")
         change = button(tr("ログイン設定"), self.app.guard(self.claude))
         item = row(tr("Claude のログイン"), subtitle, image="web-browser-symbolic", controls=(change,))
         item.set_subtitle_lines(0)
         return item
-
-    def claude_hint(self, body):
-        """Offer the fix next to existing registrations, including already running copies."""
-        try:
-            state = desktop.claude_links(self.store)
-            if state["enabled"]:
-                return
-            if state["installed"]:
-                body.append(listing(self._login_row(state)))
-            elif Path(__file__).absolute().parents[1].is_file():
-                action = button(tr("追加"), self.app.guard(self.install))
-                body.append(listing(row(tr("Claude のログイン"), tr("WinHarbor をメニューに追加すると設定できます"),
-                                        controls=(action,))))
-        except (Problem, OSError, ValueError) as exc:
-            body.append(text(str(exc), "error", selectable=True))
 
     def _link_row(self, scheme, rule):
         apps = self.store.query("SELECT name FROM apps WHERE id=?", rule["app"])

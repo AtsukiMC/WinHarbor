@@ -99,9 +99,6 @@ msgstr "Open Chrome Web Store"
 msgid "Chrome 版は 2027 年 1 月 26 日に提供終了予定です。それまでは Chrome ウェブストアで公式の拡張機能を確認できます。"
 msgstr "Support for LINE for Chrome is scheduled to end on January 26, 2027. Until then, see its official Chrome Web Store listing."
 
-msgid "Claude とブラウザーの連携"
-msgstr "Claude browser integration"
-
 msgid "Claude のログイン"
 msgstr "Claude sign-in"
 
@@ -448,9 +445,6 @@ msgstr "Can’t open WinHarbor. Use your Linux software manager to install or up
 
 msgid "WinHarbor をアンインストールしますか？"
 msgstr "Uninstall WinHarbor?"
-
-msgid "WinHarbor をメニューに追加すると設定できます"
-msgstr "Add WinHarbor to the app menu first"
 
 msgid "WinHarbor を終了"
 msgstr "Quit WinHarbor"
@@ -2206,10 +2200,6 @@ msgstr "Loading log…"
 msgid "ログインをやり直しても、同じ版を入れ直しても解決しません。Windows の機能を提供する Wine 側のファイルに署名がないためです。"
 msgstr "A file provided by Wine lacks a signature. Signing in again or reinstalling the same version won’t resolve this."
 
-msgid "ログイン後に Windows 版に戻るように設定できます"
-msgstr "You can return to the Windows app after signing in"
-
-#, python-brace-format
 msgid "ログイン後に {0} に戻りますか？"
 msgstr "Return to {0} after sign-in?"
 
@@ -3899,48 +3889,6 @@ msgstr "(Moved or disconnected)"
 
 msgid "このアカウントのメニューとブラウザーの連携を解除します。システム版とアプリのデータは残ります。"
 msgstr "Remove this account’s menu entries and browser integration. Keep the system package and app data."
-
-msgid "MP4 に変換"
-msgstr "Convert to MP4"
-
-msgid "MOV ファイルを選ぶ"
-msgstr "Choose a MOV file"
-
-msgid "MP4 を保存しました"
-msgstr "MP4 saved"
-
-msgid "MP4 に変換中…"
-msgstr "Converting to MP4…"
-
-msgid "Resolve のクイックエクスポートで「ProRes 422 HQ」を選び、書き出した MOV を指定してください。"
-msgstr "Choose ProRes 422 HQ in Resolve’s Quick Export, then select the exported MOV file here."
-
-msgid "同じフォルダーに H.264 の MP4 を作成します。元の動画と既存のファイルは残ります。"
-msgstr "An H.264 MP4 will be saved in the same folder. The original video and existing files will be kept."
-
-msgid "変換する"
-msgstr "Convert"
-
-msgid "同じ名前の MP4 が多すぎます。MOV の名前を変えてください。"
-msgstr "Too many MP4 files share that name. Rename the MOV file."
-
-msgid "MP4 に変換中… {0} MB"
-msgstr "Converting to MP4… {0} MB"
-
-msgid "変換できませんでした。書き出しが完了した MOV と空き容量を確認してください。"
-msgstr "Conversion failed. Check that the MOV export has finished and there is enough free space."
-
-msgid "MP4 への変換には FFmpeg が必要です。Linux のパッケージ管理から導入してください。"
-msgstr "Install FFmpeg using your Linux package manager to convert to MP4."
-
-msgid "Resolve で書き出した MOV ファイルを選んでください。"
-msgstr "Choose the MOV file exported from Resolve."
-
-msgid "変換中に MOV が変更されました。書き出し完了後にもう一度お試しください。"
-msgstr "The MOV file changed during conversion. Wait for the export to finish, then try again."
-
-msgid "MP4 を作成できませんでした。"
-msgstr "Could not create the MP4 file."
 
 msgid "前のアプリの終了を待っています…"
 msgstr "Waiting for the previous app to exit…"
