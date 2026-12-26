@@ -29,6 +29,26 @@ def resolve_program(path):
         "blackmagic design", "davinci resolve", "resolve.exe")
 
 
+def resolve_closing(prefix, started):
+    """A hint to wait for a lease, never proof that a process has exited."""
+    from .locations import profile_path
+    log = profile_path(prefix) / "AppData/Roaming/Blackmagic Design/DaVinci Resolve/Support/logs/ResolveDebug.txt"
+    try:
+        if log.resolve(strict=True) != log:
+            return False
+        with os.fdopen(os.open(log, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as stream:
+            info = os.fstat(stream.fileno())
+            if (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid()
+                    or info.st_mtime < started):
+                return False
+            stream.seek(max(0, info.st_size - 65536))
+            tail = stream.read(65536).rpartition(b"Running DaVinci Resolve v")[2]
+        return any(line == b"Accepted close event on main window" or line.endswith(b"Main thread exited successfully")
+                   for line in tail.splitlines())
+    except (OSError, RuntimeError):
+        return False
+
+
 def resolve_gpu_failure(prefix):
     """Look only at the last GPU detection run, never a project's contents."""
     from .locations import profile_path

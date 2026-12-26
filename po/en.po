@@ -3899,3 +3899,24 @@ msgstr "(Moved or disconnected)"
 
 msgid "このアカウントのメニューとブラウザーの連携を解除します。システム版とアプリのデータは残ります。"
 msgstr "Remove this account’s menu entries and browser integration. Keep the system package and app data."
+
+msgid "前のアプリの終了を待っています…"
+msgstr "Waiting for the previous app to exit…"
+
+msgid "前のアプリがまだ終了していません。「実行状況」で確認してください。"
+msgstr "The previous app is still running. Check Activity for details."
+
+msgid "アプリの終了を待つ"
+msgstr "Wait for the app to exit"
+
+msgid "「{0}」の処理が続いています。終了を最大75秒待ってから、もう一度開けます。"
+msgstr "“{0}” is still running. You can wait up to 75 seconds for it to exit before reopening it."
+
+msgid "正常に終了しなかったため、開き直しを中止しました。"
+msgstr "The app did not exit normally. Reopening was canceled."
+
+msgid "終了後に開く"
+msgstr "Reopen after exit"
+
+msgid "終了処理中"
+msgstr "Exiting"

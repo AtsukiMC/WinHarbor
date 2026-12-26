@@ -216,7 +216,12 @@ class Dialogs:
             raise Problem(tr("アプリが見つかりません。移動した場合は、新しい場所から選び直してください。")) from exc
         if current != info or self.apps.suggest(info)[1] != record:
             raise Problem(tr("アプリが変更されました。ファイルを選び直してください。"))
-        if any(row["path"] == info.path for row in self.jobs.list(active=True, environment=job["environment"])):
+        for active in self.jobs.list(active=True, environment=job["environment"]):
+            if active["path"] != info.path or active["phase"] in ("draining", "app_stopped"):
+                continue
+            if active["phase"] == "running" and diagnostics.resolve_program(info.path):
+                self._offer_wait(form, active, lambda: self._review_again(form, job, review, game, pending))
+                return
             raise Problem(tr("このアプリはすでに起動しています。終了してから開き直してください。"))
         latest = self.jobs.recent_failures().get((record["id"], info.path, job["environment"]))
         if not latest or latest[0] != job["id"]:
@@ -725,6 +730,10 @@ class Dialogs:
 
     def present_app(self, app, jobs):
         def present(job):
+            if job["id"] in self.app.closing_jobs:
+                self._offer_reopen(app, job)
+                return
+
             def requested(sent):
                 if not sent:
                     self._offer_reopen(app, job)
@@ -733,11 +742,51 @@ class Dialogs:
 
         self._select_job(jobs, tr("表示するアプリを選択"), lambda _: tr("表示"), present)
 
+    def _offer_wait(self, parent, job, reopen):
+        """A hidden Resolve process can still be flushing the project to disk."""
+        form = Form(self.app, parent, tr("アプリの終了を待つ"), width=460, height=270)
+        form.append(text(tr("「{0}」の処理が続いています。終了を最大75秒待ってから、もう一度開けます。", job["title"])))
+
+        def wait():
+            form.busy(PHASES["waiting_exit"])
+            deadline = time.monotonic() + 75
+
+            def poll():
+                if not form.get_visible():
+                    return GLib.SOURCE_REMOVE
+                with report_errors(form.failure):
+                    current = self.jobs.get(job["id"])
+                    if current["ended"] is None:
+                        if time.monotonic() < deadline:
+                            return GLib.SOURCE_CONTINUE
+                        raise Problem(tr("前のアプリがまだ終了していません。「実行状況」で確認してください。"))
+                    if current["phase"] != "done":
+                        raise Problem(tr("正常に終了しなかったため、開き直しを中止しました。"))
+                    reopen()
+                    form.close()
+                return GLib.SOURCE_REMOVE
+
+            GLib.timeout_add(500, poll)
+
+        def stop():
+            form.close()
+            self._close_app(job)
+
+        form.append(button(tr("終了後に開く"), lambda: form.invoke(wait), style="suggested-action"),
+                    button(self.stop_label(job), self.app.guard(stop)))
+        form.dismiss.set_label(tr("キャンセル"))
+        form.present()
+
     def _offer_reopen(self, app, job):
         # A tray client owns its hidden windows. An explicit second launch
         # can restore them, but may also create a new instance.
         if job["path"] != app["path"] or job["environment"] != app["environment"]:
             raise Problem(tr("起動時の登録内容と異なります。通知領域も確認してください。"))
+
+        if diagnostics.resolve_program(job["path"]):
+            info = inspect_file(job["path"])
+            self._offer_wait(self.app.window, job, lambda: self.run_app(app, expected=info))
+            return
 
         def reopen():
             if self.jobs.get(job["id"])["phase"] != "running":

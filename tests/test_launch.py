@@ -7,10 +7,10 @@ from unittest.mock import call, patch
 
 from support import ARCHIVE, Case, msi, pe
 
-from winharbor import drives
+from winharbor import diagnostics, drives
 from winharbor.common import Problem, inspect_file, locked
-from winharbor.jobs import MAX_LOG
-from winharbor.locations import Folders
+from winharbor.jobs import MAX_LOG, _wait_for_exit
+from winharbor.locations import Folders, profile_path
 from winharbor.wine import Wine
 
 
@@ -140,6 +140,82 @@ class LaunchTests(Case):
         self.assertEqual("done", completed["phase"])
         self.assertEqual(completed, self.jobs._refresh(stale))
         self.assertEqual(completed, self.jobs.get(job))
+
+    def wait_phase(self, key, phase):
+        deadline = time.monotonic() + 8
+        while (row := self.jobs.get(key))["phase"] != phase:
+            if row["ended"] is not None or time.monotonic() >= deadline:
+                self.fail(f"Expected {phase}, got {row['phase']}: {row['error']}")
+            time.sleep(0.05)
+
+    def resolve_log(self, prefix):
+        log = profile_path(prefix) / "AppData/Roaming/Blackmagic Design/DaVinci Resolve/Support/logs/ResolveDebug.txt"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        return log
+
+    def test_resolve_shutdown_hint_ignores_old_or_redirected_logs_and_special_files(self):
+        log = self.resolve_log(self.folder)
+        log.write_bytes(b"Main thread exited successfully")
+        self.assertTrue(diagnostics.resolve_closing(self.folder, 0))
+        self.assertFalse(diagnostics.resolve_closing(self.folder, log.stat().st_mtime + 10))
+        log.write_bytes(b"Accepted close event on main window\r\nRunning DaVinci Resolve v21")
+        self.assertFalse(diagnostics.resolve_closing(self.folder, 0))
+        log.write_bytes(b"Main thread exited successfully")
+        target = log.rename(self.folder / "outside")
+        log.symlink_to(target)
+        self.assertFalse(diagnostics.resolve_closing(self.folder, 0))
+        log.unlink()
+        os.mkfifo(log)
+        self.assertFalse(diagnostics.resolve_closing(self.folder, 0))
+
+    def test_resolve_closing_waits_without_holding_startup_gate(self):
+        env = self.initialized()
+        prefix = self.envs.prefix(env)
+        folder = self.folder / "Blackmagic Design/DaVinci Resolve"
+        folder.mkdir(parents=True)
+        info = inspect_file(pe(folder / "Resolve.exe"))
+        first = self.jobs.submit(env, info, extra=["wait-for-stop"])
+        try:
+            self.wait_phase(first, "running")
+            # A setup requests an exclusive lease, just like CUDA-enabled Resolve.
+            busy = self.wait(self.jobs.submit(env, self.info, discord_setup=True))
+            self.assertIn("使用中", busy["error"])
+            self.resolve_log(prefix).write_bytes(b"Accepted close event on main window")
+            second = self.jobs.submit(env, self.info, discord_setup=True)
+            self.wait_phase(second, "waiting_exit")
+            self.assertIsNone(self.jobs.get(second)["pid"])
+            with (self.envs.gate(env["id"]), self.assertRaises(BlockingIOError),
+                  self.envs.lease(env["id"])):
+                self.fail("The previous app still owns its lease")
+        finally:
+            (prefix / "busy").unlink(missing_ok=True)
+            self.wait(first)
+        self.assertEqual("done", self.wait(second)["phase"])
+        self.assertEqual(1, sum(row["args"][0] == self.info.path for row in self.trace(env)))
+
+    def test_stop_cancels_a_launch_waiting_for_wineserver(self):
+        env = self.initialized()
+        first = self.jobs.submit(env, self.info, extra=["hold"])
+        try:
+            self.wait_phase(first, "draining")
+            second = self.jobs.submit(env, self.info, discord_setup=True)
+            self.wait_phase(second, "waiting_exit")
+            with self.assertRaisesRegex(Problem, "終了していません"):
+                _wait_for_exit(self.store, second, [first], timeout=0)
+            self.envs.stop(env["id"])
+            result = self.wait(second)
+            self.assertEqual(("stopped", None), (result["phase"], result["pid"]))
+        finally:
+            (self.envs.prefix(env) / "busy").unlink(missing_ok=True)
+            self.wait(first)
+
+    def test_retry_stops_when_the_previous_worker_disappears(self):
+        previous = self.wait(self.jobs.open(self.info))
+        self.store.execute("UPDATE jobs SET ended=NULL, phase='draining' WHERE id=?", previous["id"])
+        current = self.wait(self.jobs.open(self.info))
+        with self.assertRaisesRegex(Problem, "開き直しを中止"):
+            _wait_for_exit(self.store, current["id"], [previous["id"]], timeout=1)
+        self.assertEqual("lost", self.jobs.get(previous["id"])["phase"])
 
     def test_child_lease_blocks_edit_then_releases(self):
         app = self.apps.add(self.info)

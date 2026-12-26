@@ -67,7 +67,8 @@ def workflow():
         click(form, "開き直す…")
         check("Changed launch settings block retry", "変更" in form.message.get_label())
     output.rmdir()
-    click(form, "開き直す…")
+    with patch.object(app.jobs, "list", return_value=[dict(failed, phase="draining", ended=None)]):
+        click(form, "開き直す…")
     review = dialog()
     check("Retry reviews the exact registered program without launching",
           review.info == info and review.registered == record and app.jobs.list() == before)
@@ -76,6 +77,39 @@ def workflow():
     check("Explicit retry succeeds once with the original arguments",
           len(app.jobs.list()) == len(before) + 1 and app.jobs.list()[0]["phase"] == "done"
           and output.read_bytes().decode("utf-16-le") == "\0日本語 引数\0")
+
+    # Use a harmless fixture in place of a GPU application. A pending reopen
+    # must be cancellable, and only a clean exit should trigger a new launch.
+    folder = Path.home() / "Blackmagic Design/DaVinci Resolve"
+    folder.mkdir(parents=True)
+    path = folder / "Resolve.exe"
+    path.write_bytes(Path("build/fixtures/arguments.exe").read_bytes())
+    previous = dict(failed, phase="running", ended=None, path=str(path))
+    resolve = dict(record, path=str(path))
+    with patch.object(app.dialogs, "run_app") as run, patch.object(app.jobs, "get") as status:
+        status.return_value = previous
+        with patch.object(app, "closing_jobs", {previous["id"]}):
+            option = app.app_row(resolve, {resolve["id"]: ([previous], {})}, {})
+            check("The app and activity rows distinguish shutdown from running",
+                  option.get_subtitle() == "終了処理中" and "終了処理中" in app.log_row(previous).get_subtitle())
+            click(option, "開き直す…")
+        prompt = dialog()
+        click(prompt, "終了後に開く")
+        click(prompt, "キャンセル")
+        status.return_value = dict(previous, phase="done", ended=1)
+        yield 700
+        check("Cancelled wait does not reopen a hidden app", not run.called)
+        app.dialogs._offer_reopen(resolve, previous)
+        prompt = dialog()
+        status.return_value = dict(previous, phase="lost", ended=1)
+        click(prompt, "終了後に開く")
+        yield from wait(lambda: prompt.message.get_visible(), 3)
+        check("A lost monitor never triggers an automatic launch", not run.called)
+        status.return_value = dict(previous, phase="done", ended=1)
+        click(prompt, "終了後に開く")
+        yield from wait(lambda: not prompt.get_visible(), 3)
+        run.assert_called_once_with(resolve, expected=inspect_file(path))
+        check("Reopen waits for exit and preserves the original file identity")
 
     # Exercise separate document and setup routes with the same in-memory selection.
     file = Path.home() / "未送信の文書 #1.txt"

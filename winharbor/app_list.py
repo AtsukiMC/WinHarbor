@@ -7,6 +7,7 @@ from . import diagnostics, diskmark, documents, file_support, line_setup, packag
 from .common import search_key
 from .document_view import download_list, offer_shortcut
 from .i18n import tr
+from .jobs import PHASES
 from .widgets import (
     Gtk,
     adaptive_status,
@@ -202,12 +203,17 @@ class AppList:
         stoppable = [job for job in jobs if job["kind"] == "exe" and job["phase"] == "running"]
         if stoppable:
             controls = [host.stop_button(stoppable)]
+            closing = len(jobs) == 1 and jobs[0]["id"] in host.closing_jobs
             if not installer:
-                primary = button(tr("表示"), host.guard(lambda: host.dialogs.present_app(app, stoppable)),
-                                 "focus-windows-symbolic", compact=host.split.get_collapsed())
+                primary = button(tr("開き直す…") if closing else tr("表示"),
+                                 host.guard(lambda: host.dialogs.present_app(app, stoppable)),
+                                 "view-refresh-symbolic" if closing else "focus-windows-symbolic",
+                                 compact=host.split.get_collapsed())
                 controls.insert(0, primary)
             subtitle = tr("実行中") if len(jobs) == 1 else tr("{0} 件を実行中", len(jobs))
-            if len(jobs) == 1 and jobs[0]["id"] in host.dialogs.close_requests:
+            if closing:
+                subtitle = tr("終了処理中")
+            elif len(jobs) == 1 and jobs[0]["id"] in host.dialogs.close_requests:
                 subtitle = tr("終了を依頼中")
         elif any(job["phase"] in ("running", "app_stopping", "stopping") for job in jobs):
             controls = []
@@ -217,6 +223,8 @@ class AppList:
                              "content-loading-symbolic", compact=host.split.get_collapsed())
             controls = [primary]
             subtitle = tr("インストールの準備中") if installer else tr("起動の準備中")
+            if any(job["phase"] == "waiting_exit" for job in jobs):
+                subtitle = PHASES["waiting_exit"]
         return primary, controls, subtitle
 
     def _welcome(self):

@@ -13,6 +13,10 @@ from .locations import document_args
 from .wine import prepare_window
 
 
+class LeaseBusy(Problem):
+    """The launch did not acquire the prefix lease. No program was started."""
+
+
 def _prepare(store, envs, env, row, request, session, output, stack):
     key = row["id"]
     env_id = row["environment"]
@@ -25,7 +29,7 @@ def _prepare(store, envs, env, row, request, session, output, stack):
         # System32. Keep the Resolve runtime out of other clients.
         stack.enter_context(envs.lease(env_id, shared=not (mono or discord_setup or cuda)))
     except BlockingIOError as exc:
-        raise Problem("この環境は使用中です。アプリやインストーラーを閉じてからやり直してください。") from exc
+        raise LeaseBusy("この環境は使用中です。アプリやインストーラーを閉じてからやり直してください。") from exc
     if info.path != row["path"] or list(info.identity) != request["identity"]:
         raise Problem("起動前にファイルが変更されました。もう一度選択してください。")
     compatible(env, info)
