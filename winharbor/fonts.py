@@ -6,13 +6,13 @@ import os
 import re
 import subprocess
 import tempfile
-from pathlib import Path
 from xml.sax.saxutils import escape
 
 from . import components
 from .common import Problem, private_dir
 from .i18n import tr
-from .inventory import _decode
+from .registry import import_settings as _import
+from .registry import user_values
 
 ALIAS_VERSION = 1
 SCALES = (100, 125, 150, 175, 200)
@@ -49,22 +49,6 @@ def _multisz(families):
     return "hex(7):" + value.hex(",")
 
 
-def _import(session, entries, output):
-    if not entries:
-        return
-    lines = ["Windows Registry Editor Version 5.00"]
-    for key, values in entries.items():
-        lines.extend(("", f"[HKEY_CURRENT_USER\\{key}]"))
-        lines.extend(f'"{name}"={value}' for name, value in values.items())
-    # The random path is inside an already checked C: drive. Importing all
-    # aliases at once avoids a new Windows process per fallback.
-    drive = session.prefix / "drive_c"
-    with tempfile.NamedTemporaryFile(suffix=".reg", dir=drive) as f:
-        f.write(("\r\n".join(lines) + "\r\n").encode("utf-16"))
-        f.flush()
-        session._setup(session._helper("reg", "import", "C:\\" + Path(f.name).name), output)
-
-
 def _japanese(session):
     language = session.env.get("LC_ALL") or session.env.get("LC_CTYPE") or session.env.get("LANG", "")
     return language.lower().startswith("ja")
@@ -79,18 +63,7 @@ def initialize(session, output):
 
 
 def _values(prefix):
-    # Read only the relevant names from the last flushed Wine snapshot.
-    sections = {DESKTOP: {}, FALLBACKS: {}}
-    keys = {key.casefold(): names for key, names in sections.items()}
-    section = None
-    with (prefix / "user.reg").open(encoding="utf-8", errors="replace") as source:
-        for line in source:
-            if line.startswith("["):
-                name = line[1:].partition("]")[0].replace("\\\\", "\\")
-                section = keys.get(name.casefold())
-            elif section is not None and (field := re.fullmatch(r'"([^"]+)"=(.*)', line.rstrip())):
-                section[_decode(field[1]).casefold()] = field[2]
-    return sections
+    return user_values(prefix, DESKTOP, FALLBACKS)
 
 
 def _dpi(values):

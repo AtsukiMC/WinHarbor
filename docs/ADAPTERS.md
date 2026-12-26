@@ -15,6 +15,7 @@ To compare with ordinary Wine handling, close WinHarbor and the relevant apps, t
 
 - **Claude** — `packages.py` checks supported signed packages. `claude_links.py` and `browser.py` handle opt-in browser return links. Disable the rule in the app’s login settings. A test link does not establish a successful account login.
 - **Discord** — `discord.py` and `discord_updates.py` prepare supported installer and updater versions. The first-run argument applies only to a registered Discord executable with the expected local state. Avoid the setup assistant for a plain Wine comparison.
+- **Window frames** — Wine's per-app X11 defaults let Resolve and Discord draw their own controls. The Discord defaults also enable server-side drawing. WinHarbor preserves existing overrides. Only an idle, dedicated Discord environment with stock colours receives a darker resize frame. The X11 helper watches for late changes to the Resolve editor window without applying that rule to other apps.
 - **LINE** — `line_setup.py` checks a specific installer. Verification errors remain blocking. No option bypasses publisher checks.
 - **Xbox** — `xbox.py` handles the optional Windows PC workflow. Gaming Services requires Windows. It is not provided by a Wine prefix.
 

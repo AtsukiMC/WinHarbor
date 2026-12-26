@@ -294,7 +294,7 @@ def stop(job, prefix, *, force):
 
 
 @contextmanager
-def program_windows(info, tag):
+def program_windows(info, tag, *, native_frame=False):
     """An optional event-driven X11 helper follows the job until Wine exits."""
     import logging
 
@@ -308,8 +308,9 @@ def program_windows(info, tag):
         if os.environ.get("DISPLAY") and entry.is_file():
             name = Path(info.path).name
             data = window_pixels(info.path)
-            if data or name.lower() == "resolve.exe":
-                helper = subprocess.Popen([entry, "_program-windows", name, "WINHARBOR_JOB=" + tag],
+            if data or native_frame:
+                mode = "_program-windows" if native_frame else "_program-icons"
+                helper = subprocess.Popen([entry, mode, name, "WINHARBOR_JOB=" + tag],
                                           stdin=subprocess.PIPE, cwd="/")
                 helper.stdin.write(data or bytes(64 * 64 * 4))
                 helper.stdin.flush()

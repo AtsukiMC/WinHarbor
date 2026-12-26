@@ -33,6 +33,26 @@ def system_available() -> bool:
     return all(path and Path(path).is_file() for path in _system_binaries())
 
 
+def prepare_window(session, exe, name, output, *, section=None):
+    """Set a missing per-app X11 default. Return whether the value is N."""
+    from .registry import user_values
+
+    key = rf"Software\Wine\AppDefaults\{exe}\X11 Driver"
+    try:
+        if section is None:
+            section = user_values(session.prefix, key)[key]
+        if name.casefold() in section:
+            return section[name.casefold()].casefold() == '"n"'
+        # Wine may not have flushed an existing value to disk yet. Without /f,
+        # reg.exe refuses to overwrite it when its standard input is closed.
+        command = session._helper("reg", "add", "HKCU\\" + key, "/v", name, "/d", "N")
+        session._setup(command, output)
+    except (OSError, Problem) as exc:
+        print(f"[WinHarbor] {exe} のウィンドウ設定を変更できませんでした ({name}): {exc}", flush=True)
+        return False
+    return True
+
+
 def _host():
     # Do not forward developer tokens or a parent launcher's Wine overrides.
     keep = {

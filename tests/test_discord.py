@@ -3,7 +3,7 @@
 import hashlib
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 from support import Case, pe
 
@@ -100,16 +100,52 @@ class WindowsDiscord(Case):
             if env != managed:
                 session._setup.assert_not_called()
                 continue
+            self.assertEqual(session._helper.call_args_list, [
+                call("reg", "add", r"HKCU\Software\Wine\AppDefaults\Discord.exe\X11 Driver",
+                     "/v", option, "/d", "N") for option in ("Decorated", "ClientSideGraphics")
+            ])
+            self.assertEqual(session._setup.call_args_list, [call(session._helper.return_value, 1)] * 2)
+            session.reset_mock()
+            key = r'[Software\\Wine\\AppDefaults\\discord.exe\\X11 Driver] 1'
+            snapshot.write_text(key + '\n"Decorated"="N"\n')
+            discord.prepare_window(self.store, session, info, 1)
             session._helper.assert_called_once_with(
                 "reg", "add", r"HKCU\Software\Wine\AppDefaults\Discord.exe\X11 Driver",
-                "/v", "Decorated", "/d", "N")
-            session._setup.assert_called_once_with(session._helper.return_value, 1)
+                "/v", "ClientSideGraphics", "/d", "N")
             session.reset_mock()
             for value in ("Y", "N"):
-                snapshot.write_text(r'[Software\\Wine\\AppDefaults\\discord.exe\\X11 Driver] 1'
-                                    + f'\n"Decorated"="{value}"\n')
+                snapshot.write_text(key + f'\n"Decorated"="{value}"\n"clientsideGRAPHICS"="{value}"\n')
                 discord.prepare_window(self.store, session, info, 1)
                 session._setup.assert_not_called()
+
+    def test_resize_frame_only_changes_an_idle_dedicated_stock_palette(self):
+        env = discord._environment(self.store, "system")
+        prefix = self.store.paths.prefix(env["id"])
+        folder = discord.directory(prefix) / "app-1.0.9273"
+        folder.mkdir(parents=True)
+        info = inspect_file(pe(folder / "Discord.exe"))
+        session = Mock(prefix=prefix)
+        snapshot = prefix / "user.reg"
+        stock = (r'[Control Panel\\Colors]' + "\n" +
+                 "".join(f'"{name}"="{value}"\n' for name, (value, _) in discord.FRAME_COLORS.items()))
+        with patch.object(discord.registry, "import_settings") as write:
+            snapshot.write_text(stock)
+            discord.prepare_window(self.store, session, info, 1)
+            session.wait_server.assert_called_once_with(timeout=1)
+            write.assert_called_once()
+            colors = write.call_args.args[1][discord.COLORS]
+            self.assertEqual(colors["ButtonFace"], '"36 37 41"')
+            self.assertNotIn("Window", colors)
+            write.reset_mock()
+            snapshot.write_text(stock.replace("245 245 245", "123 45 67"))
+            discord.prepare_window(self.store, session, info, 1)
+            snapshot.write_text(stock)
+            session.wait_server.side_effect = Problem("busy")
+            discord.prepare_window(self.store, session, info, 1)
+            session.wait_server.side_effect = None
+            self.envs.set_default(env["id"])
+            discord.prepare_window(self.store, session, info, 1)
+            write.assert_not_called()
 
     def test_phoenix_is_discoverable_but_never_replaces_the_classic_client(self):
         env = self.initialized()

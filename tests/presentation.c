@@ -18,16 +18,21 @@ static void decorate(Window w)
     XFlush(display);
 }
 
+static void identify(Window w, char *name)
+{
+    XClassHint hint = {name, name};
+    XSetClassHint(display, w, &hint);
+    unsigned long pid = getpid();
+    XChangeProperty(display, w, XInternAtom(display, "_NET_WM_PID", False), XA_CARDINAL,
+                    32, PropModeReplace, (unsigned char *)&pid, 1);
+}
+
 static Window window(char *name, int width, Window parent)
 {
     Window w = XCreateSimpleWindow(display, DefaultRootWindow(display), 0, 0,
                                    width, 500, 0, 0, 0);
-    XClassHint hint = {name, name};
-    XSetClassHint(display, w, &hint);
+    if (name) identify(w, name);
     if (parent) XSetTransientForHint(display, w, parent);
-    unsigned long pid = getpid();
-    XChangeProperty(display, w, XInternAtom(display, "_NET_WM_PID", False), XA_CARDINAL,
-                    32, PropModeReplace, (unsigned char *)&pid, 1);
     decorate(w);
     XMapWindow(display, w);
     return w;
@@ -63,9 +68,52 @@ static int icon_ready(Window w, Atom icon)
     return ok;
 }
 
+static int wait_for_window(Window w, Atom icon, int expect_frame)
+{
+    for (int i = 0; i < 100; i++) {
+        if (icon_ready(w, icon) && decorated(w) == expect_frame) return 1;
+        usleep(20000);
+    }
+    return 0;
+}
+
+static int editor_transitions(char *name, Atom icon, Window manager)
+{
+    /* The project manager is already visible. Wine maps new surfaces before
+     * their final geometry and type are known. No new client list is sent. */
+    Window editor = window(NULL, 320, None);
+    XDeleteProperty(display, manager, icon);
+    if (!wait_for_window(manager, icon, 0)) return 0;
+    identify(editor, name);
+    if (!wait_for_window(editor, icon, 1)) return 0;
+    /* Round-trip via the manager so the initial map and icon events have
+     * drained before changing only the geometry. */
+    XDeleteProperty(display, manager, icon);
+    if (!wait_for_window(manager, icon, 0)) return 0;
+    XResizeWindow(display, editor, 1400, 800);
+    if (!wait_for_window(editor, icon, 0)) return 0;
+
+    Window transient = window(name, 900, manager);
+    if (!wait_for_window(transient, icon, 1)) return 0;
+    XDeleteProperty(display, transient, XA_WM_TRANSIENT_FOR);
+    if (!wait_for_window(transient, icon, 0)) return 0;
+
+    Window loading = window(name, 320, None);
+    Atom types = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
+    Atom dialog = XInternAtom(display, "_NET_WM_WINDOW_TYPE_DIALOG", False);
+    Atom normal = XInternAtom(display, "_NET_WM_WINDOW_TYPE_NORMAL", False);
+    XChangeProperty(display, loading, types, XA_ATOM, 32, PropModeReplace,
+                    (unsigned char *)&dialog, 1);
+    XResizeWindow(display, loading, 1400, 800);
+    if (!wait_for_window(loading, icon, 1)) return 0;
+    XChangeProperty(display, loading, types, XA_ATOM, 32, PropModeReplace,
+                    (unsigned char *)&normal, 1);
+    return wait_for_window(loading, icon, 0);
+}
+
 int main(int argc, char **argv)
 {
-    if (argc != 2 || !(display = XOpenDisplay(NULL))) return 2;
+    if (argc != 3 || !(display = XOpenDisplay(NULL))) return 2;
     motif = XInternAtom(display, "_MOTIF_WM_HINTS", False);
     Window main_window = window(argv[1], 960, None);
     Window small = window(argv[1], 320, None);
@@ -76,18 +124,28 @@ int main(int argc, char **argv)
                     XInternAtom(display, "_NET_CLIENT_LIST", False), XA_WINDOW,
                     32, PropModeReplace, (unsigned char *)windows, 4);
     Atom icon = XInternAtom(display, "_NET_WM_ICON", False);
-    int expect_frame = strcmp(argv[1], "resolve.exe") != 0;
+    XSelectInput(display, main_window, PropertyChangeMask);
+    int expect_frame = strcmp(argv[1], "resolve.exe") != 0 || !strcmp(argv[2], "_program-icons");
     for (int round = 0; round < 2; round++) {
         decorate(main_window);
         XDeleteProperty(display, main_window, icon);
-        for (int i = 0; i < 100; i++) {
-            if (icon_ready(main_window, icon) && decorated(main_window) == expect_frame) break;
-            usleep(20000);
-        }
-        if (!icon_ready(main_window, icon) || decorated(main_window) != expect_frame ||
+        if (!wait_for_window(main_window, icon, expect_frame) ||
             !decorated(small) || !decorated(dialog) || !decorated(other)) return 1;
     }
-    printf("PASS %s: main window, repeated decorations, small window, dialog and other class\n", argv[1]);
+    /* A 32-bit ARGB icon must not keep rewriting itself on a 64-bit Xlib. */
+    XSync(display, True);
+    usleep(100000);
+    XSync(display, False);
+    XEvent event;
+    int writes = 0;
+    while (XCheckTypedWindowEvent(display, main_window, PropertyNotify, &event))
+        if (event.xproperty.atom == icon) writes++;
+    if (writes > 1) {
+        fprintf(stderr, "Unexpected icon feedback: %d rewrites\n", writes);
+        return 1;
+    }
+    if (!expect_frame && !editor_transitions(argv[1], icon, main_window)) return 1;
+    printf("PASS %s %s: frames, transitions, icons and dialogs\n", argv[1], argv[2]);
     XCloseDisplay(display);
     return 0;
 }
