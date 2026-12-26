@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -15,7 +16,7 @@ from winharbor import DESKTOP_ID, ICON_NAME, VERSION
 from winharbor.desktop import render
 
 
-def payload(stage):
+def payload(stage, kind):
     def add(path, content, mode=0o644):
         target = stage / path
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -35,6 +36,16 @@ def payload(stage):
     # Preserve the relative links in both the English and Japanese guides.
     for document in DOCS:
         add("usr/share/doc/winharbor/" + document, (ROOT / document).read_bytes())
+    # Use the notices shipped with this binary, even for an offline repack.
+    with zipfile.ZipFile(program) as package:
+        notice = package.read("winharbor/assets/vo-aacenc-NOTICE.txt")
+    license_text = (ROOT / "LICENSE").read_bytes()
+    if kind == "deb":
+        add("usr/share/doc/winharbor/copyright",
+            license_text + b"\n\nvo-aacenc (Apache-2.0)\n\n" + notice)
+    else:
+        add("usr/share/licenses/winharbor/LICENSE", license_text)
+        add("usr/share/licenses/winharbor/vo-aacenc-NOTICE.txt", notice)
 
 
 def deb(folder, stage):
@@ -42,9 +53,6 @@ def deb(folder, stage):
     control = stage / "DEBIAN/control"
     control.parent.mkdir()
     control.parent.chmod(0o755)
-    copyright_file = stage / "usr/share/doc/winharbor/copyright"
-    shutil.copyfile(ROOT / "LICENSE", copyright_file)
-    copyright_file.chmod(0o644)
     control.write_text(f"""Package: winharbor
 Version: {VERSION}
 Section: utils
@@ -52,7 +60,7 @@ Priority: optional
 Architecture: amd64
 Maintainer: AtsukiMC <234357904+AtsukiMC@users.noreply.github.com>
 Depends: python3 (>= 3.11), python3-gi, gir1.2-gtk-4.0 (>= 4.10), gir1.2-adw-1 (>= 1.4), libx11-6, libc6 (>= 2.34), desktop-file-utils, shared-mime-info, libfreetype6, fontconfig, ca-certificates, libxext6, libxrender1, libxrandr2, libxi6, libxcursor1, libxcomposite1
-Recommends: zstd, vulkan-tools, xdg-utils, python3-nautilus (>= 4.0), fonts-noto-cjk | fonts-ipafont-gothic
+Recommends: zstd, vulkan-tools, libxdamage1, gstreamer1.0-tools, gstreamer1.0-plugins-bad, xdg-utils, python3-nautilus (>= 4.0), fonts-noto-cjk | fonts-ipafont-gothic
 Suggests: gh
 Description: Manage Windows applications and documents on Linux
  WinHarbor manages Wine environments, application shortcuts and file handling
@@ -73,7 +81,7 @@ Name: winharbor
 Version: {VERSION}
 Release: 1
 Summary: Manage Windows applications and documents on Linux
-License: MIT
+License: MIT AND Apache-2.0
 URL: https://github.com/AtsukiMC/WinHarbor
 ExclusiveArch: x86_64
 Requires: python3 >= 3.11, python3-gobject, gobject-introspection, gtk4 >= 4.10, libadwaita >= 1.4
@@ -93,6 +101,7 @@ cp -a "%{{_sourcedir}}/usr" "%{{buildroot}}/"
 %attr(0755,root,root) /usr/bin/winharbor
 /usr/share/applications/{DESKTOP_ID}.desktop
 /usr/share/icons/hicolor/scalable/apps/*.svg
+%license /usr/share/licenses/winharbor
 %doc /usr/share/doc/winharbor
 """)
     subprocess.run(["rpmbuild", "-bb", "--quiet", "--define", f"_topdir {folder}",
@@ -137,7 +146,7 @@ def build(kind):
     with tempfile.TemporaryDirectory(dir=dist) as tmp:
         folder = Path(tmp)
         stage = folder / "package"
-        payload(stage)
+        payload(stage, kind)
         for path in [stage, *stage.rglob("*")]:
             if path.is_dir():
                 path.chmod(0o755)

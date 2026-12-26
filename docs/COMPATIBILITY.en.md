@@ -45,7 +45,7 @@ These are results for particular releases and tasks recorded in the [Japanese co
 | Discord 1.0.9273 and 1.0.9274 x64 | Reached the sign-in screen, stopped and restarted. If Discord has installed Phoenix, scan for installed apps to add **Discord Phoenix** separately. [Discord controls early access](https://support.discord.com/hc/en-us/articles/45653406599575). Phoenix, voice, video, overlays, signed-in use and later updates remain unverified. |
 | Claude 19.9903.1.0 x64 | Launched a verified Windows build under Wine 11 and delivered a test link to the running app. Real account sign-in, Cowork and automatic updates remain unverified. |
 | LINE 26.7.0.4043 | The full installer reached the license screen. The installed app failed a signature check on `CRYPT32.dll` under Wine 11. The small installer exited with code 255. |
-| DaVinci Resolve 21.2.2 | Tested with an NVIDIA RTX 5060 Ti. Quick Export worked with ProRes 422 HQ. H.264 Master failed to initialize its encoder. See [GPU setup](#resolve-shows-unsupported-gpu-processing-mode). |
+| DaVinci Resolve 21.2.2 | Quick Export produced MOV files with H.264 Master and ProRes 422 HQ on an NVIDIA RTX 5060 Ti. See [GPU setup](#resolve-shows-unsupported-gpu-processing-mode) and [export requirements](#h264-export-fails). |
 
 ## Games and graphics
 
@@ -97,7 +97,11 @@ Look for a save dialog, another document or a tray icon. Use **Show** to bring t
 
 ### Discord has a white border or flashes white during resize
 
-Quit Discord from the tray and reopen it in WinHarbor. WinHarbor adjusts the frame and repaint behaviour in the dedicated Discord environment. It preserves explicit `Decorated` and `ClientSideGraphics` values. On X11 and Xwayland, WinHarbor matches a detected Wine resize border to the surrounding app colour. This applies across apps and leaves the Wine colour scheme unchanged. Unrecognised borders may remain visible.
+Quit Discord from the tray and reopen it in WinHarbor. WinHarbor adjusts the frame and repaint behaviour in the dedicated Discord environment. It preserves explicit `Decorated` and `ClientSideGraphics` values.
+
+### A white border persists around an app
+
+On X11 and Xwayland, WinHarbor matches a detected Wine resize border to the surrounding app colour. When `libXdamage.so.1` is available, it also tracks later redraws of a narrow border around a single visible child window. Video content and Wine’s colour scheme stay unchanged. Unrecognised borders may remain visible.
 
 ### Resolve shows unsupported GPU processing mode
 
@@ -109,7 +113,15 @@ The test did not cover AMD or Intel GPUs, Studio editions, third-party plug-ins 
 
 **Reopen after exit** — Resolve can take over a minute to finish closing its project after the window disappears. When the app list shows **Exiting**, choose **Reopen… → Reopen after exit**. WinHarbor waits up to 75 seconds for a clean exit. Canceling the wait leaves the closing process alone.
 
-**Video export** — In our test, H.264 Master could not initialize the Windows Media Foundation encoder. **Quick Export → ProRes 422 HQ** produced a MOV file. Check available disk space first, as ProRes files can be large.
+### H.264 export fails
+
+1. Update WinHarbor and quit all Windows apps in the same environment, including apps in the system tray.
+2. On Ubuntu, check that `gstreamer1.0-tools` and `gstreamer1.0-plugins-bad` are installed. Either `gst-inspect-1.0 nvcudah264enc` or `gst-inspect-1.0 openh264enc` should display encoder details.
+3. Reopen the 64-bit app through WinHarbor. In Resolve, choose **Quick Export → H.264 Master**.
+
+WinHarbor checks the SHA-256 of the built-in `mfh264enc.dll` against the tested 64-bit Wine 11.0 build (`wine-11-noble`). It registers H.264 and AAC encoders as separate Windows Media Foundation classes and leaves existing DLLs intact. Other 64-bit apps in the same environment can use these encoders if they support selecting them. See [registration and removal](ADAPTERS.md#media-foundation-encoders).
+
+On an NVIDIA RTX 5060 Ti, Resolve 21.2.2 for Windows exported a two-second MOV at 1920 × 1080 and 24 fps. All 48 frames and the audio decoded successfully. The test did not cover longer exports, other formats or other drivers. **Quick Export → ProRes 422 HQ** also produced a MOV file. Check available disk space first, as ProRes files can be large.
 
 ### CrystalDiskMark reports unusually high speeds
 

@@ -5,7 +5,7 @@ pkgrel=1
 pkgdesc='Manage Windows applications and documents on Linux'
 arch=('x86_64')
 url='https://github.com/AtsukiMC/WinHarbor'
-license=('MIT')
+license=('MIT' 'Apache-2.0')
 depends=('glibc>=2.34' 'libx11' 'python>=3.11' 'python-gobject' 'gtk4>=4.10'
          'libadwaita>=1.4' 'desktop-file-utils' 'shared-mime-info' 'fontconfig'
          'libxext' 'libxrender' 'libxrandr' 'libxi' 'libxcursor' 'libxcomposite'
@@ -16,5 +16,4 @@ PKGEXT='.pkg.tar.zst'
 
 package() {
     cp -R --preserve=mode "$startdir/package/usr" "$pkgdir/"
-    install -Dm644 "$pkgdir/usr/share/doc/winharbor/LICENSE" "$pkgdir/usr/share/licenses/winharbor/LICENSE"
 }
