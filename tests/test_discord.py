@@ -7,7 +7,7 @@ from unittest.mock import Mock, call, patch
 
 from support import Case, pe
 
-from winharbor import diagnostics, discord
+from winharbor import diagnostics, discord, start_menu
 from winharbor.common import Problem, digest, inspect_file, locked
 from winharbor.locations import profile_path
 
@@ -156,7 +156,7 @@ class WindowsDiscord(Case):
         classic, phoenix, invalid = (pe(root / folder / "Discord.exe") for folder in folders)
         (root / "phoenix-2.0.0").symlink_to(invalid.parent)
         self.assertEqual([classic], list(discord.clients(prefix)))
-        self.assertCountEqual([classic, phoenix], discord.discover_clients(prefix))
+        self.assertCountEqual([classic, phoenix], start_menu.local_programs(prefix))
         self.assertFalse(discord.is_client(prefix, phoenix))
         items, warnings = self.apps.scan([env], menu_only=True)
         self.assertFalse(warnings)

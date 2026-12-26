@@ -146,11 +146,9 @@ def kind(info):
         return "xbox"
     if xbox_managed(info.path):
         return "xbox-game"
-    if name == "claude" and (Path(info.path).parent / "resources" / "app.asar").is_file():
-        return "exe"
-    if not (INSTALLER.search(name) or "claude" in name):
-        if installer_file(info.path):
-            return "setup"
+    # Both the filename and PE description can identify a renamed setup.
+    # Never scan an ordinary EXE just because its name includes a vendor.
+    if not installer_file(info.path):
         return "exe"
     data = _sample(info)
     if b"ClaudeSetup.log" in data and b"api.anthropic.com/api/desktop" in data and b"--msix-path" in data:
@@ -158,7 +156,7 @@ def kind(info):
     if (b"Add-AppxPackage" in data or b"--msix-path" in data or
             b"AddPackageAsync" in data and b".msix" in data):
         return "msix-installer"
-    return "setup" if INSTALLER.search(name) else "exe"
+    return "setup"
 
 
 def _temporary(folder, name):

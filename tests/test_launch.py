@@ -49,6 +49,20 @@ class LaunchTests(Case):
                           editor.path, *values], run["args"])
         self.assertEqual(str(self.home), run["cwd"])
 
+    def test_renamed_installers_use_resource_hints_before_sampling_msix_markers(self):
+        file = pe(self.folder / "My Download.exe")
+        with file.open("ab") as stream:
+            stream.write(b"--msix-path")
+        with patch.object(diagnostics, "description", return_value="Sample Setup"):
+            self.assertEqual("msix-installer", diagnostics.kind(inspect_file(file)))
+            with file.open("ab") as stream:
+                stream.write(b" ClaudeSetup.log api.anthropic.com/api/desktop")
+            self.assertEqual("claude", diagnostics.kind(inspect_file(file)))
+        ordinary = inspect_file(file.rename(self.folder / "ClaudeViewer.exe"))
+        with patch.object(diagnostics, "_sample") as sample:
+            self.assertEqual("exe", diagnostics.kind(ordinary))
+            sample.assert_not_called()
+
     def test_x11_clipboard_sync_is_limited_to_wine_11_0_explorer(self):
         for version, display in (("9.0", ":1"), ("11.0", ""), ("11.0", ":1"), ("11.20", ":1")):
             with self.subTest(version=version, display=display), patch.dict(

@@ -7,12 +7,15 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from . import archives, documents, file_support
+from . import archives, diagnostics, documents, file_support, start_menu
 from .common import Problem, file_identity, inspect_file
 from .locations import valid_component
 
-# Restrict directory and ZIP inspection to recognizable distribution names.
-# A name is a search hint, not evidence that the file came from the publisher.
+# Inspect only distribution-like folders and archives. A Windows or portable
+# build marker works for new apps without adding their names to a catalogue.
+_BUILD = re.compile(
+    r"(?:^|[ ._(-])(?:win(?:dows)?[ ._-]?(?:32|64|x86|x64|amd64)|portable)(?=$|[ ._()-])",
+    re.IGNORECASE | re.ASCII)
 _DISTRIBUTION = re.compile(
     r"^(?:sakura(?:-editor)?|サクラエディタ|npp|notepad(?:\+\+|[23])|terapad|emeditor|"
     r"hidemaru|秀丸エディタ|vscode|sublime[ _-]?text|sumatrapdf|qview|iview|vlc|7z)(?=$|[\d ._(-])",
@@ -54,7 +57,8 @@ class Download:
         return "ZIP" if self.member else "アプリ本体"
 
     def supports(self, selection):
-        return all(documents.GROUPS.get(ext) in self.product.types for ext in selection.extensions)
+        extensions = selection.extensions
+        return bool(extensions) and all(documents.GROUPS.get(ext) in self.product.types for ext in extensions)
 
     def check(self):
         try:
@@ -69,15 +73,27 @@ class Download:
 def _inspect(path, identity):
     if path.suffix.casefold() == ".zip":
         programs = archives.program_names(path, identity)
-        matches = [(name, *_identify(name)) for name in programs]
-        recognized = [item for item in matches if item[1] is not None]
-        if len(recognized) != 1:
+        # A known filename is not a reason to pick it over a second app.
+        # Exclude updater subdirectories before counting candidates.
+        candidates = [name for name in programs if not any(
+            start_menu.auxiliary(part) for part in Path(name).parts)]
+        if len(candidates) != 1:
             return None
-        member, product, installer = recognized[0]
+        member, = candidates
+        product, installer = _identify(member)
+        if not product:
+            if not _BUILD.search(path.stem):
+                return None
+            product = file_support.Product(Path(member).stem, ())
+            installer = bool(diagnostics.INSTALLER.search(Path(member).stem))
         return Download(path, identity, product, member, installer)
-    product, installer = _identify(path)
-    if product and inspect_file(path).identity == identity:
-        return Download(path, identity, product, "", installer)
+    info = inspect_file(path)
+    if info.identity != identity or info.path != str(path) or info.wine_builtin:
+        return None
+    kind = diagnostics.kind(info)
+    if kind in ("exe", "setup"):
+        product = _identify(path)[0] or file_support.Product(info.title, ())
+        return Download(path, identity, product, "", kind == "setup")
 
 
 def _recent(directory):
@@ -96,8 +112,9 @@ def _recent(directory):
                     if remaining < 0:
                         break
                     name = entry.name
-                    package = _DISTRIBUTION.match(name)
-                    if not package and not name.casefold().endswith(".exe"):
+                    package = _DISTRIBUTION.match(name) or _BUILD.search(name)
+                    executable = name.lower().endswith(".exe") and not start_menu.auxiliary(name)
+                    if name.startswith(".") or not (package or executable):
                         continue
                     if not valid_component(name) or entry.is_symlink():
                         continue
@@ -105,7 +122,7 @@ def _recent(directory):
                     if package and folder == directory and len(folders) < 32 and entry.is_dir(follow_symlinks=False):
                         folders.append(path)
                         continue
-                    if not (package and path.suffix.casefold() == ".zip" or _identify(name)[0]):
+                    if not (package and path.suffix.casefold() == ".zip" or executable):
                         continue
                     try:
                         info = entry.stat(follow_symlinks=False)

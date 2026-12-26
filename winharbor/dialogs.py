@@ -238,7 +238,9 @@ class Dialogs:
         item.check()
         if pending:
             pending.checked_paths()
-            if not item.supports(pending):
+            # Unknown file types are never suggested automatically. An explicit
+            # drop can still proceed to the ordinary confirmation screen.
+            if item.product.types and not item.supports(pending):
                 raise Problem(tr("このファイルの種類には別のアプリを選んでください。"))
         if item.member:
             from .portable_view import PortablePrompt

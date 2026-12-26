@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .common import Problem, file_identity
-from .documents import GROUPS
+from .documents import EXACT_TYPES
 from .locations import valid_component, windows_case_key
 from .start_menu import local_program
 
@@ -19,6 +19,10 @@ _SECTION = re.compile(
 _APPLICATION = re.compile(
     r"^\[Software\\\\(?:Wow6432Node\\\\)?Classes\\\\(?:Wow6432Node\\\\)?Applications"
     r"\\\\([^\]]+\.exe)(\\\\SupportedTypes)?\](?: \d+)?$", re.IGNORECASE)
+_OPEN_WITH = re.compile(
+    r"^\[Software\\\\(?:Wow6432Node\\\\)?Classes\\\\(?:Wow6432Node\\\\)?"
+    r"(\.[a-z0-9+.-]{1,20})\\\\OpenWithList\\\\([^\]]+\.exe)\](?: \d+)?$",
+    re.ASCII | re.IGNORECASE)
 _EXTENSION = re.compile(rb'^"(\.[a-zA-Z0-9+.-]{1,20})"=')
 _MAX_REGISTRY = 32 * 1024**2
 _MAX_KEYS = 1024
@@ -79,6 +83,16 @@ def _application(line):
             return windows_case_key(name), bool(match[2])
 
 
+def _open_with(line):
+    # Only the executable subkey of a file type. Never use Explorer history,
+    # a ProgID command string, or a path taken from the registry.
+    match = _OPEN_WITH.fullmatch(line.decode("utf-8", "replace").rstrip())
+    if match and (suffix := match[1].lower()) in EXACT_TYPES:
+        name = registry_string(match[2])
+        if "\ufffd" not in name and valid_component(name):
+            return windows_case_key(name), suffix
+
+
 def _literal(line, key):
     line = line.rstrip()
     if not line.startswith(b'@="') or not line.endswith(b'"'):
@@ -105,6 +119,7 @@ def _index(path, identity):
     """Cache metadata only. Revalidate every actual file on every scan."""
     values = {}
     extensions = {}
+    declared = set()
     hidden = set()
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
         if file_identity(os.fstat(stream.fileno())) != identity:
@@ -120,7 +135,11 @@ def _index(path, identity):
                 if len(line) > 4096:
                     continue
                 section = line.lower()
-                if b"app paths" in section:
+                if b"openwithlist" in section and (entry := _open_with(line)):
+                    name, suffix = entry
+                    if len(extensions) < _MAX_KEYS or name in extensions:
+                        extensions.setdefault(name, set()).add(suffix)
+                elif b"app paths" in section:
                     current = _program_name(line)
                     if current:
                         if current in values:
@@ -138,6 +157,8 @@ def _index(path, identity):
                         extensions.setdefault(application[0], set())
                     elif application and application[0] not in extensions:
                         application = None
+                    if application and application[1]:
+                        declared.add(application[0])
             elif current and line.startswith(b"@="):
                 values[current] = (_literal(line, current[1])
                                    if values[current] == "" and len(line) <= 8192 else None)
@@ -145,13 +166,15 @@ def _index(path, identity):
                 name, supported = application
                 if supported and (match := _EXTENSION.match(line)):
                     suffix = match[1].decode("ascii").lower()
-                    if suffix in GROUPS:
+                    if suffix in EXACT_TYPES:
                         extensions[name].add(suffix)
                 elif not supported and line.lower().startswith(b'"noopenwith"='):
                     hidden.add(name)
         if file_identity(os.fstat(stream.fileno())) != identity:
             raise _RegistryChanged
-    types = {key: frozenset(items) for key, items in extensions.items() if items}
+    # A SupportedTypes declaration outside the reviewed formats still takes
+    # precedence over portable filename hints.
+    types = {key: frozenset(items) for key, items in extensions.items() if items or key in declared}
     return tuple(values.items()), types, frozenset(hidden)
 
 

@@ -445,8 +445,8 @@ class Installers:
             self._choose_program(form, env, game=game, pending=pending)
 
         def search(_):
-            found = self.app.apps.recent_programs(env, job["started"])
             warnings = []
+            found = self.app.apps.recent_programs(env, job["started"], warnings=warnings)
             hints = file_support.hints(self.store, [info.path for info in found], warnings)
             programs = [Program(info, discovered_name(info), env["id"], env["name"]) for info in found]
             if pending:

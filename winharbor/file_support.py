@@ -120,14 +120,16 @@ def matches(path, extensions, hints, *, infer=True):
 
 
 def recommendation(path, hints):
-    """Suggest one understandable group. The user can choose others in Settings."""
+    """Suggest one familiar category or a specific declared format."""
     if path not in hints:
         return next(iter(suggested(path)), None)
     for group, (_, types) in documents.TYPES.items():
         # Recommend a whole group only for its primary format (e.g. .txt).
         if next(iter(types.values()))[0] in hints[path]:
             return group
-    return None
+    # A CSV reader or a PNG utility may support only a secondary format.
+    # Never infer the whole category (e.g. all spreadsheets) from that.
+    return next((ext for ext in documents.EXACT_TYPES if ext in hints[path]), None)
 
 
 def label(group):

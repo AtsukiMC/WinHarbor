@@ -13,6 +13,7 @@ from .locations import local_child, profile_path, valid_component, windows_case_
 _HEADER = bytes.fromhex("4c000000 01140200 0000 0000 c000 000000000046")
 _MAX_LINK = 64 * 1024
 _MAX_ENTRIES = 4096
+_MAX_LOCAL_FOLDER = 512
 _SKIP = re.compile(r"unins|unwise|update|crashreport|reporter|diagnostic|アンインストール|アップデート", re.IGNORECASE)
 # ForceNoLinkInfo, HasExpString, HasDarwinID, RunAsUser and PreferEnvironmentPath.
 _UNSUPPORTED = 0x100 | 0x200 | 0x1000 | 0x2000 | 0x2000000
@@ -142,6 +143,70 @@ def local_program(prefix, value):
                 return path
     except (Problem, OSError, RuntimeError, UnicodeError):
         return
+
+
+# Per-user installers may only register an updater in the Start Menu.
+# Recognise the on-disk layout without ever running the updater or its arguments.
+_RELEASE = re.compile(r"([a-z][a-z0-9_]*)-\d+(?:\.\d+){1,3}", re.IGNORECASE | re.ASCII)
+
+
+def local_title(path):
+    """Match the executable to its install directory. Never pick a preferred version."""
+    path = Path(path)
+    folder = path.parent
+    release = _RELEASE.fullmatch(folder.name)
+    if release or folder.name.lower() == "bin":
+        folder = folder.parent
+    if folder.parent.parts[-2:] != ("AppData", "Local"):
+        return
+    name = windows_case_key(folder.name)
+    stem = windows_case_key(path.stem)
+    if stem not in (name, name + "LAUNCHER"):
+        return
+    if release and release[1].lower() != "app":
+        return f"{folder.name} {release[1].capitalize()}"
+    if stem != name:
+        return folder.name
+    return path.stem
+
+
+def local_programs(prefix):
+    """Only inspect the active profile, to a fixed depth and entry budget."""
+    root = profile_path(prefix) / "AppData/Local"
+    if not root.is_dir() or root.resolve(strict=True) != root:
+        return
+    pending = [(root, 0)]
+    remaining = _MAX_ENTRIES
+    incomplete = False
+    for directory, depth in pending:
+        if remaining <= 0:
+            incomplete = True
+            break
+        try:
+            if directory.resolve(strict=True) != directory:
+                continue
+            with os.scandir(directory) as entries:
+                for index, entry in enumerate(entries):
+                    # A single cache must not exhaust the whole profile's budget.
+                    if index >= _MAX_LOCAL_FOLDER or remaining <= 0:
+                        incomplete = True
+                        break
+                    remaining -= 1
+                    name = entry.name
+                    if not valid_component(name) or entry.is_symlink() or auxiliary(name):
+                        continue
+                    if entry.is_dir(follow_symlinks=False):
+                        if ((depth == 0 and name.lower() not in ("temp", "programs"))
+                                or (depth == 1 and (name.lower() == "bin" or _RELEASE.fullmatch(name)))):
+                            pending.append((Path(entry.path), depth + 1))
+                    elif depth and name.lower().endswith(".exe") and entry.is_file(follow_symlinks=False):
+                        path = Path(entry.path)
+                        if local_title(path) and path.resolve(strict=True) == path:
+                            yield path
+        except FileNotFoundError:
+            continue  # An updater removed a version between directory reads.
+    if incomplete:
+        raise Problem("ユーザー用のアプリが多いため、検索できなかったフォルダーがあります。")
 
 
 def target(prefix, link):

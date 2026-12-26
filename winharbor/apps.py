@@ -7,7 +7,7 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import documents, file_support, line_setup, registry, start_menu
+from . import documents, file_support, registry, start_menu
 from .common import (
     FileInfo,
     Problem,
@@ -60,10 +60,12 @@ def discovered_name(info):
     if not info.wine_builtin:
         if file_support.setup_product(info.path):
             return file_support.display_name(info)
-        if Path(info.path).match(str(line_setup.LAUNCHER)):
-            return "LINE"
-        if Path(info.path).match("Discord/phoenix-*/Discord.exe"):
-            return "Discord Phoenix"
+        local = start_menu.local_title(info.path)
+        if local and local != info.title:
+            try:
+                return label(local)
+            except Problem:
+                pass
         title = description(info.path)
         if title and not title.lower().endswith(".exe"):
             try:
@@ -377,31 +379,29 @@ class Applications:
             warn("\n".join(warnings))
         return [item.details() for item in items]
 
-    def recent_programs(self, env, started):
+    def recent_programs(self, env, started, *, warnings=None):
         """Offer likely additions. A timestamp alone cannot prove which process installed a file."""
         # Installers frequently preserve mtime from their archive. The inode's
         # change time reflects the local write, even for files dated years ago.
         since = int(started * 1_000_000_000)
         registered = {row["path"] for row in self.store.query("SELECT path FROM apps")}
-        found = [info for info in self._candidates(env, registered)
+        found = [info for info in self._candidates(env, registered, warnings=warnings)
                  if not info.wine_builtin and info.identity[-1] >= since
                  and not start_menu.auxiliary(Path(info.path).stem) and not installer_file(info.path)]
-        # Keep the original Start Menu order within a tier. A setup may also
-        # unpack command-line helpers such as ctags alongside its main editor.
-        return sorted(found, key=lambda item: not file_support.suggested(item.path))
+        # Preserve menu/registry order. The caller ranks matches by the
+        # installer name or declared file types, including unlisted apps.
+        return found
 
     def _candidates(self, env, registered, *, menu_only=False, warnings=None):
         """Return candidates only. Never execute registry commands or follow user links."""
         if env["phase"] != "ready" or not (path := Environments(self.store).prefix(env)):
             raise Problem("先にこの実行環境を初期化してください。")
         root = path / "drive_c"
-        from .discord import discover_clients
         seen = set(registered)
 
         def entries():
-            yield line_setup.launcher(path)
             # A damaged menu must not prevent a manual scan of Program Files.
-            for source in (discover_clients, start_menu.programs, registry.programs):
+            for source in (start_menu.programs, registry.programs, start_menu.local_programs):
                 try:
                     yield from source(path)
                 except (Problem, OSError) as exc:

@@ -67,6 +67,54 @@ class Downloads(Case):
         self.assertTrue(item.supports(documents.Selection.capture(txt)))
         self.assertFalse(item.supports(documents.Selection.capture([txt, img])))
 
+    def test_unlisted_downloads_are_reviewable_without_guessing_document_types(self):
+        app = pe(self.directory / "文庫リーダー.exe")
+        setup = pe(self.directory / "Calendar Setup.exe")
+        portable = self.package("Atlas-Windows-x64.zip", "bin/Atlas.exe")
+        folder = self.directory / "水彩-portable"
+        folder.mkdir()
+        paint = pe(folder / "ペイント.exe")
+        note = self.home / "memo.txt"
+        note.write_text("test")
+        selection = documents.Selection.capture(note)
+        found = {item.path: item for item in downloads.find(self.directory)}
+        self.assertEqual(set(found), {app, setup, portable, paint})
+        self.assertEqual(found[app].product.title, "文庫リーダー")
+        self.assertTrue(found[setup].installer)
+        self.assertEqual(found[portable].member, "bin/Atlas.exe")
+        for item in found.values():
+            self.assertFalse(item.product.types)
+            self.assertFalse(item.supports(selection))
+        self.assertNotIn(app, [item.path for item in downloads.find(self.directory, [app])])
+        self.assertFalse(self.envs.list() or self.apps.list() or self.jobs.list())
+
+    def test_unlisted_downloads_do_not_scan_private_archives_or_guess_between_programs(self):
+        self.package("旅行の写真.zip", "SlideShow.exe")
+        self.package("private-portableFile.zip", "notes.exe")
+        private = self.directory / "family"
+        private.mkdir()
+        pe(private / "viewer.exe")
+        (self.directory / "report-win64").symlink_to(private)
+        pe(self.directory / ".hidden.exe")
+        pe(self.directory / "broken.exe", dll=True)
+        ambiguous = self.package("Calendar.win64.zip", "a.exe", "b.exe")
+        helper = self.package("calendar.portable.zip", "updater.exe")
+        with patch.object(archives, "program_names", wraps=archives.program_names) as read:
+            self.assertFalse(downloads.find(self.directory))
+        self.assertCountEqual([ambiguous, helper], [call.args[0] for call in read.call_args_list])
+
+    def test_a_familiar_name_cannot_decide_between_two_programs(self):
+        self.package("Editor.portable.zip", "sakura.exe", "MyEditor.exe")
+        self.package("Sketch-win64.zip", "update/tool.exe", "Sketch.exe")
+        result, = downloads.find(self.directory)
+        self.assertEqual(result.member, "Sketch.exe")
+
+    def test_assisted_installers_do_not_get_a_direct_launch_offer(self):
+        for name in ("SteamSetup.exe", "DiscordSetup.exe", "XboxInstaller.exe"):
+            pe(self.directory / name)
+        self.assertFalse(downloads.find(self.directory))
+        self.assertFalse(self.envs.list() or self.apps.list() or self.jobs.list())
+
     def test_unrelated_files_nonlocal_links_and_disabled_locations(self):
         self.package("private.zip")
         self.package("sakura.zip", "other.exe")
@@ -239,6 +287,68 @@ class Downloads(Case):
 
 
 class FileHints(Case):
+    def test_secondary_and_exact_only_formats_are_offered_to_unlisted_apps(self):
+        env = self.initialized()
+        prefix = self.store.paths.prefix(env["id"])
+        table = str(pe(prefix / "drive_c/Data 2.exe"))
+        image = str(pe(prefix / "drive_c/写真.exe"))
+        with (prefix / "user.reg").open("a") as source:
+            source.write(r'''
+[Software\\Classes\\Applications\\Data 2.exe\\SupportedTypes]
+".csv"=""
+".bat"=""
+[Software\\Classes\\Applications\\写真.exe\\SupportedTypes]
+".AVIF"=""
+''')
+        hints = file_support.hints(self.store, [table, image], [])
+        self.assertEqual(hints, {table: {".csv"}, image: {".avif"}})
+        self.assertEqual(".csv", file_support.recommendation(table, hints))
+        self.assertEqual(".avif", file_support.recommendation(image, hints))
+        self.assertFalse(file_support.matches(table, {".xlsx"}, hints))
+        self.assertFalse(file_support.matches(image, {".jpg"}, hints))
+        self.assertTrue(file_support.matches(image, {".avif"}, hints, infer=False))
+
+    def test_open_with_subkeys_require_known_extensions_and_a_bare_executable(self):
+        env = self.initialized()
+        prefix = self.store.paths.prefix(env["id"])
+        path = str(pe(prefix / "drive_c/文書.exe"))
+        other = str(pe(self.folder / "文書.exe"))
+        initial = self.trace(env)
+        with (prefix / "user.reg").open("a") as source:
+            source.write(r'''
+[Software\\Classes\\.CSV\\OpenWithList\\文書.exe] 123
+@="Z:\\other.exe"
+[Software\\Wow6432Node\\Classes\\.png\\OpenWithList\\文書.EXE]
+[Software\\Classes\\.exe\\OpenWithList\\文書.exe]
+[Software\\Classes\\.txt\\OpenWithList\\dir\\文書.exe]
+[Software\\Classes\\.docx\\OpenWithList\\dir/文書.exe]
+[Software\\Classes\\.pdf\\OpenWithList\\文書.exe\\shell\\open\\command]
+[Software\\Classes\\.md\\OpenWithList]
+"a"="文書.exe"
+''')
+        self.assertEqual({path: {".csv", ".png"}}, file_support.hints(self.store, [path, other], []))
+        self.assertEqual([], list(registry.programs(prefix)))
+        self.assertEqual(initial, self.trace(env))
+        self.assertFalse(self.apps.list() or self.jobs.list(active=True))
+
+    def test_unknown_or_hidden_types_do_not_reinstate_familiar_filename_hints(self):
+        env = self.initialized()
+        prefix = self.store.paths.prefix(env["id"])
+        editor = str(pe(prefix / "drive_c/sakura.exe"))
+        reader = str(pe(prefix / "drive_c/viewer.exe"))
+        with (prefix / "user.reg").open("a") as source:
+            source.write(r'''
+[Software\\Classes\\Applications\\sakura.exe\\SupportedTypes]
+".unknown"=""
+[Software\\Classes\\.png\\OpenWithList\\viewer.exe]
+[Software\\Classes\\Applications\\viewer.exe]
+"NoOpenWith"=""
+''')
+        hints = file_support.hints(self.store, [editor, reader], [])
+        for path in (editor, reader):
+            self.assertEqual(frozenset(), hints[path])
+            self.assertIsNone(file_support.recommendation(path, hints))
+
     def test_portable_editors_viewers_and_helpers(self):
         for name, group in (("sakura.exe", "text"), ("notepad++.EXE", "text"), ("SumatraPDF-3.6.1-64.exe", "pdf"),
                             ("qView.exe", "image"), ("7zFM.exe", "archives"), ("sCalc.exe", "sheet"),

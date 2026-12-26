@@ -44,6 +44,25 @@ def rows(widget):
     return [item.get_title() for item in children(widget) if isinstance(item, Adw.ActionRow)]
 
 
+def unlisted_download(document):
+    path = DOWNLOAD / "原稿メモ.exe"
+    shutil.copyfile(PROBE, path)
+    app.refresh()
+    yield from wait(lambda: not app.scanning and path.stem in rows(app.body))
+    suggestion = first(app.body, Adw.ActionRow, path.stem)
+    assert ".txt" not in suggestion.get_subtitle()
+    target = next(c for c in suggestion.observe_controllers() if isinstance(c, Gtk.DropTarget))
+    files = Gdk.FileList.new_from_list([Gio.File.new_for_path(str(document))])
+    assert target.emit("drop", files, 0.0, 0.0)
+    form = dialog()
+    check("An unlisted EXE accepts an explicit drop only after review, with no preselected permissions",
+          form.info.path == str(path) and form.pending.checked_paths() == [str(document)]
+          and not form.menu.files.get_active() and not form.trust.get_active()
+          and not cli("app", "list") and not cli("env", "list") and not cli("status", "--all"))
+    click(form, "キャンセル")
+    path.unlink()
+
+
 def install_for_image(capture):
     # This program has no built-in file type hints. Its MSI declares supported
     # types in the Wine registry and installs the argument recorder as its EXE.
@@ -117,6 +136,7 @@ def workflow():
     second_doc = HOME / "次の 文書.TXT"
     first_doc.write_text("初稿")
     second_doc.write_text("第二稿")
+    yield from unlisted_download(first_doc)
     page("設定")
     first(app.body, Adw.SwitchRow, "ダウンロードしたアプリを表示").set_active(False)
     with patch("winharbor.downloads._recent", wraps=downloads._recent) as scan:
