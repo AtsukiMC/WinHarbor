@@ -105,6 +105,8 @@ The tested Windows setup used Ubuntu 24.04 on x86-64 with NVIDIA drivers, Vulkan
 
 The test did not cover AMD or Intel GPUs, Studio editions, third-party plug-ins or every media format.
 
+**“Your GPU memory is full” during playback** — This can also happen when the OpenGL preview runs on the CPU and cannot share frames with CUDA. If `/usr/bin/glxinfo` is available (`mesa-utils` on Ubuntu), WinHarbor checks the display when launching Resolve with CUDA. It switches Resolve to GLX only when needed and after verifying that NVIDIA rendering works. If the GPU really is out of memory, close other GPU-intensive apps or lower the timeline resolution.
+
 **Reopen after exit** — Resolve can take over a minute to finish closing its project after the window disappears. When the app list shows **Exiting**, choose **Reopen… → Reopen after exit**. WinHarbor waits up to 75 seconds for a clean exit. Canceling the wait leaves the closing process alone.
 
 **Export to MP4** — H.264 Master could not initialize the Windows Media Foundation encoder in our test. In Resolve, use **Quick Export → ProRes 422 HQ** and allow enough space for the large MOV. Once the export finishes, go to **Apps** in WinHarbor, click **Convert to MP4** next to Resolve, choose the MOV and click **Convert**.

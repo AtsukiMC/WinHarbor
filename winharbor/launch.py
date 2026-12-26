@@ -71,8 +71,9 @@ def start(store, envs, env, row, request, session, output, stack, progress):
         # Finish reg.exe before the CUDA session takes over the prefix.
         native_frame = prepare_window(session, "Resolve.exe", "Decorated", output)
     if cuda:
+        display = resolve.prepare_display(session, output)
         session.wait_server(timeout=8)
-        launch = resolve.launch(store, env, session, info, stack=stack)
+        launch = resolve.launch(store, env, display, info, stack=stack)
     else:
         launch = launch_session(store, env, session, game=game)
     if row["kind"] == "exe":

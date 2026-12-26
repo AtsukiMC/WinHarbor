@@ -2,6 +2,7 @@
 
 import hashlib
 import os
+import subprocess
 import zipfile
 from contextlib import ExitStack
 from pathlib import Path
@@ -61,6 +62,70 @@ class Resolve(Case):
             self.info.arch = "x64"
             self.info.path = "/tmp/Resolve.exe"
             self.assertFalse(resolve.supported(self.info))
+
+    def test_offload_requires_a_working_nvidia_context_and_is_local_to_resolve(self):
+        env = {"DISPLAY": ":42", "XAUTHORITY": "/tmp/authority"}
+        session = WineSession(SimpleNamespace(loader="wine"), self.folder, env)
+        (self.folder / "user.reg").write_text("")
+        mesa = subprocess.CompletedProcess([], 0, b"OpenGL vendor string: Mesa\n")
+        nvidia = subprocess.CompletedProcess([], 0, b"OpenGL vendor string: NVIDIA Corporation\n")
+        with (patch.object(session, "_setup") as setup,
+              patch.object(subprocess, "run", side_effect=[mesa, nvidia]) as run):
+            selected = resolve.prepare_display(session, 1)
+        self.assertEqual(run.call_count, 2)
+        for probe in run.call_args_list:
+            self.assertEqual(probe.args[0], ["/usr/bin/glxinfo", "-B"])
+            self.assertEqual(probe.kwargs["env"]["DISPLAY"], ":42")
+            self.assertEqual(probe.kwargs["env"]["XAUTHORITY"], "/tmp/authority")
+        self.assertNotIn("__GLX_VENDOR_LIBRARY_NAME", run.call_args_list[0].kwargs["env"])
+        self.assertEqual(run.call_args.kwargs["env"], dict(selected.env, LC_ALL="C"))
+        self.assertEqual(selected.env["__GLX_VENDOR_LIBRARY_NAME"], "nvidia")
+        self.assertEqual(selected.env["__NV_PRIME_RENDER_OFFLOAD"], "1")
+        self.assertNotIn("__NV_PRIME_RENDER_OFFLOAD", session.env)
+        setup.assert_called_once_with(session._helper(
+            "reg", "add", r"HKCU\Software\Wine\AppDefaults\Resolve.exe\X11 Driver", "/v", "UseEGL", "/d", "N"), 1)
+
+    def test_display_probe_preserves_manual_choices_and_working_defaults(self):
+        for extra in ({"DRI_PRIME": "1"}, {"__GLX_VENDOR_LIBRARY_NAME": "mesa"},
+                      {"__NV_PRIME_RENDER_OFFLOAD": "0"}, {"DISPLAY": ""}):
+            session = WineSession(None, self.folder, {"DISPLAY": ":42", **extra})
+            with self.subTest(extra=extra), patch.object(resolve, "_glx_vendor") as probe:
+                self.assertIs(resolve.prepare_display(session, 1), session)
+                probe.assert_not_called()
+        session = WineSession(None, self.folder, {"DISPLAY": ":42"})
+        (self.folder / "user.reg").write_text(
+            r"[Software\\Wine\\AppDefaults\\Resolve.exe\\X11 Driver] 1" + '\n"UseEGL"="Y"\n')
+        with (patch.object(resolve, "_glx_vendor", side_effect=[b"Mesa", b"NVIDIA Corporation"]),
+              patch.object(session, "_setup") as setup):
+            self.assertIs(resolve.prepare_display(session, 1), session)
+            setup.assert_not_called()
+
+    def test_missing_or_failed_display_probe_cannot_prevent_launch(self):
+        session = WineSession(None, self.folder, {"DISPLAY": ":42"})
+        nvidia = b"OpenGL vendor string: NVIDIA Corporation\n"
+        for results in ([FileNotFoundError()], [subprocess.TimeoutExpired("glxinfo", 3)],
+                        [subprocess.CompletedProcess([], 0, nvidia)],
+                        [subprocess.CompletedProcess([], 0, b"")],
+                        [subprocess.CompletedProcess([], 0, b"OpenGL vendor string: Mesa\n"),
+                         subprocess.CompletedProcess([], 1, nvidia)]):
+            with (self.subTest(results=results), patch.object(subprocess, "run", side_effect=results),
+                  patch.object(resolve, "prepare_window") as configure):
+                self.assertIs(resolve.prepare_display(session, 1), session)
+                configure.assert_not_called()
+
+    def test_existing_offload_still_needs_glx_and_obeys_wine_defaults(self):
+        session = WineSession(SimpleNamespace(loader="wine"), self.folder, {
+            "DISPLAY": ":42", "__GLX_VENDOR_LIBRARY_NAME": "nvidia", "__NV_PRIME_RENDER_OFFLOAD": "1",
+        })
+        for setting, switches, writes in (("", True, True), ('"UseEGL"="N"', True, False),
+                                          ('"UseEGL"="Y"', False, False)):
+            (self.folder / "user.reg").write_text(r"[Software\\Wine\\X11 Driver] 1" + "\n" + setting)
+            with (self.subTest(setting=setting), patch.object(session, "_setup") as setup,
+                  patch.object(resolve, "_glx_vendor", return_value=b"NVIDIA Corporation") as probe):
+                selected = resolve.prepare_display(session, 1)
+                self.assertEqual(selected is not session, switches)
+                self.assertEqual(setup.called, writes)
+                probe.assert_called_once_with(session.env)
 
     def test_editor_frame_is_set_before_cuda_and_respects_app_preferences(self):
         info = inspect_file(pe(Path(self.info.path)))
