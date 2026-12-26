@@ -2,6 +2,13 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## 3.4.1
+
+- Remove the **Convert to MP4** button and converter added for Resolve in 3.4.0. Existing videos and file associations stay intact.
+- Use the same controls for apps in the same state. Configure browser handoff under **App settings → Sign-in settings** for supported apps. A running app with one active sign-in link also has a shortcut in its row.
+
+**Upgrading from 3.4.0** — No migration is needed. Existing sign-in preferences and launch settings are preserved.
+
 ## 3.4.0
 
 - Convert completed DaVinci Resolve MOV exports to H.264/AAC MP4 with the system FFmpeg. The original MOV and existing files are preserved. Direct H.264 Master export still failed in our Wine test.
