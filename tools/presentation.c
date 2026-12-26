@@ -10,6 +10,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 enum { SIZE = 64, PIXELS = SIZE * SIZE };
@@ -66,9 +67,68 @@ static int belongs(unsigned long pid, const char *marker)
     return match;
 }
 
+/* Resolve presents its own title bar, menus and close button in a single
+ * OpenGL child. Wine paints a separate sizing border on the parent. Keep
+ * the input geometry and the client intact, including on maximization. */
+static Window editor;
+static Atom title;
+static bool repaint;
+
+static int64_t now_ms(void)
+{
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
+}
+
+static bool is_editor(Display *d, Window w)
+{
+    static const char prefix[] = "DaVinci Resolve - ";
+    unsigned char *text = NULL;
+    int format;
+    Atom type;
+    unsigned long size, extra;
+    bool match = XGetWindowProperty(d, w, title, 0, sizeof prefix / 4 + 1, False,
+                                    AnyPropertyType, &type, &format, &size, &extra, &text) == Success &&
+                 format == 8 && size >= sizeof prefix - 1 && !memcmp(text, prefix, sizeof prefix - 1);
+    XFree(text);
+    return match;
+}
+
+static void paint_frame(Display *d)
+{
+    Window root, parent, *children = NULL;
+    unsigned int n;
+    if (!editor || !XQueryTree(d, editor, &root, &parent, &children, &n)) return;
+    Window client = n == 1 ? children[0] : None;
+    XFree(children);
+    XWindowAttributes a, c;
+    if (!client || !XGetWindowAttributes(d, editor, &a) || !XGetWindowAttributes(d, client, &c) ||
+        c.class != InputOutput || c.map_state != IsViewable || c.border_width ||
+        a.visual->class != TrueColor || a.visual->red_mask != 0xff0000 ||
+        a.visual->green_mask != 0xff00 || a.visual->blue_mask != 0xff) return;
+    /* Reject placeholders, inner panels and any layout still resizing. */
+    int edge = c.x;
+    if (a.width < 640 || a.height < 400 || a.override_redirect ||
+        edge < 1 || edge > 16 || c.y < 0 || c.y > edge ||
+        a.width != c.width + 2 * edge || a.height != c.height + c.y + edge) return;
+    XRectangle strips[] = {
+        {0, 0, edge, a.height}, {a.width - edge, 0, edge, a.height},
+        {edge, 0, c.width, c.y}, {edge, a.height - edge, c.width, edge}
+    };
+    /* The default ClipByChildren mode also protects a moving client. */
+    XGCValues values = {.foreground = 0xff17181aUL};
+    GC gc = XCreateGC(d, editor, GCForeground, &values);
+    if (gc) {
+        XFillRectangles(d, editor, gc, strips, 4);
+        XFreeGC(d, gc);
+    }
+}
+
 static void apply(Display *d, Window w, const char *program, const char *marker)
 {
     if (w == DefaultRootWindow(d)) return;
+    if (editor == w) editor = None;
     /* A new top-level can be mapped before Wine publishes its class or PID.
      * Subscribe before querying so a late property cannot slip through. */
     if (custom_frame) XSelectInput(d, w, PropertyChangeMask);
@@ -117,6 +177,12 @@ static void apply(Display *d, Window w, const char *program, const char *marker)
     int main_window = !kind || kind[0] == normal;
     XFree(kind);
     if (!main_window) return;
+    if (is_editor(d, w)) {
+        editor = w;
+        XSelectInput(d, w, PropertyChangeMask | ExposureMask | FocusChangeMask |
+                          SubstructureNotifyMask | StructureNotifyMask);
+        repaint = true;
+    }
     /* Suppress only the extra desktop frame, preserving resize and close. */
     unsigned long flags[5] = {0};
     unsigned long *old = property(d, w, motif, motif, 5, &n);
@@ -144,6 +210,7 @@ int present_program(const char *program, const char *marker, bool use_frame)
     XSetErrorHandler(gone);
     Window root = DefaultRootWindow(d);
     pid_atom = XInternAtom(d, "_NET_WM_PID", False);
+    title = XInternAtom(d, "_NET_WM_NAME", False);
     motif = XInternAtom(d, "_MOTIF_WM_HINTS", False);
     icon_atom = XInternAtom(d, "_NET_WM_ICON", False);
     clients = XInternAtom(d, "_NET_CLIENT_LIST", False);
@@ -152,6 +219,7 @@ int present_program(const char *program, const char *marker, bool use_frame)
     XSelectInput(d, root, PropertyChangeMask | SubstructureNotifyMask);
     struct pollfd fds[] = {{ConnectionNumber(d), POLLIN, 0}, {STDIN_FILENO, POLLIN, 0}};
     int refresh = 1;
+    int64_t settle_at = 0;
     for (;;) {
         if (refresh) {
             unsigned long count;
@@ -160,8 +228,17 @@ int present_program(const char *program, const char *marker, bool use_frame)
             XFree(list);
             refresh = 0;
         }
+        /* Wine can repaint the sizing border after a resize or focus
+         * change. Repeat once after it settles, then block until an event. */
+        if (repaint || (settle_at && now_ms() >= settle_at)) {
+            settle_at = repaint ? now_ms() + 250 : 0;
+            repaint = false;
+            paint_frame(d);
+        }
         if (!XPending(d)) {
-            int rc = poll(fds, 2, -1);
+            int64_t delay = settle_at ? settle_at - now_ms() : -1;
+            if (settle_at && delay <= 0) continue;
+            int rc = poll(fds, 2, (int)delay);
             if (rc < 0 && errno == EINTR) continue;
             if (rc < 0 || fds[1].revents || (fds[0].revents & (POLLERR | POLLHUP))) break;
         }
@@ -172,14 +249,17 @@ int present_program(const char *program, const char *marker, bool use_frame)
             if (e.type == PropertyNotify) {
                 Atom key = e.xproperty.atom;
                 if (key == icon_atom || key == motif || (custom_frame &&
-                    (key == XA_WM_CLASS || key == pid_atom || key == XA_WM_TRANSIENT_FOR || key == types)))
+                    (key == title || key == XA_WM_CLASS || key == pid_atom ||
+                     key == XA_WM_TRANSIENT_FOR || key == types)))
                     apply(d, e.xproperty.window, program, marker);
             }
-            if (e.type == MapNotify) apply(d, e.xmap.window, program, marker);
+            if (e.type == DestroyNotify && e.xdestroywindow.window == editor) editor = None;
+            if (editor && e.xany.window == editor && e.type != PropertyNotify) repaint = true;
+            if (e.type == MapNotify && e.xmap.event == root) apply(d, e.xmap.window, program, marker);
             /* A small placeholder can become the editor in place, even after
              * the desktop has reparented it. Ignore unrelated root events. */
             if (custom_frame && e.type == ConfigureNotify &&
-                e.xconfigure.event == e.xconfigure.window &&
+                e.xconfigure.event == e.xconfigure.window && e.xconfigure.window != editor &&
                 e.xconfigure.width >= 640 && e.xconfigure.height >= 400)
                 apply(d, e.xconfigure.window, program, marker);
         }

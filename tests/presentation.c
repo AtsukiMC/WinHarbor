@@ -111,6 +111,61 @@ static int editor_transitions(char *name, Atom icon, Window manager)
     return wait_for_window(loading, icon, 0);
 }
 
+static int pixel(Window w, int x, int y, unsigned long color)
+{
+    XImage *image = XGetImage(display, w, x, y, 1, 1, AllPlanes, ZPixmap);
+    int matches = image && XGetPixel(image, 0, 0) == color;
+    if (image) XDestroyImage(image);
+    return matches;
+}
+
+static int wait_for_edge(Window w, unsigned long color)
+{
+    for (int i = 0; i < 100; ++i) {
+        if (pixel(w, 0, 100, color)) return 1;
+        usleep(10000);
+    }
+    return 0;
+}
+
+static int editor_frame(char *name, Atom icon, int enabled)
+{
+    const unsigned long white = 0xffffff, dark = 0x17181a, client_color = 0xe05103;
+    Window w = window(name, 960, None);
+    XSetWindowBackground(display, w, white);
+    XClearWindow(display, w);
+    Window client = XCreateSimpleWindow(display, w, 8, 7, 944, 485, 0, 0, client_color);
+    XMapWindow(display, client);
+    if (!wait_for_window(w, icon, !enabled) || !pixel(w, 0, 100, white)) return 0;
+
+    /* Resolve can assign the project title after mapping the editor. */
+    const char title[] = "DaVinci Resolve - New Project";
+    XChangeProperty(display, w, XInternAtom(display, "_NET_WM_NAME", False),
+                    XInternAtom(display, "UTF8_STRING", False), 8, PropModeReplace,
+                    (const unsigned char *)title, sizeof title - 1);
+    XSync(display, False);
+    if (!enabled) {
+        usleep(100000);
+        return pixel(w, 0, 100, white);
+    }
+    if (!wait_for_edge(w, dark) || !pixel(w, 959, 100, dark) || !pixel(w, 500, 6, dark) ||
+        !pixel(w, 500, 499, dark) || !pixel(client, 0, 0, client_color)) return 0;
+    /* A restored editor has no top margin. Simulate a delayed Wine redraw
+     * that writes pixels without generating Expose. */
+    XMoveResizeWindow(display, client, 4, 0, 952, 496);
+    XSync(display, False);
+    usleep(50000);
+    XClearWindow(display, w);
+    if (!wait_for_edge(w, dark) || !pixel(client, 951, 0, client_color)) return 0;
+
+    /* A smaller pane does not identify a sizing border. */
+    XResizeWindow(display, client, 700, 410);
+    XClearArea(display, w, 0, 0, 0, 0, True);
+    XSync(display, False);
+    usleep(300000);
+    return pixel(w, 0, 100, white);
+}
+
 int main(int argc, char **argv)
 {
     if (argc != 3 || !(display = XOpenDisplay(NULL))) return 2;
@@ -145,6 +200,10 @@ int main(int argc, char **argv)
         return 1;
     }
     if (!expect_frame && !editor_transitions(argv[1], icon, main_window)) return 1;
+    if (!editor_frame(argv[1], icon, !expect_frame)) {
+        fprintf(stderr, "Unexpected sizing frame for %s %s\n", argv[1], argv[2]);
+        return 1;
+    }
     printf("PASS %s %s: frames, transitions, icons and dialogs\n", argv[1], argv[2]);
     XCloseDisplay(display);
     return 0;
