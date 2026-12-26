@@ -1,5 +1,6 @@
 """Convert a completed Resolve MOV export without altering the source or overwriting files."""
 
+import errno
 import os
 import shutil
 import stat
@@ -11,14 +12,31 @@ from .common import Problem, file_identity
 from .i18n import tr
 
 
+def _move_new(stage, target):
+    # Linux can publish without overwriting even on drives without hard
+    # links. Both paths are absolute and on the same filesystem.
+    import ctypes
+
+    rename = getattr(ctypes.CDLL(None, use_errno=True), "renameat2", None)
+    if rename is not None:
+        rename.argtypes = (ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint)
+        at_fdcwd, rename_noreplace = -100, 1
+        if rename(at_fdcwd, os.fsencode(stage), at_fdcwd, os.fsencode(target), rename_noreplace) == 0:
+            return
+        code = ctypes.get_errno()
+        if code not in (errno.ENOSYS, errno.EINVAL, errno.EOPNOTSUPP):
+            raise OSError(code, os.strerror(code), target)
+    # Older kernels or filesystems may only provide atomic link creation.
+    # The temporary directory owns the staging name until cleanup.
+    os.link(stage, target)
+
+
 def _publish(stage, source):
-    # Link the complete file into place atomically. A concurrent export,
-    # existing symlink or file must never be replaced.
     for number in range(1, 1001):
         suffix = "" if number == 1 else f" ({number})"
         target = source.with_name(f"{source.stem}{suffix}.mp4")
         try:
-            os.link(stage, target)
+            _move_new(stage, target)
         except FileExistsError:
             continue
         return target
@@ -28,7 +46,7 @@ def _publish(stage, source):
 def _encode(command, fd, stage, cancel, progress):
     with tempfile.TemporaryFile() as errors, subprocess.Popen(
         command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=errors,
-        pass_fds=(fd,), env={"PATH": os.defpath, "LC_ALL": "C"},
+        pass_fds=(fd,), umask=0o077, env={"PATH": os.defpath, "LC_ALL": "C"},
     ) as process:
         try:
             while process.poll() is None:
@@ -83,6 +101,4 @@ def convert(source, cancel, progress):
                 raise Problem(tr("変換中に MOV が変更されました。書き出し完了後にもう一度お試しください。"))
             if not stage.is_file() or not stage.stat().st_size:
                 raise Problem(tr("MP4 を作成できませんでした。"))
-            # Keep a private export private even in a shared destination.
-            stage.chmod(0o600)
             return _publish(stage, source)

@@ -31,11 +31,22 @@ class ResolveExport(unittest.TestCase):
         target.write_bytes(b"previous")
         link = self.root / f"{self.source.stem} (2).mp4"
         link.symlink_to(self.root / "missing")
-        self.assertEqual(resolve_export._publish(self.source, self.source).name,
+        stage = self.root / "staged.mp4"
+        stage.write_bytes(b"complete")
+        self.assertEqual(resolve_export._publish(stage, self.source).name,
                          f"{self.source.stem} (3).mp4")
+        self.assertEqual(self.source.read_bytes(), b"input")
         self.assertTrue(link.is_symlink())
         self.assertFalse(link.exists())
         self.assertEqual(target.read_bytes(), b"previous")
+
+    def test_publish_on_a_drive_without_hard_links(self):
+        stage = self.root / "staged.mp4"
+        stage.write_bytes(b"complete")
+        with patch.object(os, "link", side_effect=PermissionError):
+            result = resolve_export._publish(stage, self.source)
+        self.assertEqual(result.read_bytes(), b"complete")
+        self.assertFalse(stage.exists())
 
     def test_cancel_before_worker_starts(self):
         self.cancel.set()
