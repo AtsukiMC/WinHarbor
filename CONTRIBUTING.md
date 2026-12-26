@@ -6,7 +6,9 @@ We welcome issues and pull requests in English or Japanese. Read the [code of co
 
 ## 手元で動かす
 
-x86_64 Linux の一般ユーザーで作業します。Python 3.11 以上、C コンパイラー、glibc と X11 の開発ファイル（Ubuntu の `libx11-dev`）、GNU gettext（msgfmt）、Make を使います。GUI や Wine を試すときは[動作条件](docs/GUIDE.md)も確認してください。
+x86_64 Linux の一般ユーザーで作業します。Python 3.11 以上、C コンパイラー、glibc と X11 の開発ファイル（Ubuntu の `libx11-dev` と `libxdamage-dev`）、GNU gettext（msgfmt）、Make を使います。GUI や Wine を試すときは[動作条件](docs/GUIDE.md)も確認してください。
+
+動画と音声の書き出しに使う DLL のビルドには、MinGW-w64 の `x86_64-w64-mingw32-gcc-posix`（Ubuntu の `gcc-mingw-w64-x86-64-posix`）も必要です。初回は Debian から AAC エンコーダーのソースを取得します。[キャッシュとライセンスの確認方法](docs/TESTING.md#動画と音声の書き出し)も参照してください。
 
 ```sh
 make build

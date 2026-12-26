@@ -4,7 +4,7 @@ import os
 from dataclasses import replace
 from pathlib import Path
 
-from . import browser, diskmark, drives, processes, resolve
+from . import browser, diskmark, drives, media, processes, resolve
 from .apps import compatible
 from .common import Problem, arguments, digest, inspect_file, working_directory
 from .diagnostics import installer_file, resolve_program
@@ -23,6 +23,15 @@ def _prepare(store, envs, env, row, request, session, output, stack):
     mono = request.get("mono", False)
     discord_setup = request.get("discord_setup", False)
     info = inspect_file(row["path"])
+    if info.path != row["path"] or list(info.identity) != request["identity"]:
+        raise Problem("起動前にファイルが変更されました。もう一度選択してください。")
+    compatible(env, info)
+    # Determine this before a self-deleting installer disappears.
+    setup = row["kind"] in ("dependency", "msi") or installer_file(info.path)
+    if not setup and info.arch == "x64" and row["kind"] == "exe" and not info.wine_builtin:
+        media.configure(session, output, lease=lambda: envs.lease(env_id))
+        if inspect_file(info.path).identity != info.identity:
+            raise Problem("起動前にファイルが変更されました。もう一度選択してください。")
     cuda = resolve.supported(info) and resolve.configured(store, session.prefix)
     try:
         # The first Wine client determines how wineserver reads
@@ -30,11 +39,6 @@ def _prepare(store, envs, env, row, request, session, output, stack):
         stack.enter_context(envs.lease(env_id, shared=not (mono or discord_setup or cuda)))
     except BlockingIOError as exc:
         raise LeaseBusy("この環境は使用中です。アプリやインストーラーを閉じてからやり直してください。") from exc
-    if info.path != row["path"] or list(info.identity) != request["identity"]:
-        raise Problem("起動前にファイルが変更されました。もう一度選択してください。")
-    compatible(env, info)
-    # Determine this before a self-deleting installer disappears.
-    setup = row["kind"] in ("dependency", "msi") or installer_file(info.path)
     if row["kind"] == "dependency" or request.get("expected_digest") is not None:
         fingerprint = digest(info)
         if request.get("expected_digest") and request["expected_digest"] != fingerprint:

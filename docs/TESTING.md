@@ -6,7 +6,7 @@ Use the run for the exact commit under review. The **Checks** job covers lint, u
 
 ## ビルドと通常のテスト
 
-一般ユーザーでソースのルートから実行します。x86_64 Linux、Python 3.11 以降、GNU Make、C コンパイラー、glibc、X11 開発ファイル、gettext が必要です。GUI は PyGObject、GTK 4.10 以降、libadwaita 1.4 以降を使います。テストには Ruff、ShellCheck、desktop-file-utils、xdg-utils、GIO も必要です。Ubuntu 用の依存関係は CI の `.github/workflows/ci.yml` を参照してください。
+一般ユーザーでソースのルートから実行します。x86_64 Linux、Python 3.11 以降、GNU Make、C コンパイラー、glibc、X11 と X Damage の開発ファイル、gettext が必要です。GUI は PyGObject、GTK 4.10 以降、libadwaita 1.4 以降を使います。テストには Ruff、ShellCheck、desktop-file-utils、xdg-utils、GIO も必要です。Ubuntu 用の依存関係は CI の `.github/workflows/ci.yml` を参照してください。
 
 ```sh
 make build
@@ -15,6 +15,24 @@ make check
 ```
 
 `tools/build.py` は配布対象とソースの Python モジュールを照合し、英語カタログを検査してから実行ファイルに同梱します。ソースから英語表示を試す場合は `po/README.md` を参照してください。
+
+## 動画と音声の書き出し
+
+x86_64 版のビルドには MinGW-w64 の `x86_64-w64-mingw32-gcc-posix`（Ubuntu の `gcc-mingw-w64-x86-64-posix`）も必要です。`tools/build_media.py` は初回に [Debian の配布元](https://deb.debian.org/debian/pool/main/v/vo-aacenc/) から `vo-aacenc_0.1.3.orig.tar.gz` を取得し、`$XDG_CACHE_HOME/winharbor-build/`（既定は `~/.cache/winharbor-build/`）に保存します。オフラインでビルドする場合は、事前に同じファイルをこの場所に置いてください。ビルドのたびにサイズと SHA-256 を照合し、不一致なら展開せずに停止します。
+
+`make check` は実行ファイル内の `wh-aac.dll` と `wh-h264.dll` を検査します。AAC エンコーダーの著作権表示と Apache License 2.0 の全文は、実行ファイル内の `winharbor/assets/vo-aacenc-NOTICE.txt` に収録しています。次のコマンドで読めます。
+
+```sh
+python3 -c 'import zipfile; print(zipfile.ZipFile("dist/winharbor").read("winharbor/assets/vo-aacenc-NOTICE.txt").decode())'
+```
+
+インストール後は、DEB 版では `/usr/share/doc/winharbor/copyright`、RPM 版と Arch Linux 版では `/usr/share/licenses/winharbor/vo-aacenc-NOTICE.txt` でも読めます。
+
+実際のエンコードを試すには、WinHarbor で導入した WineHQ 11.0、FFmpeg（ffprobe を含む）、Xvfb、D-Bus、GStreamer の `/usr/bin/gst-inspect-1.0` と `h264parse` を用意します。映像のエンコードには `openh264enc` または `nvcudah264enc` が必要です。`make build` の後、次のコマンドの末尾を Wine 11.0 の実行ファイルの絶対パスに置き換えてください。テスト用の Windows プログラムで音声と映像を別々に書き出す試験です。市販の編集アプリからの書き出しは別途確認してください。
+
+```sh
+sh tools/isolated.sh tests/media_flow.py /absolute/path/to/bin/wine
+```
 
 ## ファイルセット
 

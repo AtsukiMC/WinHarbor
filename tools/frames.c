@@ -74,17 +74,44 @@ static int gdi_frame(Display *d, Window w, int width, int height, XRectangle *st
     return count;
 }
 
-void match_sizing_frame(Display *d, Window w)
+static bool rgb_surface(const XWindowAttributes *a)
+{
+    return (a->depth == 24 || a->depth == 32) && a->visual->class == TrueColor &&
+           a->visual->red_mask == 0xff0000 && a->visual->green_mask == 0xff00 &&
+           a->visual->blue_mask == 0xff;
+}
+
+/* Return the client area we can safely ignore in damage notifications.
+ * On single-surface GDI windows the frame has no separate boundary. */
+bool match_sizing_frame(Display *d, Window w, XRectangle *interior)
 {
     Window root, parent, *children = NULL;
     unsigned int n;
     XWindowAttributes a;
     if (!XGetWindowAttributes(d, w, &a) || a.map_state != IsViewable || a.override_redirect ||
         a.width < 320 || a.height < 180 || a.width > 32767 || a.height > 32767 ||
-        (a.depth != 24 && a.depth != 32) || a.visual->class != TrueColor || a.visual->red_mask != 0xff0000 ||
-        a.visual->green_mask != 0xff00 || a.visual->blue_mask != 0xff) return;
-    if (!XQueryTree(d, w, &root, &parent, &children, &n)) return;
-    Window client = n == 1 ? children[0] : None;
+        !rgb_surface(&a)) return false;
+    if (!XQueryTree(d, w, &root, &parent, &children, &n)) return false;
+    if (n > 32) {
+        XFree(children);
+        return false;
+    }
+    Window client = None;
+    XWindowAttributes c;
+    for (unsigned int i = 0; i < n; ++i) {
+        XWindowAttributes child;
+        if (!XGetWindowAttributes(d, children[i], &child)) {
+            XFree(children);
+            return false;
+        }
+        if (child.class == InputOnly || child.map_state != IsViewable) continue;
+        if (client) {
+            XFree(children);
+            return false;
+        }
+        client = children[i];
+        c = child;
+    }
     XFree(children);
     XRectangle strips[8];
     unsigned long colour;
@@ -92,14 +119,12 @@ void match_sizing_frame(Display *d, Window w)
     if (client) {
         /* Wine places an OpenGL client at the offset of the Windows client
          * rectangle. Exclude panels, menu bars and intermediate layouts. */
-        XWindowAttributes c;
-        if (!XGetWindowAttributes(d, client, &c) || c.class != InputOutput ||
-            c.map_state != IsViewable || c.border_width || c.visual->visualid != a.visual->visualid)
-            return;
+        if (c.border_width || !rgb_surface(&c)) return false;
         int edge = c.x;
         if (edge < 1 || edge > 16 || c.y < 0 || c.y > edge ||
-            a.width != c.width + 2 * edge || a.height != c.height + c.y + edge ||
-            !edge_colour(d, client, c.width / 2 - 8, 1, &colour)) return;
+            a.width != c.width + 2 * edge || a.height != c.height + c.y + edge) return false;
+        *interior = (XRectangle){c.x, c.y, c.width, c.height};
+        if (!edge_colour(d, client, c.width / 2 - 8, 1, &colour)) return true;
         strips[0] = (XRectangle){0, 0, edge, a.height};
         strips[1] = (XRectangle){a.width - edge, 0, edge, a.height};
         strips[2] = (XRectangle){edge, 0, c.width, c.y};
@@ -107,8 +132,8 @@ void match_sizing_frame(Display *d, Window w)
         count = 4;
     } else if (!n) {
         count = gdi_frame(d, w, a.width, a.height, strips, &colour);
-        if (!count) return;
-    } else return;
+        if (!count) return false;
+    } else return false;
 
     /* Xlib's ClipByChildren also protects a moving client. */
     XGCValues values = {.foreground = colour};
@@ -117,4 +142,5 @@ void match_sizing_frame(Display *d, Window w)
         XFillRectangles(d, w, gc, strips, count);
         XFreeGC(d, gc);
     }
+    return client != None;
 }
