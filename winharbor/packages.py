@@ -2,6 +2,7 @@
 
 import base64
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -16,7 +17,7 @@ from pathlib import Path
 from urllib.parse import unquote
 from xml.etree import ElementTree as ET
 
-from . import components
+from . import components, protocols
 from .apps import Applications
 from .common import (
     Problem,
@@ -36,9 +37,12 @@ CLAUDE_MSIX = components.Source(
     334124432, "1c26aae7be4d923febf435c3cac2a4840eb3f76b621c547444b3496b945de6f1")
 MAX_SIZE = 8 * 1024**3
 MAX_ENTRIES = 24000
+MAX_DEPTH = 40
 MANIFEST = "AppxManifest.xml"
 BLOCKS = "AppxBlockMap.xml"
 SIGNATURE = "AppxSignature.p7x"
+FOUNDATION = "{http://schemas.microsoft.com/appx/manifest/foundation/windows10}"
+UAP3 = "{http://schemas.microsoft.com/appx/manifest/uap/windows10/3}"
 BLOCK_NS = "{http://schemas.microsoft.com/appx/2010/blockmap}"
 METADATA = {BLOCKS, SIGNATURE, "[Content_Types].xml", "[Content_Types].old", "AppxMetadata/CodeIntegrity.cat"}
 UNSUPPORTED = ("このパッケージには単独で動く Win32 アプリがありません。"
@@ -55,10 +59,134 @@ class Package:
     executables: tuple[str, ...]
     expanded: int
     services: bool
+    links: tuple[tuple[str, bool], ...] = ()
 
     @property
     def claude(self):
         return self.name == "Claude" and self.executables[0].casefold() == "app/claude.exe"
+
+
+def _full_trust(app):
+    behavior = app.get("{http://schemas.microsoft.com/appx/manifest/uap/windows10/10}RuntimeBehavior")
+    return app.get("EntryPoint") == "Windows.FullTrustApplication" or behavior in ("win32App", "packagedClassicApp")
+
+
+def _protocols(root, executable):
+    """Accept only direct full-trust activations of the selected Win32 EXE."""
+    links = {}
+    applications = root.findall(f"./{FOUNDATION}Applications/{FOUNDATION}Application")
+    selected = [app for app in applications
+                if app.get("Executable", "").replace("\\", "/").casefold() == executable.casefold()]
+    if len(selected) != 1 or not _full_trust(selected[0]):
+        return ()
+    for app in applications:
+        for extension in app.findall(f"./{FOUNDATION}Extensions/{UAP3}Extension"):
+            if extension.get("Category") != "windows.protocol":
+                continue
+            for protocol in extension.findall(UAP3 + "Protocol"):
+                name = protocol.get("Name", "").lower()
+                if not protocols.app_scheme(name):
+                    continue
+                # Never interpret arbitrary activation commands, delegate to
+                # another EXE, or choose between conflicting declarations.
+                args = protocol.get("Parameters")
+                if (name in links or app is not selected[0] or len(extension) != 1
+                        or set(extension.attrib) != {"Category"}
+                        or set(protocol.attrib) != {"Name", "Parameters"}
+                        or args not in ('"%1"', '-- "%1"')):
+                    links[name] = None
+                else:
+                    links[name] = args.startswith("--")
+    return tuple((name, separator) for name, separator in links.items() if separator is not None)
+
+
+def _resource_hash(directory, name, info):
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(name, flags, dir_fd=directory), "rb") as stream:
+        before = file_identity(os.fstat(stream.fileno()))
+        if before != file_identity(info):
+            raise Problem("署名済みアプリのファイルが変更されています。")
+        digest = hashlib.file_digest(stream, "sha256").digest()
+        if file_identity(os.fstat(stream.fileno())) != before:
+            raise Problem("署名済みアプリのファイルが変更されています。")
+        return digest
+
+
+def payload_hash(folder):
+    """Bind return links to the EXE, its libraries and all adjacent resources."""
+    reason = "署名済みアプリのファイルが変更されています。"
+    hashes = {}
+    size = count = 0
+
+    def visit(name, parent=None, relative="", depth=1):
+        nonlocal size, count
+        directory = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY, dir_fd=parent)
+        try:
+            before = file_identity(os.fstat(directory))
+            with os.scandir(directory) as entries:
+                for entry in entries:
+                    count += 1
+                    # Include implicit directories in the bound, even empty ones.
+                    if depth > MAX_DEPTH or count > MAX_ENTRIES * MAX_DEPTH:
+                        raise Problem(reason)
+                    path = relative + entry.name
+                    info = entry.stat(follow_symlinks=False)
+                    if stat.S_ISDIR(info.st_mode):
+                        visit(entry.name, directory, path + "/", depth + 1)
+                        continue
+                    size += info.st_size
+                    if not stat.S_ISREG(info.st_mode) or len(hashes) >= MAX_ENTRIES or size > MAX_SIZE:
+                        raise Problem(reason)
+                    hashes[path] = _resource_hash(directory, entry.name, info)
+            if file_identity(os.fstat(directory)) != before:
+                raise Problem(reason)
+        finally:
+            os.close(directory)
+
+    visit(folder)
+    value = hashlib.sha256()
+    for name, digest in sorted(hashes.items()):
+        value.update(name.encode() + b"\0" + digest)
+    return value.hexdigest()
+
+
+@dataclass(frozen=True)
+class PackageLinks:
+    folder: Path
+    options: dict[str, bool]
+    fingerprint: str
+
+    def verify(self):
+        if payload_hash(self.folder) != self.fingerprint:
+            raise Problem("アプリのファイルが署名済みの内容と異なるため、ログインを中止しました。")
+        return self.fingerprint
+
+
+def installed_links(store, app):
+    """Only a verified import can supply protocol hints. Never read a loose manifest."""
+    base = store.paths.prefix(app["environment"]) / "drive_c" / PACKAGE_FOLDER
+    exe = Path(app["path"])
+    if not exe.is_relative_to(base) or not exe.is_file() or exe.resolve() != exe:
+        return None
+    parts = exe.relative_to(base).parts
+    if len(parts) < 2 or not re.fullmatch("[0-9a-f]{64}", parts[0]):
+        return None
+    with store.transaction() as db:
+        raw = store.preference(db, "msix-links:" + parts[0])
+    if not raw:
+        return None
+    try:
+        metadata = json.loads(raw)
+        if metadata["exe"] != "/".join(parts[1:]):
+            return None
+        links = metadata["links"]
+        if (not isinstance(links, dict) or not links
+                or not all(protocols.app_scheme(key) and type(value) is bool for key, value in links.items())
+                or not re.fullmatch("[0-9a-f]{64}", metadata["hash"])):
+            raise ValueError
+        return PackageLinks(base / parts[0], links, metadata["hash"])
+    except (KeyError, TypeError, ValueError) as exc:
+        raise Problem("アプリのリンク情報を確認できません。元のパッケージを再度追加してください。") from exc
 
 
 def _member(name):
@@ -68,7 +196,7 @@ def _member(name):
             or any(c in name for c in '<>:"\\|?*')):
         raise Problem("パッケージ内のファイル名に使用できない文字があります。")
     parts = name.split("/")
-    if len(parts) > 40 or any(not p or p.endswith((".", " ")) or
+    if len(parts) > MAX_DEPTH or any(not p or p.endswith((".", " ")) or
                               re.fullmatch(r"(?i)(con|aux|prn|nul|com\d|lpt\d)(\..*)?", p) for p in parts):
         raise Problem("パッケージ内のファイルパスが不正です。")
     return name
@@ -148,7 +276,7 @@ def _describe(path, identity, archive, index):
     if "AppxMetadata/AppxBundleManifest.xml" in index:
         raise Problem("複数パッケージのバンドルは未対応です。単体の x64 / x86 MSIX または EXE を選んでください。")
     root = _xml(archive, index, MANIFEST, 1024**2)
-    if root.tag != "{http://schemas.microsoft.com/appx/manifest/foundation/windows10}Package":
+    if root.tag != FOUNDATION + "Package":
         raise Problem(UNSUPPORTED)
     identity_node = root.find("./{*}Identity")
     if identity_node is None:
@@ -163,8 +291,7 @@ def _describe(path, identity, archive, index):
     files = {k.casefold(): k for k in index}
     choices = []
     for app in root.findall("./{*}Applications/{*}Application"):
-        behavior = app.get("{http://schemas.microsoft.com/appx/manifest/uap/windows10/10}RuntimeBehavior")
-        if app.get("EntryPoint") != "Windows.FullTrustApplication" and behavior not in ("win32App", "packagedClassicApp"):
+        if not _full_trust(app):
             continue
         exe = _member(app.get("Executable", "").replace("\\", "/")).casefold()
         if exe.endswith(".exe") and exe in files and files[exe] not in choices:
@@ -176,7 +303,7 @@ def _describe(path, identity, archive, index):
     services = any(el.get("Name") in ("localSystemServices", "packagedServices")
                    for el in root.findall("./{*}Capabilities/{*}Capability"))
     return Package(str(path), identity, name, version, arch, tuple(choices),
-                   sum(i.file_size for i in index.values()), services)
+                   sum(i.file_size for i in index.values()), services, _protocols(root, choices[0]))
 
 
 @contextmanager
@@ -381,8 +508,15 @@ def import_package(store, package, *, environment=None, progress=lambda message:
             if result["phase"] != "done":
                 raise Problem(result["error"] or "環境の初期化に失敗しました。")
         progress("アプリを登録中…")
-        args = ["--disable-gpu"] if package.claude else []
+        # This is package metadata, not a login grant. Another import of the
+        # same archive can reuse it only after validating the complete tree.
+        fingerprint = payload_hash(stage) if package.links else None
+        args = ["--disable-gpu"] if package.claude and sha == CLAUDE_MSIX.sha256 else []
         app, added = _publish(store, env, stage, relative, sha, package.name, args)
+        if fingerprint:
+            hints = {"exe": relative, "links": dict(package.links), "hash": fingerprint}
+            with store.transaction(write=True) as db:
+                store.set_preference(db, "msix-links:" + sha, json.dumps(hints))
     return {**app, "publisher": signer, "sha256": sha, "version": package.version, "added": added}
 
 

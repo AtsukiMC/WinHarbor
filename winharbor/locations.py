@@ -56,7 +56,7 @@ def _maps(link, dest):
         return False
 
 
-def _routes(prefix, pins):
+def routes(prefix, pins=()):
     """Use chosen folders first, then C: profile links and H: before falling back to Z:."""
     yield from pins
     devices = prefix / "dosdevices"
@@ -167,7 +167,7 @@ def linux_path(prefix, value, pins=()):
 
 
 def _resolve_address(prefix, drive, parts, pins):
-    path = next((base for base, route in _routes(prefix, pins) if route == drive), None)
+    path = next((base for base, route in routes(prefix, pins) if route == drive), None)
     if path is None:
         raise _MissingPath("この場所で使えるドライブのパスを入力してください。")
     try:
@@ -184,7 +184,7 @@ def _resolve_address(prefix, drive, parts, pins):
 def windows_path(prefix, path, pins=()):
     local = _local(path)
     invalid_name = False
-    for base, letter in _routes(prefix, pins):
+    for base, letter in routes(prefix, pins):
         if not local.is_relative_to(base):
             continue
         parts = local.relative_to(base).parts

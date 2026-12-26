@@ -4,20 +4,17 @@ The URI is opaque. Never parse authorization parameters, put it in a catalog
 or log, retry it, or dispatch it to a second recipient after an error.
 """
 
-import hashlib
-import os
 import re
-import stat
 import subprocess
-import sys
 from pathlib import Path
 
-from . import desktop, packages, protocols
+from . import browser, desktop, packages, protocols
 from .apps import Applications
 from .common import Problem, inspect_file, unprivileged
 from .environments import Environments
 from .graphics import launch_session
 from .jobs import Jobs
+from .packages import payload_hash as _payload_hash
 from .store import Store
 
 # The MSIX digest identifies the download. Also validate what will actually
@@ -39,22 +36,6 @@ def is_login(uri):
     if not re.fullmatch(r"/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*", link.path) or not link.query:
         raise Problem(INVALID)
     return True
-
-
-def _payload_hash(folder):
-    value = hashlib.sha256()
-    files = {}
-    for path in folder.rglob("*"):
-        mode = path.lstat().st_mode
-        if stat.S_ISDIR(mode):
-            continue
-        if not stat.S_ISREG(mode):
-            raise Problem("Claude のファイルが変更されています。")
-        files[path.relative_to(folder).as_posix()] = path
-    for name, path in sorted(files.items()):
-        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as stream:
-            value.update(name.encode() + b"\0" + hashlib.file_digest(stream, "sha256").digest())
-    return value.hexdigest()
 
 
 def verify_payload(store, env_id):
@@ -115,13 +96,7 @@ def _windows(store, job, uri, settings):
         # The MSIX windows.protocol entry specifies -- "%1". Launching a
         # short-lived second instance notifies Electron's existing main window.
         child = launch.start(exe, ["--disable-gpu", "--", uri], None, subprocess.DEVNULL)
-    try:
-        code = child.wait(timeout=20)
-    except subprocess.TimeoutExpired:
-        # Do not kill a user's application or replay a possibly consumed link.
-        raise Problem(FAILED) from None
-    if code:
-        raise Problem(FAILED)
+    browser.wait_for_receiver(child, FAILED)
 
 
 def _previous(handler, uri):
@@ -147,11 +122,10 @@ def dispatch(store, uri):
             raise Problem(CLOSED)
         _windows(store, job, uri, settings)
         if settings.get("automatic"):
-            desktop.confirm_handoff(store, "claude", job)
+            browser.confirm_handoff(store, "claude", job)
     else:
         if settings.get("automatic"):
-            from .browser import recover
-            recover(store, "claude")
+            browser.recover(store, "claude")
             if login:
                 raise Problem(CLOSED)
         _previous(settings["previous"], uri)
@@ -178,15 +152,4 @@ def receive(args):
         return 0
     except Problem as exc:
         message = str(exc)
-    return report_failure(message)
-
-
-def report_failure(message):
-    print(f"WinHarbor: {message}", file=sys.stderr)
-    if os.environ.get("DBUS_SESSION_BUS_ADDRESS") and os.access("/usr/bin/notify-send", os.X_OK):
-        try:
-            subprocess.run(["/usr/bin/notify-send", "WinHarbor", message], timeout=4, check=False,
-                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        except (OSError, subprocess.TimeoutExpired):
-            pass  # A desktop notification is optional. The handler still reports failure.
-    return 1
+    return browser.report_failure(message)

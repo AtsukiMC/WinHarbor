@@ -10,6 +10,7 @@ import stat
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from . import locations
 from .common import Problem
 from .registry import registry_string
 
@@ -26,8 +27,9 @@ RESERVED = {
     "webcals", "wine", "ws", "wss",
 }
 SECTION = re.compile(
-    r"^\[Software\\\\(?:Wow6432Node\\\\)?Classes\\\\([a-z][a-z0-9+.-]{1,62})"
-    r"(\\\\shell\\\\open\\\\command)?\](?:\s+\d+)?$", re.IGNORECASE | re.ASCII)
+    r"^\[Software\\\\(?P<view>(?:Wow6432Node\\\\)?Classes|Classes\\\\Wow6432Node)"
+    r"\\\\(?P<scheme>[a-z][a-z0-9+.-]{1,62})(?P<command>\\\\shell\\\\open\\\\command)?"
+    r"\](?:\s+\d+)?$", re.IGNORECASE | re.ASCII)
 COMMAND = re.compile(r'"([^"]+\.exe)"\s+(?:(--)\s+)?"%1"', re.IGNORECASE)
 CALLBACK = re.compile(
     r"(?:^|[/._-])(?:auth(?:enticate|entication)?|login|sign-?in|oauth2?|callback|redirect)"
@@ -80,40 +82,60 @@ def _registrations(path):
         if not stat.S_ISREG(info.st_mode) or info.st_size > 32 * 1024**2:
             raise Problem("アプリのリンク設定を安全に読み取れません。")
         sections = {}
-        active = None
+        entry = None
         for line in stream:
             if line.startswith(b"["):
-                active = SECTION.fullmatch(line.decode("ascii", "replace").rstrip())
+                entry = None
+                section = SECTION.fullmatch(line.decode("ascii", "replace").rstrip())
+                if not section or not app_scheme(scheme := section["scheme"].lower()):
+                    continue
+                view = section["view"].lower()
+                entry = sections.setdefault(scheme, {"view": view})
+                # Never combine a protocol marker and command from different
+                # registry views, or guess which target Wine would prefer.
+                if entry and entry["view"] != view:
+                    sections[scheme] = entry = None
+                command_section = section["command"]
                 continue
-            if not active:
+            if not entry:
                 continue
-            scheme = active[1].lower()
-            if not app_scheme(scheme):
-                continue
-            entry = sections.setdefault(scheme, {})
-            if not active[2] and line.strip().lower() == b'"url protocol"=""':
-                entry["protocol"] = True
-            if active[2] and line.startswith(b'@="'):
+            if not command_section and line.strip().lower().startswith(b'"url protocol"='):
+                entry["protocol"] = "protocol" not in entry and line.strip().lower() == b'"url protocol"=""'
+            if command_section and line.startswith(b'@='):
                 value = line.rstrip().decode("utf-8", "replace")
-                command = COMMAND.fullmatch(registry_string(value[3:-1])) if value.endswith('"') else None
+                command = (COMMAND.fullmatch(registry_string(value[3:-1]))
+                           if value.startswith('@="') and value.endswith('"') else None)
                 entry["command"] = command if "command" not in entry else None
     return sections
 
 
-def discover(prefix, executable):
+def discover(prefix, executable, pins=()):
     """Map a scheme to whether the registered pattern uses a '--' separator."""
     prefix, exe = Path(prefix), Path(executable)
     if exe.suffix.lower() != ".exe" or not exe.is_file() or exe.resolve() != exe:
         return {}
     targets = set()
-    if exe.is_relative_to(prefix / "drive_c"):
-        targets.add("C:\\" + str(exe.relative_to(prefix / "drive_c")).replace("/", "\\"))
-    if (prefix / "dosdevices/z:").resolve() == Path("/"):
-        targets.add("Z:" + str(exe).replace("/", "\\"))
+    for base, route in locations.routes(prefix, pins):
+        if exe.is_relative_to(base):
+            parts = exe.relative_to(base).parts
+            if all(locations.valid_component(part) for part in parts):
+                targets.add(locations.windows_case_key(route + "\\".join(parts)))
     if not targets:
         return {}
     # A user key shadows the machine registration, even if it is incomplete.
     entries = _registrations(prefix / "system.reg")
     entries.update(_registrations(prefix / "user.reg"))
-    return {name: bool(command[2]) for name, entry in entries.items()
-            if entry.get("protocol") and (command := entry.get("command")) and command[1] in targets}
+    matches = {}
+    for name, entry in entries.items():
+        if not entry or not entry.get("protocol") or not (command := entry.get("command")):
+            continue
+        if locations.windows_case_key(command[1]) not in targets:
+            continue
+        # A case-insensitive comparison alone can select a different file on
+        # Linux. Check the exact receiver again, including current drive links.
+        try:
+            if locations.linux_path(prefix, command[1], pins) == exe:
+                matches[name] = bool(command[2])
+        except Problem:
+            continue  # The path is ambiguous or no longer available.
+    return matches

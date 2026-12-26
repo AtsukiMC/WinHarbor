@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from support import ARCHIVE, Case, pe
 
-from winharbor import browser, desktop, protocols
+from winharbor import browser, desktop, drives, locations, protocols
 from winharbor.common import Problem, inspect_file
 
 SCHEME = "example-chat"
@@ -185,6 +185,35 @@ class Browser(Case):
         with self.assertRaisesRegex(Problem, "環境の構造が不正"):
             browser.candidates(self.store, self.app)
         self.assertEqual(self.config.read_bytes(), self.original)
+
+    def test_protocols_use_live_drive_mappings_and_the_exact_registered_file(self):
+        app = self.apps.add(self.info, self.env["id"])
+        folders = locations.Folders(self.envs)
+        pin = folders.pin(self.env["id"], drives.selection(self.store, self.folder))
+        folders.home_drive(self.env["id"], connect=True)
+        home_path = "H:\\" + self.exe.relative_to(self.home).as_posix().replace("/", "\\")
+        self.registry.write_text(
+            registration("portable-notes", exe=pin["windows"] + "アプリ TEST.exe")
+            + registration("other-login", exe=home_path, tail='"%1"'))
+        self.assertEqual({"portable-notes": True, "other-login": False}, browser.candidates(self.store, app))
+        # An equally plausible, case-distinct target cannot inherit consent.
+        pe(self.folder / "アプリ test.EXE")
+        self.assertEqual({"other-login": False}, browser.candidates(self.store, app))
+        folders.home_drive(self.env["id"], connect=False)
+        self.assertEqual({}, browser.candidates(self.store, app))
+        self.assertEqual(self.original, self.config.read_bytes())
+
+    def test_registry_views_cannot_supply_each_others_missing_fields(self):
+        for view in (r"Classes\\Wow6432Node", r"Wow6432Node\\Classes"):
+            with self.subTest(view=view):
+                data = registration("another-app", exe=r"c:\PROGRAM FILES\Sample\chat.exe")
+                self.registry.write_text(data.replace("Classes", view))
+                self.assertEqual({"another-app": True}, browser.candidates(self.store, self.app))
+                self.registry.write_text(data.replace("Classes", view, 1))
+                self.assertEqual({}, browser.candidates(self.store, self.app))
+        (self.prefix / "system.reg").write_text(registration())
+        self.registry.write_text(registration().partition('"URL Protocol"')[0])
+        self.assertEqual({}, browser.candidates(self.store, self.app))
 
     def test_no_handoff_after_change_or_wrong_scheme(self):
         self.cli("links", "enable", self.app["id"], SCHEME)

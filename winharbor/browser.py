@@ -4,8 +4,9 @@ import logging
 import os
 import sqlite3
 import subprocess
+import sys
 
-from . import claude_links, desktop, packages, protocols
+from . import desktop, drives, packages, protocols
 from .common import Problem, digest, inspect_file, unprivileged
 from .environments import Environments
 from .graphics import launch_session
@@ -17,14 +18,23 @@ CLOSED = "対象の Windows アプリを開いたまま、ログインをやり�
 FAILED = "リンクを渡せませんでした。対象のアプリからもう一度お試しください。"
 
 
-def candidates(store, app):
-    """Read registration metadata only. Discovery never enables a link."""
+def _targets(store, app):
+    """Keep verified package hints separate from mutable registry entries."""
     if packages.is_claude(store, app):
-        return {"claude": True}
+        return {"claude": True}, None
     env = store.get("environments", app["environment"])
     if env["phase"] != "ready" or not (prefix := Environments(store).prefix(env)):
-        return {}
-    return protocols.discover(prefix, app["path"])
+        return {}, None
+    options = protocols.discover(prefix, app["path"], drives.routes(store, prefix))
+    package = packages.installed_links(store, app)
+    if package:
+        options.update(package.options)
+    return options, package
+
+
+def candidates(store, app):
+    """Read registration metadata only. Discovery never enables a link."""
+    return _targets(store, app)[0]
 
 
 def suggestions(store, app):
@@ -44,17 +54,20 @@ def decline(store, app):
 
 
 def _binding(store, app, scheme):
-    options = candidates(store, app)
+    options, package = _targets(store, app)
     if scheme not in options:
         raise Problem("このアプリに対応するログイン用リンクの登録が見つかりません。")
     if scheme == "claude":
+        from . import claude_links
         claude_links.verify_payload(store, app["environment"])
         fingerprint = claude_links.PAYLOAD_HASH
     else:
         exe = inspect_file(app["path"])
         if exe.path != app["path"] or exe.kind != "exe" or exe.wine_builtin:
             raise Problem(CHANGED)
-        fingerprint = digest(exe)
+        fingerprint = package.verify() if package else digest(exe)
+        if package and inspect_file(app["path"]) != exe:
+            raise Problem(CHANGED)
     return {"app": app["id"], "environment": app["environment"],
             "sha256": fingerprint, "separator": options[scheme]}
 
@@ -149,11 +162,26 @@ def _deliver(store, scheme, rule, job, uri):
         # a shell, or create a second job that could retain a login grant.
         argv = ["--", uri] if rule["separator"] else [uri]
         child = launch.start(info, argv, app["cwd"] or None, subprocess.DEVNULL)
+    wait_for_receiver(child, FAILED)
+
+
+def wait_for_receiver(child, failure):
+    """A timed-out helper may have received the URI. Never kill it or retry."""
     try:
         if child.wait(timeout=20):
-            raise Problem(FAILED)
+            raise Problem(failure)
     except subprocess.TimeoutExpired:
-        raise Problem(FAILED) from None
+        raise Problem(failure) from None
+
+
+def confirm_handoff(store, scheme, job):
+    if desktop.confirm_handoff(store, scheme, job) and os.environ.get("DISPLAY"):
+        # Some clients consume the link without restoring their minimized
+        # window. Only activate the exact receiver. Never resend the URI.
+        try:
+            Jobs(store).present(job["id"])
+        except (Problem, OSError, sqlite3.Error, ValueError):
+            logging.getLogger(__name__).debug("リンクの受け取り後にアプリを表示できませんでした。")
 
 
 def dispatch(store, scheme, uri):
@@ -171,13 +199,7 @@ def dispatch(store, scheme, uri):
             recover(store, scheme)
             raise Problem(CLOSED)
         _deliver(store, scheme, rule, job, uri)
-        if desktop.confirm_handoff(store, scheme, job) and os.environ.get("DISPLAY"):
-            # Some clients consume the link without restoring their minimized
-            # window. Only activate the exact receiver. Never resend the URI.
-            try:
-                Jobs(store).present(job["id"])
-            except (Problem, OSError, sqlite3.Error, ValueError):
-                logging.getLogger(__name__).debug("リンクの受け取り後にアプリを表示できませんでした。")
+        confirm_handoff(store, scheme, job)
         return
     recover(store, scheme)
     if not state["previous"]:
@@ -204,4 +226,15 @@ def receive(args):
         _receive(args)
         return 0
     except Problem as exc:
-        return claude_links.report_failure(str(exc))
+        return report_failure(str(exc))
+
+
+def report_failure(message):
+    print(f"WinHarbor: {message}", file=sys.stderr)
+    if os.environ.get("DBUS_SESSION_BUS_ADDRESS") and os.access("/usr/bin/notify-send", os.X_OK):
+        try:
+            subprocess.run(["/usr/bin/notify-send", "WinHarbor", message], timeout=4, check=False,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except (OSError, subprocess.TimeoutExpired):
+            pass  # A desktop notification is optional. The handler still reports failure.
+    return 1
