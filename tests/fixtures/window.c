@@ -19,6 +19,11 @@ static LRESULT CALLBACK handler(HWND window, UINT message, WPARAM wparam, LPARAM
     case WM_CLOSE:
         mark(L"requested");
         if (busy) return 0;
+        if (!wcscmp(name, L"tray")) {
+            ShowWindow(window, SW_HIDE);
+            mark(L"hidden");
+            return 0;
+        }
         break;
     case WM_DESTROY:
         mark(L"closed");

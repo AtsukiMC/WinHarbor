@@ -141,6 +141,7 @@ class FileInfo:
     arch: str
     identity: tuple
     wine_builtin: bool = False
+    gui: bool = False
 
     @property
     def title(self):
@@ -152,26 +153,32 @@ class FileInfo:
         return {"x86": "32 bit", "x64": "64 bit", "msi": "MSI"}[self.arch]
 
 
-def pe_arch(f, header, length):
+def _pe_header(f, header, length):
     if len(header) < 64 or not header.startswith(b"MZ"):
         raise Problem(tr("Windows 実行ファイルの MZ ヘッダーがありません。"))
     offset, = struct.unpack_from("<I", header, 60)
     if offset < 64 or offset + 26 > length:
         raise Problem(tr("PE ヘッダーの位置が不正です。"))
     f.seek(offset)
-    pe = f.read(26)
-    if len(pe) != 26 or pe[:4] != b"PE\0\0":
+    # Subsystem is at byte 68 in both PE32 and PE32+ optional headers.
+    pe = f.read(24 + 70)
+    if len(pe) != 24 + 70 or pe[:4] != b"PE\0\0":
         raise Problem(tr("Win32 / Win64 の PE ファイルではありません。"))
     machine, count, _, _, _, size, flags, magic = struct.unpack_from("<HHIIIHHH", pe, 4)
     if not flags & 2 or flags & 0x2000:
         raise Problem(tr("DLL や実行属性のない PE は直接起動できません。"))
     if not 1 <= count <= 96 or size < 96 or offset + 24 + size + count * 40 > length:
         raise Problem(tr("PE のセクション情報が不正です。"))
+    subsystem, = struct.unpack_from("<H", pe, 24 + 68)
     if (machine, magic) == (0x14C, 0x10B):
-        return "x86"
+        return "x86", subsystem
     if (machine, magic) == (0x8664, 0x20B):
-        return "x64"
+        return "x64", subsystem
     raise Problem(tr("この CPU 形式には対応していません（PE Machine 0x{0:04x}）。", machine))
+
+
+def pe_arch(f, header, length):
+    return _pe_header(f, header, length)[0]
 
 
 def _msi(f, header, length):
@@ -210,12 +217,14 @@ def inspect_file(filename):
         info = os.fstat(f.fileno())
         if not stat.S_ISREG(info.st_mode):
             raise Problem(tr("通常ファイルを選択してください。"))
-        parser = pe_arch if suffix == ".exe" else _msi
         header = f.read(512)
-        arch = parser(f, header, info.st_size)
+        if suffix == ".exe":
+            arch, subsystem = _pe_header(f, header, info.st_size)
+        else:
+            arch, subsystem = _msi(f, header, info.st_size), None
     # A presentation hint only. Never use the DOS stub to establish trust.
     builtin = suffix == ".exe" and header.startswith((b"Wine builtin DLL\0", b"Wine placeholder DLL\0"), 64)
-    return FileInfo(str(path), suffix[1:], arch, file_identity(info), builtin)
+    return FileInfo(str(path), suffix[1:], arch, file_identity(info), builtin, gui=subsystem == 2)
 
 
 def digest(info):

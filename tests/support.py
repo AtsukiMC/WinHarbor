@@ -19,13 +19,14 @@ PROJECT = Path(__file__).resolve().parents[1]
 ARCHIVE = PROJECT / "dist/winharbor"
 
 
-def pe(path, *, x64=True, dll=False):
+def pe(path, *, x64=True, dll=False, gui=False):
     data = bytearray(1024)
     data[:2] = b"MZ"
     struct.pack_into("<I", data, 60, 80)
     data[80:84] = b"PE\0\0"
     struct.pack_into("<HHIIIHHH", data, 84, 0x8664 if x64 else 0x14C, 1, 0, 0, 0,
                      240 if x64 else 224, 0x2002 if dll else 2, 0x20B if x64 else 0x10B)
+    struct.pack_into("<H", data, 80 + 24 + 68, 2 if gui else 3)
     path.write_bytes(data)
     return path
 

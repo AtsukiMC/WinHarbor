@@ -88,7 +88,7 @@ class Installers:
                                  "セットアップで署名エラーが出た場合も試せます。")))
             for app in existing:
                 options.append(action(tr("登録済みの Windows 版を開く"), f'{app["name"]}  ·  {app["env_name"]}',
-                                      lambda item=app: move(lambda: self.open_claude(item))))
+                                      lambda item=app: move(lambda: self.dialogs.open_file(inspect_file(item["path"])))))
             for env in local:
                 options.append(action(tr("Windows 版を一覧に戻して開く"), env["name"],
                                       lambda key=env["id"]: self.restore_claude(form, key)))
@@ -282,13 +282,6 @@ class Installers:
 
         task(self.app, form, tr("ファイルを確認中…"), lambda _: discord.plan(self.store, info), confirm)
 
-    def open_claude(self, app):
-        state = desktop.claude_links(self.store)
-        if state["automatic"] and state["enabled"] and state["app"] == app["id"]:
-            self.dialogs.run_app(app)
-        else:
-            self.dialogs.open_file(inspect_file(app["path"]))
-
     def restore_claude(self, form, env):
         from .claude_links import restore
 
@@ -412,9 +405,7 @@ class Installers:
         form.append(text(tr("{0} を{1}", result['name'], summary) if result["added"] else summary, "title-2"),
                     text(tr("署名と内容を確認しました  ·  {0}", result['version'])))
         app = self.store.get("apps", result["id"])
-        if packages.is_claude(self.store, app):
-            links = button(tr("ログイン設定"), lambda: form.invoke(lambda: self.app.preferences.claude(form, app)))
-            form.append(listing(row(tr("Claude のログイン"), tr("ブラウザーから Windows 版に戻る"), controls=(links,))))
+        self.app.preferences.add_link_options(form, app)
         form.append(text(WARNING, "dim-label"),
                     details(text(tr("署名者"), "heading"), text(result["publisher"], selectable=True),
                             text("SHA-256", "heading"), text(result["sha256"], selectable=True),
@@ -454,8 +445,8 @@ class Installers:
             self._choose_program(form, env, game=game, pending=pending)
 
         def search(_):
-            found = self.app.apps.recent_programs(env, job["started"])
             warnings = []
+            found = self.app.apps.recent_programs(env, job["started"], warnings=warnings)
             hints = file_support.hints(self.store, [info.path for info in found], warnings)
             programs = [Program(info, discovered_name(info), env["id"], env["name"]) for info in found]
             if pending:

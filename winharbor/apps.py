@@ -7,7 +7,7 @@ import stat
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import documents, file_support, line_setup, registry, start_menu
+from . import documents, file_support, registry, start_menu
 from .common import (
     FileInfo,
     Problem,
@@ -60,10 +60,12 @@ def discovered_name(info):
     if not info.wine_builtin:
         if file_support.setup_product(info.path):
             return file_support.display_name(info)
-        if Path(info.path).match(str(line_setup.LAUNCHER)):
-            return "LINE"
-        if Path(info.path).match("Discord/phoenix-*/Discord.exe"):
-            return "Discord Phoenix"
+        local = start_menu.local_title(info.path)
+        if local and local != info.title:
+            try:
+                return label(local)
+            except Problem:
+                pass
         title = description(info.path)
         if title and not title.lower().endswith(".exe"):
             try:
@@ -126,7 +128,8 @@ class Applications:
 
     def list(self):
         return self.store.query(
-            "SELECT a.*,e.name AS env_name,EXISTS(SELECT 1 FROM game_mode WHERE app=a.id) AS game "
+            "SELECT a.*,e.name AS env_name,EXISTS(SELECT 1 FROM game_mode WHERE app=a.id) AS game, "
+            "EXISTS(SELECT 1 FROM app_controls WHERE app=a.id) AS app_controls "
             "FROM apps a JOIN environments e ON a.environment=e.id "
             "WHERE e.archived=0 ORDER BY a.rowid")
 
@@ -172,7 +175,8 @@ class Applications:
             return self._resolve(db, info, requested)
 
     def add(self, info, environment=None, *, name=None, cwd="", args=(), share=False,
-            fresh=False, reuse=False, trusted="", game=False, menu=False, file_types=None, multiple=None):
+            fresh=False, reuse=False, trusted="", game=False, menu=False, file_types=None, multiple=None,
+            app_controls=False):
         name = label(file_support.display_name(info) if name is None else name)
         cwd = working_directory(cwd)
         args = json.dumps(arguments(args), ensure_ascii=False)
@@ -209,6 +213,7 @@ class Applications:
             db.execute("INSERT INTO apps VALUES (?,?,?,?,?,?,?,?,?)",
                        (key, name, info.path, env["id"], info.arch, cwd, args, folder, trusted))
             self._game(db, key, info, env, game)
+            self._controls(db, key, info, app_controls)
             db.execute("DELETE FROM preferences WHERE key=?", (_hidden_key(env["id"], info.path),))
             record = self.store.get("apps", key, db=db)
             if menu or file_types:
@@ -223,6 +228,15 @@ class Applications:
             db.execute("INSERT INTO game_mode(app) VALUES (?) ON CONFLICT DO NOTHING", (key,))
         else:
             db.execute("DELETE FROM game_mode WHERE app=?", (key,))
+
+    @staticmethod
+    def _controls(db, key, info, enabled):
+        if enabled:
+            if info.kind != "exe" or installer_file(info.path):
+                raise Problem("タイトルバーの設定はアプリ本体の EXE を選んでください。")
+            db.execute("INSERT INTO app_controls(app) VALUES (?) ON CONFLICT DO NOTHING", (key,))
+        else:
+            db.execute("DELETE FROM app_controls WHERE app=?", (key,))
 
     def confirm(self, record, info, *, game, fingerprint, selection=None):
         """Apply a file-manager confirmation only to the exact settings the user saw."""
@@ -251,7 +265,8 @@ class Applications:
             raise Problem("このフォルダーは既に別の環境で共有されています。")
 
     def edit(self, key, *, name=None, environment=None, cwd=None, args=None, share=None,
-             path=None, trust=None, game=None, menu=None, documents=None, multiple=None, relocation=None):
+             path=None, trust=None, game=None, menu=None, documents=None, multiple=None, relocation=None,
+             app_controls=None):
         before = self.store.get("apps", key)
         info = inspect_file(path or before["path"])
         name = label(name if name is not None else before["name"])
@@ -273,8 +288,10 @@ class Applications:
                        "trusted=? WHERE id=?", (name, info.path, env["id"], info.arch, cwd, args,
                                               folder, fingerprint, before["id"]))
             self._game(db, before["id"], info, env, before["game"] if game is None else game)
+            moved = before["path"] != info.path or before["environment"] != env["id"]
+            if moved or app_controls is not None:
+                self._controls(db, before["id"], info, app_controls)
             app = self.store.get("apps", before["id"], db=db)
-            moved = any(before[k] != app[k] for k in ("path", "environment"))
             if moved:
                 db.execute("DELETE FROM preferences WHERE key=?", ("skip-links:" + app["id"],))
             if moved or menu is not None or documents is not None or multiple is not None or before["name"] != app["name"]:
@@ -377,31 +394,29 @@ class Applications:
             warn("\n".join(warnings))
         return [item.details() for item in items]
 
-    def recent_programs(self, env, started):
+    def recent_programs(self, env, started, *, warnings=None):
         """Offer likely additions. A timestamp alone cannot prove which process installed a file."""
         # Installers frequently preserve mtime from their archive. The inode's
         # change time reflects the local write, even for files dated years ago.
         since = int(started * 1_000_000_000)
         registered = {row["path"] for row in self.store.query("SELECT path FROM apps")}
-        found = [info for info in self._candidates(env, registered)
+        found = [info for info in self._candidates(env, registered, warnings=warnings)
                  if not info.wine_builtin and info.identity[-1] >= since
                  and not start_menu.auxiliary(Path(info.path).stem) and not installer_file(info.path)]
-        # Keep the original Start Menu order within a tier. A setup may also
-        # unpack command-line helpers such as ctags alongside its main editor.
-        return sorted(found, key=lambda item: not file_support.suggested(item.path))
+        # Preserve menu/registry order. The caller ranks matches by the
+        # installer name or declared file types, including unlisted apps.
+        return found
 
     def _candidates(self, env, registered, *, menu_only=False, warnings=None):
         """Return candidates only. Never execute registry commands or follow user links."""
         if env["phase"] != "ready" or not (path := Environments(self.store).prefix(env)):
             raise Problem("先にこの実行環境を初期化してください。")
         root = path / "drive_c"
-        from .discord import discover_clients
         seen = set(registered)
 
         def entries():
-            yield line_setup.launcher(path)
             # A damaged menu must not prevent a manual scan of Program Files.
-            for source in (discover_clients, start_menu.programs, registry.programs):
+            for source in (start_menu.programs, registry.programs, start_menu.local_programs):
                 try:
                     yield from source(path)
                 except (Problem, OSError) as exc:

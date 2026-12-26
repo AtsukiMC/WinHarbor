@@ -7,7 +7,6 @@ from pathlib import Path
 from . import (
     components,
     diagnostics,
-    discord,
     documents,
     file_support,
     games,
@@ -219,7 +218,7 @@ class Dialogs:
         for active in self.jobs.list(active=True, environment=job["environment"]):
             if active["path"] != info.path or active["phase"] in ("draining", "app_stopped"):
                 continue
-            if active["phase"] == "running" and diagnostics.resolve_program(info.path):
+            if active["phase"] == "running" and self._should_wait(active):
                 self._offer_wait(form, active, lambda: self._review_again(form, job, review, game, pending))
                 return
             raise Problem(tr("このアプリはすでに起動しています。終了してから開き直してください。"))
@@ -238,7 +237,9 @@ class Dialogs:
         item.check()
         if pending:
             pending.checked_paths()
-            if not item.supports(pending):
+            # Unknown file types are never suggested automatically. An explicit
+            # drop can still proceed to the ordinary confirmation screen.
+            if item.product.types and not item.supports(pending):
                 raise Problem(tr("このファイルの種類には別のアプリを選んでください。"))
         if item.member:
             from .portable_view import PortablePrompt
@@ -427,6 +428,9 @@ class Dialogs:
         menu = toggle(tr("Linux のアプリメニューに表示"), bool(current),
                       tr("起動前に確認するかどうかは「詳細設定」で変更できます。"))
         installer = self.app.is_installer(app)
+        controls = toggle(tr("アプリ独自のタイトルバーを優先（X11）"), bool(app.get("app_controls")),
+                          tr("タイトルバーが二重に表示される場合に使います。オフにしてアプリを開き直すと、自動判定に戻ります。"))
+        controls.set_visible(not installer and app["arch"] != "msi")
         settings = document_settings(self.store, app["id"]) if current else ("none", False)
         if current is not None:
             main.append(menu)
@@ -448,7 +452,7 @@ class Dialogs:
                                "document-open-symbolic"))
         form.append(button(tr("ファイルの場所を開く"), lambda: form.invoke(
             lambda: self.app.folders.reveal_program(inspect_file(app["path"]))), "folder-open-symbolic"))
-        form.append(details(listing(path, env, cwd), listing(share, trust, game), args.widget))
+        form.append(details(listing(path, env, cwd), listing(share, trust, game, controls), args.widget))
         remove = button(tr("アプリ登録を解除"), lambda: alert(
             form, tr("アプリの登録を解除しますか？"), tr("ファイルや実行環境は残ります。"), confirm=tr("登録解除"),
             action=self.app.guard(lambda: self._remove_app(form, app))))
@@ -459,6 +463,8 @@ class Dialogs:
             values = {"name": name.get_text(), "path": path.get_text(), "environment": selected(),
                       "cwd": cwd.get_text(), "args": argv, "share": share.get_active(), "trust": trust.get_active(),
                       "game": game.get_visible() and game.get_active()}
+            if (path.get_text(), selected()) == (app["path"], app["environment"]) and controls.get_visible():
+                values["app_controls"] = controls.get_active()
             if current is not None and current != menu.get_active():
                 values["menu"] = menu.get_active()
             if (current is not None and not installer and menu.get_active()
@@ -739,8 +745,14 @@ class Dialogs:
 
         self._select_job(jobs, tr("表示するアプリを選択"), lambda _: tr("表示"), present)
 
+    def _should_wait(self, job):
+        # A hidden window is not proof of exit. In particular, relaunching
+        # cannot succeed while a process holds an exclusive prefix lease.
+        return (job["id"] in self.app.closing_jobs or job["id"] in self.close_requests
+                or self.jobs.exclusive(job["environment"]))
+
     def _offer_wait(self, parent, job, reopen):
-        """A hidden Resolve process can still be flushing the project to disk."""
+        """A closing application can still be flushing its files to disk."""
         form = Form(self.app, parent, tr("アプリの終了を待つ"), width=460, height=270)
         form.append(text(tr("「{0}」の処理が続いています。終了を最大75秒待ってから、もう一度開けます。", job["title"])))
 
@@ -780,8 +792,8 @@ class Dialogs:
         if job["path"] != app["path"] or job["environment"] != app["environment"]:
             raise Problem(tr("起動時の登録内容と異なります。通知領域も確認してください。"))
 
-        if diagnostics.resolve_program(job["path"]):
-            info = inspect_file(job["path"])
+        info = inspect_file(job["path"])
+        if self._should_wait(job):
             self._offer_wait(self.app.window, job, lambda: self.run_app(app, expected=info))
             return
 
@@ -790,13 +802,10 @@ class Dialogs:
                 self.app.notify(tr("アプリはすでに終了しています。"))
                 return
             self.close_requests.discard(job["id"])
-            self.run_app(app)
+            self.run_app(app, expected=info)
 
-        message = (tr("通知領域に残っていることがあります。もう一度開くと、"
-                   "アプリによっては新しいウィンドウが開きます。"))
-        if packages.is_claude(self.store, app):
-            message = (tr("通知領域に残っている場合は、もう一度開くと画面に戻れます。"
-                       "終了するときは左上のメニューから「ファイル」→「終了」を選びます。"))
+        message = tr("通知領域に残っていることがあります。もう一度開くと、"
+                     "アプリによっては新しいウィンドウが開きます。")
         alert(self.app.window, tr("「{0}」の画面が見つかりません", app['name']), message,
               confirm=tr("もう一度開く"), action=self.app.guard(reopen), destructive=False)
 
@@ -845,12 +854,8 @@ class Dialogs:
                 return
             self.close_requests.add(key)
             self.app.refresh()
-            if packages.is_claude(self.store, job) or discord.is_client(prefix, job["path"]):
-                # A close request can hide a tray app without ending its session.
-                # Only offer an action, never turn a timeout into consent.
-                GLib.timeout_add(1600, self._follow_up_close, job)
-            else:
-                self.app.notify(tr("終了を依頼しました。保存を求められたら、アプリの画面で選んでください。"))
+            self.app.notify(tr("終了を依頼しました。保存を求められたら、アプリの画面で選んでください。"))
+            GLib.timeout_add(1600, self._follow_up_close, job)
 
         def failed(exc):
             if isinstance(exc, PendingDialog) and shared:
@@ -866,12 +871,21 @@ class Dialogs:
             self.app.background(lambda: self.jobs.stop(key), requested, failed=failed)
 
     def _follow_up_close(self, job):
-        if (job["id"] in self.close_requests and self.app.window.get_visible()
-                and not any(w != self.app.window and w.get_visible() for w in self.app.get_windows())):
-            self.app.guard(lambda: self._confirm_stop(job))()
+        # A timeout alone cannot distinguish a tray app from an unanswered
+        # save prompt. Probe once, without activating or closing any window.
+        def pending():
+            return (job["id"] in self.close_requests and self.app.window.get_visible()
+                    and not any(w != self.app.window and w.get_visible() for w in self.app.get_windows()))
+
+        def checked(hidden):
+            if hidden and pending():
+                self.app.guard(lambda: self._confirm_stop(job, hidden=True))()
+
+        if pending():
+            self.app.background(lambda: self.jobs.hidden(job["id"]), checked)
         return GLib.SOURCE_REMOVE
 
-    def _confirm_stop(self, job):
+    def _confirm_stop(self, job, *, hidden=False):
         key = job["id"]
         if key in self.stop_prompts:
             return
@@ -889,15 +903,10 @@ class Dialogs:
 
         title = tr("「{0}」を強制停止しますか？", job['title'])
         message = tr("保存していない作業は失われます。同じ環境の別のアプリはそのまま使えます。")
-        if discord.is_client(self.store.paths.prefix(job["environment"]), job["path"]):
-            title = tr("Windows 版 Discord はまだ実行中です")
-            message = (tr("画面を閉じても通知領域に残ることがあります。強制停止すると通話や送信中の処理も中断します。"
-                       "保存していない作業は失われます。"))
-        elif packages.is_claude(self.store, job):
-            title = tr("Windows 版 Claude はまだ実行中です")
-            message = (tr("画面を閉じても通知領域に残ることがあります。"
-                       "「ファイル」から終了できないときは、Windows 版 Claude だけを強制停止できます。"
-                       "\n\n保存していない作業は失われます。"))
+        if hidden:
+            title = tr("「{0}」はまだ実行中です", job["title"])
+            message = tr("アプリが通知領域に残っているか、終了処理が続いています。"
+                         "強制停止すると処理が中断され、保存していない作業は失われます。")
         prompt = alert(self.app.window, title, message, confirm=tr("強制停止"), action=force)
         self.stop_prompts[key] = prompt
         prompt.connect("response", reset)

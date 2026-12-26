@@ -38,7 +38,7 @@ class LaunchTests(Case):
         self.assertFalse((self.home / "INJECTION").exists())
 
     def test_sakura_gets_gui_handles_without_changing_arguments_or_cwd(self):
-        editor = inspect_file(pe(self.exe.parent / "SAKURA.EXE", x64=False))
+        editor = inspect_file(pe(self.exe.parent / "SAKURA.EXE", x64=False, gui=True))
         values = [r"Z:\メモ 1.txt", "a&b"]
         app = self.apps.add(editor, cwd=self.home, args=values)
         result = self.wait(self.jobs.run(app))
@@ -48,6 +48,20 @@ class LaunchTests(Case):
         self.assertEqual([r"C:\windows\system32\start.exe", "/wait", "/d", ".", "/unix",
                           editor.path, *values], run["args"])
         self.assertEqual(str(self.home), run["cwd"])
+
+    def test_renamed_installers_use_resource_hints_before_sampling_msix_markers(self):
+        file = pe(self.folder / "My Download.exe")
+        with file.open("ab") as stream:
+            stream.write(b"--msix-path")
+        with patch.object(diagnostics, "description", return_value="Sample Setup"):
+            self.assertEqual("msix-installer", diagnostics.kind(inspect_file(file)))
+            with file.open("ab") as stream:
+                stream.write(b" ClaudeSetup.log api.anthropic.com/api/desktop")
+            self.assertEqual("claude", diagnostics.kind(inspect_file(file)))
+        ordinary = inspect_file(file.rename(self.folder / "ClaudeViewer.exe"))
+        with patch.object(diagnostics, "_sample") as sample:
+            self.assertEqual("exe", diagnostics.kind(ordinary))
+            sample.assert_not_called()
 
     def test_x11_clipboard_sync_is_limited_to_wine_11_0_explorer(self):
         for version, display in (("9.0", ":1"), ("11.0", ""), ("11.0", ":1"), ("11.20", ":1")):
@@ -167,6 +181,15 @@ class LaunchTests(Case):
         log.unlink()
         os.mkfifo(log)
         self.assertFalse(diagnostics.resolve_closing(self.folder, 0))
+
+    def test_closing_uses_job_state_and_ignores_other_products_logs(self):
+        env = self.envs.create("test")
+        job = {"environment": env["id"], "path": self.info.path, "started": 0, "phase": "running"}
+        log = self.resolve_log(self.store.paths.prefix(env["id"]))
+        log.write_bytes(b"Accepted close event on main window")
+        self.assertFalse(self.jobs.closing(job))
+        for phase in ("draining", "app_stopping", "app_stopped"):
+            self.assertTrue(self.jobs.closing(dict(job, phase=phase)))
 
     def test_resolve_closing_waits_without_holding_startup_gate(self):
         env = self.initialized()

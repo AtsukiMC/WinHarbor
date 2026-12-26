@@ -78,23 +78,18 @@ def workflow():
           len(app.jobs.list()) == len(before) + 1 and app.jobs.list()[0]["phase"] == "done"
           and output.read_bytes().decode("utf-16-le") == "\0日本語 引数\0")
 
-    # Use a harmless fixture in place of a GPU application. A pending reopen
-    # must be cancellable, and only a clean exit should trigger a new launch.
-    folder = Path.home() / "Blackmagic Design/DaVinci Resolve"
-    folder.mkdir(parents=True)
-    path = folder / "Resolve.exe"
-    path.write_bytes(Path("build/fixtures/arguments.exe").read_bytes())
-    previous = dict(failed, phase="running", ended=None, path=str(path))
-    resolve = dict(record, path=str(path))
+    # A pending reopen must be cancellable and require a clean exit for any
+    # program, whether shutdown was detected or a prefix lease blocks use.
+    previous = dict(failed, phase="running", ended=None)
     with patch.object(app.dialogs, "run_app") as run, patch.object(app.jobs, "get") as status:
         status.return_value = previous
         with patch.object(app, "closing_jobs", {previous["id"]}):
             waiting = dict(previous, id="1" * 32, phase="waiting_exit", pid=None)
-            queued = app.app_row(resolve, {resolve["id"]: ([previous, waiting], {})}, {})
+            queued = app.app_row(record, {record["id"]: ([previous, waiting], {})}, {})
             check("One pending reopen does not offer a second launch",
                   queued.get_subtitle() == "前のアプリの終了を待っています…"
                   and not labels(queued).intersection({"表示", "開き直す…", "起動"}))
-            option = app.app_row(resolve, {resolve["id"]: ([previous], {})}, {})
+            option = app.app_row(record, {record["id"]: ([previous], {})}, {})
             check("The app and activity rows distinguish shutdown from running",
                   option.get_subtitle() == "終了処理中" and "終了処理中" in app.log_row(previous).get_subtitle())
             click(option, "開き直す…")
@@ -104,7 +99,8 @@ def workflow():
         status.return_value = dict(previous, phase="done", ended=1)
         yield 700
         check("Cancelled wait does not reopen a hidden app", not run.called)
-        app.dialogs._offer_reopen(resolve, previous)
+        with app.envs.lease(env["id"]):
+            app.dialogs._offer_reopen(record, previous)
         prompt = dialog()
         status.return_value = dict(previous, phase="lost", ended=1)
         click(prompt, "終了後に開く")
@@ -113,7 +109,7 @@ def workflow():
         status.return_value = dict(previous, phase="done", ended=1)
         click(prompt, "終了後に開く")
         yield from wait(lambda: not prompt.get_visible(), 3)
-        run.assert_called_once_with(resolve, expected=inspect_file(path))
+        run.assert_called_once_with(record, expected=info)
         check("Reopen waits for exit and preserves the original file identity")
 
     # Exercise separate document and setup routes with the same in-memory selection.

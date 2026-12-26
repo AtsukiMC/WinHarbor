@@ -131,6 +131,7 @@ class WineSession:
     wrapper: tuple[str, ...] = ()
     short_game_paths: bool = False
     local_dlls: dict[Path, str] | None = None
+    gui_handles: bool = False
 
     def _helper(self, name, *args):
         # Fully qualify Windows helpers so an installer directory cannot shadow them.
@@ -258,11 +259,10 @@ class WineSession:
             target = executable(self.prefix, info, self.local_dlls)
         else:
             target = self._game_path(info) if self.short_game_paths else info.path
-        # Sakura 2.4.3 sends MessageBox prompts to stderr and returns 0
-        # whenever it inherits a Windows error handle (even /dev/null).
-        # start.exe creates the GUI process without inheriting those handles.
-        # /d . keeps the requested cwd instead of defaulting to the EXE folder.
-        if Path(info.path).name.casefold() == "sakura.exe":
+        # Some GUI programs silently redirect modal prompts to an inherited
+        # error handle. Wine start gives them normal desktop handles. /wait
+        # preserves the exit code and /d . preserves the requested directory.
+        if self.gui_handles:
             return self._helper("start", "/wait", "/d", ".", "/unix", str(target), *args)
         return [self.wine.loader, target, *args]
 

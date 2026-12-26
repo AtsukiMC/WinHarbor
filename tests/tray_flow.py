@@ -214,8 +214,8 @@ def workflow():
         check("Close hides the window and keeps the login handoff", cli("claude-links")["active"])
         yield from wait(question)
         prompt = question()
-        check("Still running prompt names Windows Claude, explains data loss and defaults to cancel",
-              "Windows 版 Claude" in prompt.get_heading() and "保存" in prompt.get_body()
+        check("Still running prompt names the chosen app, explains data loss and defaults to cancel",
+              record["name"] in prompt.get_heading() and "通知領域" in prompt.get_body() and "保存" in prompt.get_body()
               and prompt.get_default_response() == "close" and not visible())
         yield 550
         capture("still-running")
@@ -228,7 +228,7 @@ def workflow():
         yield from wait(question)
         confirm = question()
         check("A hidden client is not silently relaunched",
-              confirm.get_default_response() == "close" and "ファイル" in confirm.get_body()
+              confirm.get_default_response() == "close" and "通知領域" in confirm.get_body() and "新しいウィンドウ" in confirm.get_body()
               and [j["id"] for j in cli("status")] == [job["id"]])
         yield 500
         capture("reopen")

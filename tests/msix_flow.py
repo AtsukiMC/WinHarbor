@@ -131,6 +131,8 @@ def exercise(source):
     check("Login integrity pin matches every signed app resource", _payload_hash(exe.parent) == PAYLOAD_HASH)
     config = Path.home() / ".config/mimeapps.list"
     original = config.read_bytes() if config.exists() else None
+    yield from wait(lambda: any(isinstance(w, Gtk.Label) and w.get_text() == "claude://"
+                                for w in children(form)), 5)
     click(form, "ログイン設定")
     consent = dialog()
     check("Adding Claude does not set a default automatically",

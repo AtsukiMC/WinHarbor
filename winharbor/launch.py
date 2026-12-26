@@ -60,16 +60,19 @@ def start(store, envs, env, row, request, session, output, stack, progress):
             raise Problem("ゲーム用 DirectX は EXE にだけ使用できます。")
         print("[WinHarbor] ゲーム用 DirectX · DXVK / VKD3D-Proton", flush=True)
     args = arguments(request["args"] + document_args(session.prefix, request.get("files", ()), store=store))
-    if row["app"] and Path(info.path).name == "Discord.exe":
+    if row["app"] and not setup:
         from . import discord
-        discord.prepare_window(store, session, info, output)
-        if discord.first_run(store, session.prefix, info):
-            args = ["--squirrel-firstrun", *args]
-    native_frame = False
+        if discord.is_client(session.prefix, info.path):
+            discord.prepare_window(store, session, info, output)
+            if discord.first_run(store, session.prefix, info):
+                args = ["--squirrel-firstrun", *args]
+    # This preference affects only verified windows of this launch, never
+    # the shared prefix or another program with the same executable name.
+    native_frame = bool(not setup and (request.get("app") or {}).get("app_controls"))
     if resolve_program(info.path) and os.environ.get("WINHARBOR_DISABLE_ADAPTERS") != "1":
         # Wine computes the editor's client area before its first X11 map.
         # Finish reg.exe before the CUDA session takes over the prefix.
-        native_frame = prepare_window(session, "Resolve.exe", "Decorated", output)
+        native_frame = prepare_window(session, Path(info.path).name, "Decorated", output) or native_frame
     if cuda:
         display = resolve.prepare_display(session, output)
         session.wait_server(timeout=8)
@@ -79,8 +82,12 @@ def start(store, envs, env, row, request, session, output, stack, progress):
     if row["kind"] == "exe":
         # A per-application tag or preload must not affect later
         # session helpers, even when launch_session returned session.
-        launch = replace(launch, env=launch.env.copy())
+        # Keep installer diagnostics, native helpers and game path redirects
+        # on the direct loader. Only ordinary GUI images need desktop handles.
+        gui_handles = info.gui and not (info.wine_builtin or setup or game or cuda)
+        launch = replace(launch, env=launch.env.copy(), gui_handles=gui_handles)
         if diskmark.prepare(info, launch.env, stack):
+            launch.gui_handles = False  # The direct I/O helper reports through stderr.
             store.update_job(key, fingerprint=diskmark.DISKMARK)
         launch.env["WINHARBOR_JOB"] = processes.launch_tag(key, info)
         stack.enter_context(processes.program_windows(info, launch.env["WINHARBOR_JOB"],

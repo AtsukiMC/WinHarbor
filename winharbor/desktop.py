@@ -589,7 +589,7 @@ def _link_entry(scheme, target=None):
             f"MimeType=x-scheme-handler/{scheme};\nTerminal=false\nStartupNotify=false\n").encode()
 
 
-def _previous_handler(scheme="claude"):
+def _previous_handler(scheme):
     # Read the same desktop ID used by GIO to forward links. xdg-mime's
     # generic shell parser can misidentify an existing CRLF preference.
     try:
@@ -605,7 +605,7 @@ def _previous_handler(scheme="claude"):
     return name
 
 
-def _handler(scheme="claude"):
+def _handler(scheme):
     # A separate query observes the desktop's order of precedence, including
     # desktop-specific overrides. Long-lived GTK processes can cache old IDs.
     try:

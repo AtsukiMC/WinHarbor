@@ -7,7 +7,7 @@
 #include <string.h>
 #include <unistd.h>
 
-int manage_windows(bool present, bool single);
+int manage_windows(const char *action);
 int present_program(const char *program, const char *marker, bool adjust, bool controls);
 
 int main(int argc, char **argv) {
@@ -17,12 +17,10 @@ int main(int argc, char **argv) {
         return present_program(argv[2], argv[3], true, false);
     if (argc == 4 && strcmp(argv[1], "_program-icons") == 0)
         return present_program(argv[2], argv[3], false, false);
-    if (argc == 2 && strcmp(argv[1], "_close-windows") == 0)
-        return manage_windows(false, false);
-    if (argc == 2 && strcmp(argv[1], "_close-document") == 0)
-        return manage_windows(false, true);
-    if (argc == 2 && strcmp(argv[1], "_present-window") == 0)
-        return manage_windows(true, false);
+    if (argc == 2) {
+        int result = manage_windows(argv[1]);
+        if (result >= 0) return result;
+    }
     char program[PATH_MAX + 1];
     ssize_t length = readlink("/proc/self/exe", program, PATH_MAX);
     if (length < 0 || length == PATH_MAX || argc < 1) {

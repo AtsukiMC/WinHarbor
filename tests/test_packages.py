@@ -5,14 +5,16 @@ import hashlib
 import os
 import stat
 import subprocess
+import time
 import zipfile
+from dataclasses import replace
 from pathlib import Path
 from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
-from support import Case
+from support import ARCHIVE, Case
 
-from winharbor import components, packages
+from winharbor import browser, components, desktop, packages
 from winharbor.common import Problem
 
 XML = """<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10">
@@ -20,14 +22,19 @@ XML = """<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/w
 <Applications><Application Id="App" Executable="app\\{exe}" EntryPoint="{entry}" /></Applications>
 <Capabilities><Capability Name="packagedServices" /></Capabilities></Package>"""
 HASH = "http://www.w3.org/2001/04/xmlenc#sha256"
+PROTOCOL = """<uap3:Extension xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+ Category="windows.protocol"><uap3:Protocol Name="studio" Parameters="-- &quot;%1&quot;" /></uap3:Extension>"""
 
 
 class Packages(Case):
     def sample(self, filename="試験 $ 1.msix", *, name="WinHarbor.Sample", arch="x64", signed=True,
-               entry="Windows.FullTrustApplication", bad_block=False, missing=False, prefix="", extra=None):
+               entry="Windows.FullTrustApplication", bad_block=False, missing=False, prefix="", extra=None,
+               extensions=""):
         path = self.home / filename
         exe = "claude.exe" if name == "Claude" else "sample.exe"
         xml = XML.format(name=name, arch=arch, exe=exe, entry=entry)
+        if extensions:
+            xml = xml.replace(' /></Applications>', f'><Extensions>{extensions}</Extensions></Application></Applications>')
         files = {"AppxManifest.xml": (prefix + xml).encode(), "app/" + exe: self.exe.read_bytes(),
                  "app/data file": b"additional content" * 5000, "app/empty": b""}
         block_map = ET.Element("BlockMap", xmlns=packages.BLOCK_NS[1:-1], HashMethod=HASH)
@@ -119,10 +126,91 @@ class Packages(Case):
                 packages.import_package(self.store, package)
             self.assertFalse(self.envs.list())
 
+    def test_verified_full_trust_protocols_require_consent_and_an_unchanged_payload(self):
+        links = PROTOCOL + PROTOCOL.replace("studio", "design-tool").replace("-- ", "")
+        package = packages.preview(self.sample(extensions=links))
+        self.assertEqual({"studio": True, "design-tool": False}, dict(package.links))
+        with patch.object(packages, "_verify", return_value="TEST ONLY"):
+            app = packages.import_package(self.store, package)
+        self.assertEqual(dict(package.links), browser.candidates(self.store, app))
+        self.assertFalse(desktop.browser_rules(self.store))
+        self.assertTrue(browser._binding(self.store, app, "studio")["separator"])
+        self.assertFalse(browser._binding(self.store, app, "design-tool")["separator"])
+        folder = Path(app["path"]).parent
+        resource = folder / "data file"
+        resource.write_bytes(b"edited")
+        with self.assertRaisesRegex(Problem, "署名済み"):
+            browser._binding(self.store, app, "studio")
+        resource.unlink()
+        resource.symlink_to(self.exe)
+        with self.assertRaises(Problem):
+            browser._binding(self.store, app, "design-tool")
+        self.assertFalse(desktop.browser_rules(self.store))
+
+    def test_unverified_and_ambiguous_protocols_are_never_offered(self):
+        for links in (PROTOCOL * 2, PROTOCOL.replace("studio", "claude"), PROTOCOL.replace("studio", "https"),
+                      PROTOCOL.replace("-- ", "--open "), PROTOCOL.replace('Category=', 'Executable="other.exe" Category=')):
+            with self.subTest(extensions=links):
+                self.assertFalse(packages.preview(self.sample(extensions=links)).links)
+        package = packages.preview(self.sample(extensions=PROTOCOL, bad_block=True))
+        with patch.object(packages, "_verify", return_value="TEST ONLY"), self.assertRaises(Problem):
+            packages.import_package(self.store, package)
+        self.assertFalse(self.store.query("SELECT * FROM preferences WHERE key LIKE 'msix-links:%'"))
+
+    def test_changed_preview_and_failed_import_do_not_cache_protocols(self):
+        package = packages.preview(self.sample(extensions=PROTOCOL))
+        with patch.object(packages, "_verify", return_value="TEST ONLY"):
+            with self.assertRaisesRegex(Problem, "異なるパッケージ"):
+                packages.import_package(self.store, replace(package, links=(("forged", True),)))
+            with patch.object(packages, "_publish", side_effect=Problem("test failure")), self.assertRaises(Problem):
+                packages.import_package(self.store, package)
+        self.assertFalse(self.store.query("SELECT * FROM preferences WHERE key LIKE 'msix-links:%'"))
+
+    def test_package_fingerprint_strictly_traverses_directories(self):
+        root = self.folder / "resources"
+        (root / "extra" / "empty").mkdir(parents=True)
+        with patch.object(packages, "MAX_DEPTH", 1), self.assertRaises(Problem):
+            packages.payload_hash(root)
+        with patch.object(os, "scandir", side_effect=PermissionError), self.assertRaises(PermissionError):
+            packages.payload_hash(root)
+        (root / "extra" / "link").symlink_to(self.folder)
+        with self.assertRaises(Problem):
+            packages.payload_hash(root)
+
+    def test_approved_package_receives_only_its_callback_and_releases_it_on_exit(self):
+        os.environ.update(PATH=str(self.tools) + ":/usr/bin:/bin", XDG_CURRENT_DESKTOP="GNOME")
+        subprocess.run([ARCHIVE, "install"], check=True, capture_output=True, timeout=30)
+        with patch.object(packages, "_verify", return_value="TEST ONLY"):
+            item = packages.import_package(self.store, packages.preview(self.sample(extensions=PROTOCOL)))
+        app = self.apps.edit(item["id"], args=["wait-for-stop", "do-not-replay"])
+        browser.allow(self.store, app, "studio")
+        self.assertFalse(desktop.link_state(self.store, "studio")["active"])
+        env = self.store.get("environments", app["environment"])
+        busy = self.store.paths.prefix(env["id"]) / "busy"
+        key = self.jobs.run(app)
+        try:
+            self.assertEqual("running", self.jobs.wait(key, mode="started", timeout=10)["phase"], self.jobs.log(key))
+            deadline = time.monotonic() + 5
+            while not busy.exists() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            self.assertTrue(busy.exists())
+            uri = "studio://login/callback?state=TEST_ONLY"
+            browser.dispatch(self.store, "studio", uri)
+            self.assertEqual([app["path"], "--", uri], self.trace(env)[-1]["args"])
+            (Path(app["path"]).parent.parent / packages.MANIFEST).write_text("changed")
+            with self.assertRaises(Problem):
+                browser.dispatch(self.store, "studio", uri)
+            self.assertEqual(1, sum(uri in entry["args"] for entry in self.trace(env)))
+        finally:
+            busy.unlink(missing_ok=True)
+            self.wait(key)
+        self.assertFalse(desktop.link_state(self.store, "studio")["active"])
+
     def test_existing_claude_hint_excludes_other_builds_archives_and_symlinks(self):
         package = packages.preview(self.sample(name="Claude"))
         with patch.object(packages, "_verify", return_value=r"CN=Anthropic\, PBC,O=Anthropic\, PBC,test"):
             item = packages.import_package(self.store, package)
+        self.assertEqual("[]", item["args"])
         self.assertEqual([], list(packages.registered_claude(self.store)))
         with patch.object(packages, "CLAUDE_MSIX", components.Source("test", 0, item["sha256"])):
             self.assertEqual([item["id"]], [a["id"] for a in packages.registered_claude(self.store)])

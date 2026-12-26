@@ -56,7 +56,8 @@ class Store:
             with self.transaction() as db:
                 if db.execute("PRAGMA user_version").fetchone()[0] == 1:
                     tables = db.execute("SELECT name FROM sqlite_master WHERE type='table'")
-                    if {"preferences", "games", "game_mode", "file_sets", "file_set_entries"} <= {row[0] for row in tables}:
+                    required = {"preferences", "games", "game_mode", "app_controls", "file_sets", "file_set_entries"}
+                    if required <= {row[0] for row in tables}:
                         return
         # Another launcher may have completed initialization since our read.
         with self.transaction(write=True) as db:
@@ -73,6 +74,8 @@ class Store:
                        "platform TEXT NOT NULL CHECK(platform IN ('steam','xbox')), target TEXT NOT NULL, "
                        "UNIQUE(platform,target))")
             db.execute("CREATE TABLE IF NOT EXISTS game_mode (app TEXT PRIMARY KEY "
+                       "REFERENCES apps(id) ON DELETE CASCADE)")
+            db.execute("CREATE TABLE IF NOT EXISTS app_controls (app TEXT PRIMARY KEY "
                        "REFERENCES apps(id) ON DELETE CASCADE)")
             db.execute("CREATE TABLE IF NOT EXISTS file_sets (id TEXT PRIMARY KEY, "
                        "name TEXT NOT NULL UNIQUE, revision INTEGER NOT NULL)")
@@ -134,6 +137,7 @@ class Store:
         row = dict(rows[0])
         if table == "apps":
             row["game"] = bool(db.execute("SELECT 1 FROM game_mode WHERE app=?", (row["id"],)).fetchone())
+            row["app_controls"] = bool(db.execute("SELECT 1 FROM app_controls WHERE app=?", (row["id"],)).fetchone())
         if row.get("archived") and not include_archived:
             raise Problem("この環境は削除済みです。復元してから使用してください。")
         return row

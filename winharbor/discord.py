@@ -56,7 +56,6 @@ RELEASES = (
             "f5929d08cb09dae57096c025b7b9233a2baba490165970edd09e56d0e7b4e8e3"),
 )
 VERSION_FOLDER = re.compile(r"app-(\d+\.\d+\.\d+)")
-PHOENIX_FOLDER = re.compile(r"phoenix-[0-9]+\.[0-9]+\.[0-9]+")
 WINDOW_KEY = r"Software\Wine\AppDefaults\Discord.exe\X11 Driver"
 PREFERENCE = "discord-environment"
 
@@ -72,7 +71,7 @@ def is_client(prefix, path):
             and path.parent.parent == directory(prefix))
 
 
-def clients(prefix, *, include_phoenix=False):
+def clients(prefix):
     """Limit discovery to the versioned client, excluding both updaters."""
     root = directory(prefix)
     if not root.is_dir() or root.resolve() != root:
@@ -82,18 +81,11 @@ def clients(prefix, *, include_phoenix=False):
             raise Problem("Discord のフォルダーに多数のファイルがあります。インストール先を確認してください。")
         if folder.is_symlink():
             continue
-        if not VERSION_FOLDER.fullmatch(folder.name) and not (
-                include_phoenix and PHOENIX_FOLDER.fullmatch(folder.name)):
+        if not VERSION_FOLDER.fullmatch(folder.name):
             continue
         path = folder / "Discord.exe"
         if path.is_file() and path.resolve() == path:
             yield path
-
-
-def discover_clients(prefix):
-    # Phoenix has its own executable. Offer it for explicit registration,
-    # never substitute it for a previously approved desktop shortcut.
-    yield from clients(prefix, include_phoenix=True)
 
 
 def prepare_window(store, session, info, output):

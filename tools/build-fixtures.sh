@@ -17,6 +17,7 @@ for bits in 64 32; do
         "$cc" -O2 -Wall -Wextra -Werror -s -o diskspd-probe.exe ../../tests/fixtures/diskspd.c
         "$cc" -O2 -Wall -Wextra -Werror -s -o fileio.exe ../../tests/fixtures/fileio.c
         "$cc" -O2 -Wall -Wextra -Werror -municode -s -o arguments.exe ../../tests/fixtures/arguments.c
+        "$cc" -O2 -Wall -Wextra -Werror -municode -mwindows -s -o graphical.exe ../../tests/fixtures/arguments.c
         "$cc" -O2 -Wall -Wextra -Werror -municode -s -o setup.exe ../../tests/fixtures/setup.c -lmsi
     fi
 done

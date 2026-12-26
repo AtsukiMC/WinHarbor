@@ -64,14 +64,16 @@ def _images(prefix, info, loader):
 
 
 def document_host(job, prefix):
-    """These standard launchers share a window process, even across different documents."""
+    """Office suites with the same launcher layout share one document host."""
     path = Path(job["path"])
-    if path.name not in {"soffice.exe", "swriter.exe", "scalc.exe", "sdraw.exe",
-                          "simpress.exe", "smath.exe", "sbase.exe"}:
+    if path.name.casefold() not in {"soffice.exe", "swriter.exe", "scalc.exe", "sdraw.exe",
+                                    "simpress.exe", "smath.exe", "sbase.exe"}:
         return
-    for root in ("Program Files", "Program Files (x86)"):
-        if path.parent == prefix / "drive_c" / root / "LibreOffice/program":
-            return path.with_name("soffice.bin")
+    # Match the layout, not a particular suite's name or version. Fail
+    # closed if the host vanishes, is replaced or cannot be identified.
+    roots = (prefix / "drive_c/Program Files", prefix / "drive_c/Program Files (x86)")
+    if path.parent.name.casefold() == "program" and path.parent.parent.parent in roots:
+        return path.with_name("soffice.bin")
 
 
 def _host_image(path, launcher):
@@ -194,7 +196,7 @@ def _window_request(action, pids):
     except subprocess.TimeoutExpired:
         return False
     if action == "_close-document" and result.returncode == 4:
-        raise Problem("複数の文書を開いています。閉じたい文書を LibreOffice で選んでください。")
+        raise Problem("複数の文書を開いています。閉じたい文書をアプリの画面で選んでください。")
     if action in ("_close-windows", "_close-document") and result.returncode == 3:
         raise PendingDialog("アプリの確認画面を閉じてから、もう一度停止してください。")
     return result.returncode == 0
@@ -226,6 +228,11 @@ def _identified(job, prefix, host=None):
 def present(job, prefix):
     with _identified(job, prefix, document_host(job, prefix)) as targets:
         return _window_request("_present-window", targets)
+
+
+def hidden(job, prefix):
+    with _identified(job, prefix, document_host(job, prefix)) as targets:
+        return _window_request("_windows-hidden", targets)
 
 
 def _browser_main(targets):
@@ -262,11 +269,11 @@ def _remaining(handles, timeout):
 def stop(job, prefix, *, force):
     host = document_host(job, prefix)
     if force and host:
-        raise Problem("ほかの文書も同時に閉じるおそれがあります。LibreOffice から終了してください。")
+        raise Problem(f"ほかの文書も同時に閉じるおそれがあります。{host.parent.parent.name} から終了してください。")
     with _identified(job, prefix, host) as targets:
         if host:
             if not _window_request("_close-document", targets):
-                raise Problem("閉じる文書を確認できません。LibreOffice の画面で閉じてください。")
+                raise Problem("閉じる文書を確認できません。アプリの画面で閉じてください。")
             return True
         if not force:
             return _window_request("_close-windows", targets)
@@ -274,7 +281,7 @@ def stop(job, prefix, *, force):
         pending = targets.values()
         primary = _browser_main(targets)
         if primary is not None:
-            # Claude normally releases its renderers once the main process
+            # Chromium apps normally release their renderers once the main process
             # terminates. This is still a force stop, with explicit consent.
             try:
                 signal.pidfd_send_signal(primary, signal.SIGTERM)

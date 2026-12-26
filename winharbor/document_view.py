@@ -85,7 +85,7 @@ def download_list(directory, items, on_select, *, accept_drop=None):
     for item in items:
         choose = button(tr("追加…"), lambda source=item: on_select(source))
         source = f"{item.kind}  ·  {item.path.relative_to(directory)}"
-        if accept_drop:
+        if accept_drop and item.product.types:
             source = f"{file_support.label(item.product.types[0])}\n{source}"
         option = row(item.product.title, source, image="folder-download-symbolic", controls=(choose,))
         option.set_tooltip_text(str(item.path))
