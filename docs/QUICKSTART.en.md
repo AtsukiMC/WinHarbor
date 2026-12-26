@@ -52,6 +52,8 @@ Next time, select the app in **Apps**. If an installer finished but the app is m
 
 > Windows apps can access your files and network with your Linux account’s permissions. Use software from publishers you trust. Separate Wine environments keep settings apart but do not protect your files from a malicious app.
 
+If a registered app shows two title bars on X11 or XWayland, select the gear beside the app. In **App settings → Advanced settings**, enable **Prefer the app’s own title bar (X11)**, select **Save** and reopen the app. This applies to large, regular windows. If the close button disappears, press **Alt+F4**, turn the option off and reopen the app to restore automatic detection.
+
 ### Where Wine comes from
 
 If you need Wine, WinHarbor offers to download Wine 11 for your account. Review the source and size before approving. WinHarbor checks the files against the hashes in its [component catalog](https://github.com/AtsukiMC/WinHarbor/blob/main/winharbor/components.py).
@@ -79,6 +81,8 @@ To make your editor available directly in the file manager, follow these steps.
 2. Right-click a document, then choose **Open With → Open with a Windows app (WinHarbor)**.
 3. Pick a registered app or choose **Browse this PC…** to select an EXE you downloaded.
 4. Enable **Add to Open With** and select **Add and open**. For a one-time test, leave the switch off and select **Open**.
+
+WinHarbor uses the file types an app registers with Windows to suggest matches. You can also select an EXE yourself, even if WinHarbor doesn’t recognize its name.
 
 The editor now appears as an option for the selected file types. To make it the default, use your file manager’s file properties. If you haven’t set a default, Linux may choose a different app when the list of options changes.
 
