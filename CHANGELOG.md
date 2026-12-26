@@ -2,6 +2,13 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## 3.5.1
+
+- Export H.264 video with AAC audio from apps that enumerate Windows Media Foundation encoders. This requires WinHarbor’s 64-bit Wine 11.0 build and a supported GStreamer encoder. We verified a two-second 1080p export using H.264 Master in DaVinci Resolve 21.2.2. See [requirements and limits](docs/COMPATIBILITY.en.md#h264-export-fails).
+- Fix bright edges that can reappear after Wine repaints a narrow window frame on X11 or Xwayland. This uses the X Damage extension when available and leaves the app’s own drawing area alone.
+
+**Upgrading from 3.5.0** — Close apps using the same environment and reopen them after updating. WinHarbor registers new encoders in eligible environments without replacing Wine’s built-in DLLs.
+
 ## 3.5.0
 
 - Find more Windows apps in per-user installation folders and Downloads. Use Windows file type registrations to suggest apps, including those missing from WinHarbor’s list of familiar names. If a ZIP contains several possible apps, choose which one to open.
