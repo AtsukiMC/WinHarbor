@@ -428,6 +428,9 @@ class Dialogs:
         menu = toggle(tr("Linux のアプリメニューに表示"), bool(current),
                       tr("起動前に確認するかどうかは「詳細設定」で変更できます。"))
         installer = self.app.is_installer(app)
+        controls = toggle(tr("アプリ独自のタイトルバーを優先（X11）"), bool(app.get("app_controls")),
+                          tr("タイトルバーが二重に表示される場合に使います。オフにしてアプリを開き直すと、自動判定に戻ります。"))
+        controls.set_visible(not installer and app["arch"] != "msi")
         settings = document_settings(self.store, app["id"]) if current else ("none", False)
         if current is not None:
             main.append(menu)
@@ -449,7 +452,7 @@ class Dialogs:
                                "document-open-symbolic"))
         form.append(button(tr("ファイルの場所を開く"), lambda: form.invoke(
             lambda: self.app.folders.reveal_program(inspect_file(app["path"]))), "folder-open-symbolic"))
-        form.append(details(listing(path, env, cwd), listing(share, trust, game), args.widget))
+        form.append(details(listing(path, env, cwd), listing(share, trust, game, controls), args.widget))
         remove = button(tr("アプリ登録を解除"), lambda: alert(
             form, tr("アプリの登録を解除しますか？"), tr("ファイルや実行環境は残ります。"), confirm=tr("登録解除"),
             action=self.app.guard(lambda: self._remove_app(form, app))))
@@ -460,6 +463,8 @@ class Dialogs:
             values = {"name": name.get_text(), "path": path.get_text(), "environment": selected(),
                       "cwd": cwd.get_text(), "args": argv, "share": share.get_active(), "trust": trust.get_active(),
                       "game": game.get_visible() and game.get_active()}
+            if (path.get_text(), selected()) == (app["path"], app["environment"]) and controls.get_visible():
+                values["app_controls"] = controls.get_active()
             if current is not None and current != menu.get_active():
                 values["menu"] = menu.get_active()
             if (current is not None and not installer and menu.get_active()

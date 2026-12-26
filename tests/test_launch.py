@@ -38,7 +38,7 @@ class LaunchTests(Case):
         self.assertFalse((self.home / "INJECTION").exists())
 
     def test_sakura_gets_gui_handles_without_changing_arguments_or_cwd(self):
-        editor = inspect_file(pe(self.exe.parent / "SAKURA.EXE", x64=False))
+        editor = inspect_file(pe(self.exe.parent / "SAKURA.EXE", x64=False, gui=True))
         values = [r"Z:\メモ 1.txt", "a&b"]
         app = self.apps.add(editor, cwd=self.home, args=values)
         result = self.wait(self.jobs.run(app))

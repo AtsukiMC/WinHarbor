@@ -199,6 +199,16 @@ def run():
     check("Empty, quoted and trailing-backslash arguments and document reach the Windows program in order",
           values[1:-2] == test_args and values[-2] == "Z:" + str(document).replace("/", "\\"))
     dump.unlink()
+    graphical = base / "別の画像アプリ.exe"
+    shutil.copyfile(FIXTURES / "graphical.exe", graphical)
+    gui = cli("app", "add", graphical, "-e", first["id"], "--app-controls")
+    check("Custom window controls are scoped to the selected app",
+          gui["app_controls"] and not editor["app_controls"])
+    cli("run", gui["id"], "--file", document, "--", *test_args)
+    check("A GUI program receives the same literal arguments and document", read(dump).split("\0") == values)
+    dump.unlink()
+    check("Desktop controls can be restored", not cli(
+        "app", "edit", gui["id"], "--no-app-controls")["app_controls"])
     installer = cli("app", "add", setup, "-e", first["id"])
     check("An installer receives neither the document nor a launch via run --file",
           "インストーラー" in cli("run", installer["id"], "--file", document, raw=True, expect=1)
@@ -240,6 +250,8 @@ def run():
           read(c / "direct.txt") == "x86" and (c.parent / "system.reg").read_bytes().find(b"#arch=win32") > 0)
     check("Reject 64-bit EXE in win32",
           "64 bit" in cli("open", parent, "-e", third["id"], raw=True, expect=1))
+    gui_result = cli("run", gui["id"], "--wait-env", "--", "--check-dialog-handles", expect=7)
+    check("A GUI program gets desktop handles and propagates its exit code", gui_result["code"] == 7)
     result = cli("run", main["id"], "--wait-env", "--", "exit7", expect=7)
     check("Nonzero Windows exit code retained", result["code"] == 7 and result["phase"] == "failed")
     pinned_msi(second["id"], b.parent)

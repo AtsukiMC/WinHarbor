@@ -128,7 +128,8 @@ class Applications:
 
     def list(self):
         return self.store.query(
-            "SELECT a.*,e.name AS env_name,EXISTS(SELECT 1 FROM game_mode WHERE app=a.id) AS game "
+            "SELECT a.*,e.name AS env_name,EXISTS(SELECT 1 FROM game_mode WHERE app=a.id) AS game, "
+            "EXISTS(SELECT 1 FROM app_controls WHERE app=a.id) AS app_controls "
             "FROM apps a JOIN environments e ON a.environment=e.id "
             "WHERE e.archived=0 ORDER BY a.rowid")
 
@@ -174,7 +175,8 @@ class Applications:
             return self._resolve(db, info, requested)
 
     def add(self, info, environment=None, *, name=None, cwd="", args=(), share=False,
-            fresh=False, reuse=False, trusted="", game=False, menu=False, file_types=None, multiple=None):
+            fresh=False, reuse=False, trusted="", game=False, menu=False, file_types=None, multiple=None,
+            app_controls=False):
         name = label(file_support.display_name(info) if name is None else name)
         cwd = working_directory(cwd)
         args = json.dumps(arguments(args), ensure_ascii=False)
@@ -211,6 +213,7 @@ class Applications:
             db.execute("INSERT INTO apps VALUES (?,?,?,?,?,?,?,?,?)",
                        (key, name, info.path, env["id"], info.arch, cwd, args, folder, trusted))
             self._game(db, key, info, env, game)
+            self._controls(db, key, info, app_controls)
             db.execute("DELETE FROM preferences WHERE key=?", (_hidden_key(env["id"], info.path),))
             record = self.store.get("apps", key, db=db)
             if menu or file_types:
@@ -225,6 +228,15 @@ class Applications:
             db.execute("INSERT INTO game_mode(app) VALUES (?) ON CONFLICT DO NOTHING", (key,))
         else:
             db.execute("DELETE FROM game_mode WHERE app=?", (key,))
+
+    @staticmethod
+    def _controls(db, key, info, enabled):
+        if enabled:
+            if info.kind != "exe" or installer_file(info.path):
+                raise Problem("タイトルバーの設定はアプリ本体の EXE を選んでください。")
+            db.execute("INSERT INTO app_controls(app) VALUES (?) ON CONFLICT DO NOTHING", (key,))
+        else:
+            db.execute("DELETE FROM app_controls WHERE app=?", (key,))
 
     def confirm(self, record, info, *, game, fingerprint, selection=None):
         """Apply a file-manager confirmation only to the exact settings the user saw."""
@@ -253,7 +265,8 @@ class Applications:
             raise Problem("このフォルダーは既に別の環境で共有されています。")
 
     def edit(self, key, *, name=None, environment=None, cwd=None, args=None, share=None,
-             path=None, trust=None, game=None, menu=None, documents=None, multiple=None, relocation=None):
+             path=None, trust=None, game=None, menu=None, documents=None, multiple=None, relocation=None,
+             app_controls=None):
         before = self.store.get("apps", key)
         info = inspect_file(path or before["path"])
         name = label(name if name is not None else before["name"])
@@ -275,8 +288,10 @@ class Applications:
                        "trusted=? WHERE id=?", (name, info.path, env["id"], info.arch, cwd, args,
                                               folder, fingerprint, before["id"]))
             self._game(db, before["id"], info, env, before["game"] if game is None else game)
+            moved = before["path"] != info.path or before["environment"] != env["id"]
+            if moved or app_controls is not None:
+                self._controls(db, before["id"], info, app_controls)
             app = self.store.get("apps", before["id"], db=db)
-            moved = any(before[k] != app[k] for k in ("path", "environment"))
             if moved:
                 db.execute("DELETE FROM preferences WHERE key=?", ("skip-links:" + app["id"],))
             if moved or menu is not None or documents is not None or multiple is not None or before["name"] != app["name"]:

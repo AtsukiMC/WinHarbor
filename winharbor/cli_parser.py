@@ -49,6 +49,8 @@ def _file_options(p, *, edit=False):
     p.add_argument("--game", action=argparse.BooleanOptionalAction, default=None, help=tr("ゲーム用 DirectX を保存"))
     p.add_argument("--cwd", help=tr("作業フォルダー。空文字で既定値に戻す"))
     p.add_argument("--args", type=parse_arguments, help=tr('保存する引数の JSON 配列。例 \'["-a","文書 1"]\''))
+    p.add_argument("--app-controls", action=argparse.BooleanOptionalAction, default=None,
+                   help=tr("アプリ独自のタイトルバーを優先（X11）"))
     p.add_argument("--share-folder", action=argparse.BooleanOptionalAction, default=None,
                    help=tr("同じフォルダー以下の未登録アプリにもこの環境を使う"))
     if edit:

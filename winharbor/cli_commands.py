@@ -286,11 +286,12 @@ def _applications(opts, store, apps):
     if action == "add":
         return apps.add(inspect_file(opts.path), opts.env, name=opts.name, cwd=opts.cwd,
                         args=opts.args if opts.args is not None else (), share=opts.share_folder,
-                        fresh=opts.separate, game=opts.game, menu=opts.menu,
+                        fresh=opts.separate, game=opts.game, menu=opts.menu, app_controls=opts.app_controls,
                         file_types=",".join(opts.documents) if opts.documents else None)
     if action == "edit":
         return apps.edit(key, name=opts.name, environment=opts.env, path=opts.path, cwd=opts.cwd,
-                         args=opts.args, share=opts.share_folder, trust=opts.trust, game=opts.game)
+                         args=opts.args, share=opts.share_folder, trust=opts.trust, game=opts.game,
+                         app_controls=opts.app_controls)
     if action == "discover":
         env = store.get("environments", key) if key else None
         return apps.discover(env, menu_only=opts.menu, warn=lambda message: print(message, file=sys.stderr))

@@ -25,6 +25,12 @@ msgstr " · Choose app for text"
 msgid "  ·  標準"
 msgstr " · Default"
 
+msgid "アプリ独自のタイトルバーを優先（X11）"
+msgstr "Prefer the app’s own title bar (X11)"
+
+msgid "タイトルバーが二重に表示される場合に使います。オフにしてアプリを開き直すと、自動判定に戻ります。"
+msgstr "Use this if you see two title bars. Turn this off and reopen the app to restore automatic detection."
+
 msgid "  など"
 msgstr " and more"
 
