@@ -254,6 +254,12 @@ class AppList:
 
     def _running_controls(self, app, jobs, installer, settings):
         host = self.host
+        if any(job["phase"] == "waiting_exit" for job in jobs):
+            # A closing process and its queued replacement are one action.
+            # Do not offer another reopen or count them as two running apps.
+            activity = button(tr("実行状況"), self.show_activity,
+                              "content-loading-symbolic", compact=host.split.get_collapsed())
+            return activity, [activity], PHASES["waiting_exit"]
         primary = settings
         stoppable = [job for job in jobs if job["kind"] == "exe" and job["phase"] == "running"]
         if stoppable:
@@ -278,8 +284,6 @@ class AppList:
                              "content-loading-symbolic", compact=host.split.get_collapsed())
             controls = [primary]
             subtitle = tr("インストールの準備中") if installer else tr("起動の準備中")
-            if any(job["phase"] == "waiting_exit" for job in jobs):
-                subtitle = PHASES["waiting_exit"]
         return primary, controls, subtitle
 
     def _welcome(self):

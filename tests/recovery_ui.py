@@ -89,6 +89,11 @@ def workflow():
     with patch.object(app.dialogs, "run_app") as run, patch.object(app.jobs, "get") as status:
         status.return_value = previous
         with patch.object(app, "closing_jobs", {previous["id"]}):
+            waiting = dict(previous, id="1" * 32, phase="waiting_exit", pid=None)
+            queued = app.app_row(resolve, {resolve["id"]: ([previous, waiting], {})}, {})
+            check("One pending reopen does not offer a second launch",
+                  queued.get_subtitle() == "前のアプリの終了を待っています…"
+                  and not labels(queued).intersection({"表示", "開き直す…", "起動"}))
             option = app.app_row(resolve, {resolve["id"]: ([previous], {})}, {})
             check("The app and activity rows distinguish shutdown from running",
                   option.get_subtitle() == "終了処理中" and "終了処理中" in app.log_row(previous).get_subtitle())

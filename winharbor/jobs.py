@@ -420,11 +420,14 @@ def _wait_for_exit(store, key, closing, *, timeout):
     jobs = Jobs(store)
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if store.get("jobs", key)["phase"] == "stopping":
+        current = store.get("jobs", key)
+        if current["phase"] == "stopping":
             return
         previous = [jobs.get(other) for other in closing]
-        if any(job["phase"] == "lost" for job in previous):
-            raise Problem(tr("正常に終了しなかったため、開き直しを中止しました。"))
+        for job in previous:
+            reopening = job["path"] == current["path"] and job["ended"] is not None
+            if job["phase"] == "lost" or (reopening and job["phase"] != "done"):
+                raise Problem(tr("正常に終了しなかったため、開き直しを中止しました。"))
         if all(job["ended"] is not None for job in previous):
             return
         time.sleep(0.2)

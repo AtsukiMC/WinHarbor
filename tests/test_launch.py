@@ -217,6 +217,15 @@ class LaunchTests(Case):
             _wait_for_exit(self.store, current["id"], [previous["id"]], timeout=1)
         self.assertEqual("lost", self.jobs.get(previous["id"])["phase"])
 
+    def test_failed_or_stopped_app_is_not_automatically_reopened(self):
+        previous = self.wait(self.jobs.open(self.info, extra=["fail"]))
+        current = self.wait(self.jobs.open(self.info))
+        for phase in ("failed", "app_stopped", "stopped"):
+            self.store.execute("UPDATE jobs SET phase=? WHERE id=?", phase, previous["id"])
+            self.assertEqual(phase, self.jobs.get(previous["id"])["phase"])
+            with self.subTest(phase=phase), self.assertRaisesRegex(Problem, "開き直しを中止"):
+                _wait_for_exit(self.store, current["id"], [previous["id"]], timeout=1)
+
     def test_child_lease_blocks_edit_then_releases(self):
         app = self.apps.add(self.info)
         job = self.jobs.run(app, ["hold"])
