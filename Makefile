@@ -118,6 +118,7 @@ test-everyday: build fixtures
 	WINHARBOR_TEST_SCALE=1 sh tools/isolated.sh tests/keyboard_ui.py
 	WINHARBOR_TEST_SCALE=1.25 sh tools/isolated.sh tests/keyboard_ui.py
 	sh tools/isolated.sh tests/launch_choices_ui.py
+	sh tools/isolated.sh tests/app_rows_ui.py
 	sh tools/isolated.sh tests/everyday_ui.py
 	sh tools/isolated.sh tests/setup_result_ui.py
 	sh tools/isolated.sh tests/update_ui.py

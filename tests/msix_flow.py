@@ -140,8 +140,13 @@ def exercise(source):
     app.refresh()
     yield 2300
     shot("claude-home")
-    click(app.body, "ログイン設定")
+    click(first(app.body, Adw.ActionRow, item["name"]), "アプリ設定")
+    settings = dialog()
+    yield from wait(lambda: any(isinstance(w, Gtk.Label) and w.get_text() == "claude://"
+                                for w in children(settings)))
+    click(settings, "ログイン設定")
     consent = dialog()
+    check("App settings opens the login confirmation", consent.get_title() == "Claude のログイン")
     yield 350
     shot("claude-consent", consent)
     check("Opening the sign-in settings makes no changes", not cli("claude-links")["enabled"])
@@ -156,6 +161,7 @@ def exercise(source):
     yield 300
     shot("claude-enabled", consent)
     consent.close()
+    settings.close()
     page("設定")
     yield 500
     shot("claude-settings")

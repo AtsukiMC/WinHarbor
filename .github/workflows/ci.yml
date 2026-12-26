@@ -33,7 +33,7 @@ jobs:
             build-essential gettext libx11-dev desktop-file-utils shared-mime-info xdg-utils \
             shellcheck python3-venv python3-gi python3-pil gir1.2-gtk-4.0 gir1.2-adw-1 \
             xauth xvfb x11-utils xdotool dbus-daemon librsvg2-common fonts-noto-cjk \
-            adwaita-icon-theme gsettings-desktop-schemas libglib2.0-bin zstd rpm cpio ffmpeg
+            adwaita-icon-theme gsettings-desktop-schemas libglib2.0-bin zstd rpm cpio
           /usr/bin/python3 -m venv .venv
           .venv/bin/pip install ruff==0.17.8 -r issue_service/requirements.txt
       - name: Lint, build and run the unit tests
@@ -62,6 +62,7 @@ jobs:
         run: |
           make test-report-ui test-presentation
           sh tools/isolated.sh tests/inbox_ui.py
+          sh tools/isolated.sh tests/app_rows_ui.py
           sh tools/isolated.sh tests/file_sets_ui.py
           sh tools/isolated.sh tests/update_ui.py
       - name: Build and validate native packages

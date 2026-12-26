@@ -109,9 +109,7 @@ The test did not cover AMD or Intel GPUs, Studio editions, third-party plug-ins 
 
 **Reopen after exit** — Resolve can take over a minute to finish closing its project after the window disappears. When the app list shows **Exiting**, choose **Reopen… → Reopen after exit**. WinHarbor waits up to 75 seconds for a clean exit. Canceling the wait leaves the closing process alone.
 
-**Export to MP4** — H.264 Master could not initialize the Windows Media Foundation encoder in our test. In Resolve, use **Quick Export → ProRes 422 HQ** and allow enough space for the large MOV. Once the export finishes, go to **Apps** in WinHarbor, click **Convert to MP4** next to Resolve, choose the MOV and click **Convert**.
-
-WinHarbor uses the system FFmpeg with libx264 and AAC. It converts the video to 8-bit H.264 4:2:0 and the first audio track, if present, to AAC. This is not intended for HDR or transparency. The MP4 is saved alongside the original, with a number added if needed. Existing files are preserved.
+**Video export** — In our test, H.264 Master could not initialize the Windows Media Foundation encoder. **Quick Export → ProRes 422 HQ** produced a MOV file. Check available disk space first, as ProRes files can be large.
 
 ### CrystalDiskMark reports unusually high speeds
 
