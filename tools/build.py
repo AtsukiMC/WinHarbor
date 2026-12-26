@@ -28,7 +28,7 @@ MODULES = (
     "environments", "file_prompt", "file_set_view", "file_sets", "file_support", "folder_view", "fonts", "game_files", "game_scan", "games", "graphics",
     "heroic", "i18n", "icons", "installers", "inventory", "jobs", "launch", "line_setup", "locations", "log_storage", "mimeapps", "packages",
     "pc", "pe_resources", "play", "portable", "portable_view", "portal", "preferences", "processes",
-    "protocols", "redistributables", "registry", "report_view", "reports", "resolve", "start_menu", "steam_runtime", "store", "ui", "updates", "widgets",
+    "protocols", "redistributables", "registry", "report_view", "reports", "resolve", "resolve_export", "start_menu", "steam_runtime", "store", "ui", "updates", "widgets",
     "wine", "wine_mono", "workers", "workspace", "xbox",
 )
 ASSETS = ("Play.cmd", "Xbox.cmd", "icon.svg", "program.svg", "style.css", "winharbor.desktop.in", "winharbor_badges.py")
@@ -126,6 +126,7 @@ def main():
                          "xboxPC": ["Windows 11", "Windows PowerShell", "Microsoft Store", "Gaming Services"],
                          "gameMode": ["Wine >= 11", "zstd", "Vulkan", "DXVK", "vkd3d-proton"],
                          "temporaryDllMounts": ["bubblewrap", "user namespaces"],
+                         "resolveMP4": ["FFmpeg with libx264 and AAC"],
                          "documentShortcuts": ["desktop-file-utils"],
                          "documentBadges": ["Nautilus 4", "python3-nautilus >= 4.0"],
                          "privateUpdates": ["gh"],

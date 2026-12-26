@@ -2,8 +2,17 @@
 
 from collections import Counter
 from pathlib import Path
+from threading import Event
 
-from . import diagnostics, diskmark, documents, file_support, line_setup, packages
+from . import (
+    diagnostics,
+    diskmark,
+    documents,
+    file_support,
+    line_setup,
+    packages,
+    resolve_export,
+)
 from .common import search_key
 from .document_view import download_list, offer_shortcut
 from .i18n import tr
@@ -13,6 +22,7 @@ from .widgets import (
     adaptive_status,
     box,
     button,
+    choose_file,
     details,
     listing,
     placeholder,
@@ -187,6 +197,9 @@ class AppList:
                 controls.append(shortcut)
         if duplicate:
             subtitle = "  ・  ".join(filter(None, (subtitle, app["env_name"])))
+        if diagnostics.resolve_program(app["path"]):
+            controls.append(button(tr("MP4 に変換"), host.guard(self._resolve_export),
+                                   "video-x-generic-symbolic", compact=host.split.get_collapsed()))
         item = row(app["name"], subtitle, controls=(*controls, settings))
         if running:
             # Activating the row itself must never shut down the app.
@@ -196,6 +209,48 @@ class AppList:
             host.accept_document(item, app)
         item.set_tooltip_text(app["path"] if duplicate else None)
         return item
+
+    def _resolve_export(self):
+        from .workspace import task
+
+        form = self.host.dialogs.form(tr("MP4 に変換"), width=490, height=335)
+        cancel = Event()
+        form.connect("close-request", lambda *_: cancel.set())
+        source = text("", "heading", selectable=True)
+
+        def selected(path):
+            if not cancel.is_set():
+                source.set_label(path)
+                form.submit_button.set_sensitive(bool(path))
+
+        def choose():
+            selected("")
+            choose_file(form, selected, programs=False, title=tr("MOV ファイルを選ぶ"))
+
+        def done(target):
+            if target is None:
+                return
+            form.dismiss.set_label(tr("閉じる"))
+            form.submit_button.set_visible(False)
+            form.append(text(tr("MP4 を保存しました"), "heading"), text(str(target), selectable=True),
+                        button(tr("保存先を開く"), self.host.guard(lambda: self.host.folders._reveal(target)),
+                               "folder-open-symbolic"))
+            prompt.set_visible(False)
+
+        def start():
+            path = source.get_label()
+            if not path or cancel.is_set() or form.spinner.get_spinning():
+                return
+            task(self.host, form, tr("MP4 に変換中…"),
+                 lambda progress: resolve_export.convert(path, cancel, progress), done)
+
+        prompt = box(text(tr("Resolve のクイックエクスポートで「ProRes 422 HQ」を選び、書き出した MOV を指定してください。")),
+                     button(tr("MOV ファイルを選ぶ"), choose, "folder-open-symbolic"), source,
+                     text(tr("同じフォルダーに H.264 の MP4 を作成します。元の動画と既存のファイルは残ります。"),
+                          "dim-label"))
+        form.append(prompt)
+        form.submit(tr("変換する"), start).set_sensitive(False)
+        form.present()
 
     def _running_controls(self, app, jobs, installer, settings):
         host = self.host

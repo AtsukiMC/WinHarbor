@@ -95,11 +95,21 @@ When you allow the integration, WinHarbor temporarily routes the relevant link t
 
 Look for a save dialog, another document or a tray icon. Use **Show** to bring the app forward. Choose **Stop** to request a normal exit. An updater can keep running after the parent program exits. Stopping the entire environment can interrupt other apps that share it.
 
+### Discord has a white border or flashes white during resize
+
+Quit Discord from the tray and reopen it in WinHarbor. WinHarbor adjusts the frame and repaint behaviour in the dedicated Discord environment. It preserves explicit `Decorated` and `ClientSideGraphics` values. If the environment still uses the stock colours and isn't shared with other registered apps, WinHarbor darkens the sizing frame and native Windows buttons.
+
 ### Resolve shows unsupported GPU processing mode
 
 The tested Windows setup used Ubuntu 24.04 on x86-64 with NVIDIA drivers, Vulkan and 64-bit Wine 11 or later. Close other Windows apps in the same environment, open Resolve through WinHarbor and choose **Set up and launch**. The setup adds `nvapi64.dll` to that environment’s System32 directory if absent. Other apps there can see it. They cannot run in that environment while Resolve uses it.
 
 The test did not cover AMD or Intel GPUs, Studio editions, third-party plug-ins or every media format.
+
+**Reopen after exit** — Resolve can take over a minute to finish closing its project after the window disappears. When the app list shows **Exiting**, choose **Reopen… → Reopen after exit**. WinHarbor waits up to 75 seconds for a clean exit. Canceling the wait leaves the closing process alone.
+
+**Export to MP4** — H.264 Master could not initialize the Windows Media Foundation encoder in our test. In Resolve, use **Quick Export → ProRes 422 HQ** and allow enough space for the large MOV. Once the export finishes, go to **Apps** in WinHarbor, click **Convert to MP4** next to Resolve, choose the MOV and click **Convert**.
+
+WinHarbor uses the system FFmpeg with libx264 and AAC. It converts the video to 8-bit H.264 4:2:0 and the first audio track, if present, to AAC. This is not intended for HDR or transparency. The MP4 is saved alongside the original, with a number added if needed. Existing files are preserved.
 
 ### CrystalDiskMark reports unusually high speeds
 
