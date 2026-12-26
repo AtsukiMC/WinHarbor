@@ -170,6 +170,23 @@ static int sizing_frames(char *name, Atom icon, const char *mode)
     XClearWindow(display, w);
     if (!wait_for_edge(w, orange) || !pixel(client, 951, 0, orange)) return 0;
 
+    /* Wine can redraw just the parent long after a restore, without
+     * changing geometry, title or focus. Leave the top of the client intact. */
+    usleep(360000);
+    XClearWindow(display, w);
+    XSync(display, False);
+    if (!wait_for_edge(w, orange) || !pixel(client, 951, 0, orange)) return 0;
+
+    /* A second visible pane must prevent painting, even on a watched window. */
+    Window pane = XCreateSimpleWindow(display, w, 12, 22, 300, 100, 0, 0, blue);
+    XMapWindow(display, pane);
+    XClearWindow(display, w);
+    XSync(display, False);
+    usleep(300000);
+    if (!pixel(w, 0, 100, white)) return 0;
+    XUnmapWindow(display, pane);
+    if (!wait_for_edge(w, orange)) return 0;
+
     /* A smaller pane does not identify a sizing border. */
     XResizeWindow(display, client, 700, 410);
     XClearArea(display, w, 0, 0, 0, 0, True);

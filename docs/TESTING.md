@@ -6,7 +6,7 @@ Use the run for the exact commit under review. The **Checks** job covers lint, u
 
 ## ビルドと通常のテスト
 
-一般ユーザーでソースのルートから実行します。x86_64 Linux、Python 3.11 以降、GNU Make、C コンパイラー、glibc、X11 開発ファイル、gettext が必要です。GUI は PyGObject、GTK 4.10 以降、libadwaita 1.4 以降を使います。テストには Ruff、ShellCheck、desktop-file-utils、xdg-utils、GIO も必要です。Ubuntu 用の依存関係は CI の `.github/workflows/ci.yml` を参照してください。
+一般ユーザーでソースのルートから実行します。x86_64 Linux、Python 3.11 以降、GNU Make、C コンパイラー、glibc、X11 と X Damage の開発ファイル、gettext が必要です。GUI は PyGObject、GTK 4.10 以降、libadwaita 1.4 以降を使います。テストには Ruff、ShellCheck、desktop-file-utils、xdg-utils、GIO も必要です。Ubuntu 用の依存関係は CI の `.github/workflows/ci.yml` を参照してください。
 
 ```sh
 make build

@@ -6,7 +6,7 @@ We welcome issues and pull requests in English or Japanese. Read the [code of co
 
 ## 手元で動かす
 
-x86_64 Linux の一般ユーザーで作業します。Python 3.11 以上、C コンパイラー、glibc と X11 の開発ファイル（Ubuntu の `libx11-dev`）、GNU gettext（msgfmt）、Make を使います。GUI や Wine を試すときは[動作条件](docs/GUIDE.md)も確認してください。
+x86_64 Linux の一般ユーザーで作業します。Python 3.11 以上、C コンパイラー、glibc と X11 の開発ファイル（Ubuntu の `libx11-dev` と `libxdamage-dev`）、GNU gettext（msgfmt）、Make を使います。GUI や Wine を試すときは[動作条件](docs/GUIDE.md)も確認してください。
 
 ```sh
 make build
