@@ -3,6 +3,7 @@
 import hashlib
 import os
 import shutil
+import subprocess
 import tempfile
 from dataclasses import replace
 from importlib.resources import files
@@ -10,10 +11,13 @@ from pathlib import Path
 
 from . import components, diagnostics, graphics
 from .common import Problem
+from .registry import user_values
+from .wine import prepare_window
 
 PS1080 = Path("/usr/lib/x86_64-linux-gnu/OpenNI2/Drivers/libPS1080.so.0")
 PS1080_HASH = "75053e34c276785959499284324170eef470a3607cafb326171370ca409a8259"
 COMPONENTS = ("directx", "nvidia", "ucrt")
+_OFFLOAD = {"__NV_PRIME_RENDER_OFFLOAD": "1", "__GLX_VENDOR_LIBRARY_NAME": "nvidia"}
 
 
 def supported(info):
@@ -29,6 +33,55 @@ def nvapi(prefix):
 def configured(store, prefix):
     with store.transaction() as db:
         return store.preference(db, "resolve-cuda:" + prefix.name) == "1"
+
+
+def _glx_vendor(env):
+    """Probe a real context on the launch display, independently of Vulkan."""
+    try:
+        result = subprocess.run(
+            ["/usr/bin/glxinfo", "-B"], check=False, cwd="/", env=dict(env, LC_ALL="C"),
+            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=3,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if result.returncode:
+        return None
+    for line in result.stdout.splitlines():
+        if line.startswith(b"OpenGL vendor string:"):
+            return line.partition(b":")[2].strip() or None
+    return None
+
+
+def prepare_display(session, output):
+    """Keep Resolve's OpenGL preview on the GPU used for CUDA processing."""
+    env = session.env
+    if not env.get("DISPLAY") or "DRI_PRIME" in env:
+        return session
+    if any(key in env and env[key] != value for key, value in _OFFLOAD.items()):
+        return session
+    vendor = _glx_vendor(env)
+    if not vendor or (vendor == b"NVIDIA Corporation" and _OFFLOAD.keys().isdisjoint(env)):
+        return session
+    offload = {**env, **_OFFLOAD}
+    if offload != env:
+        vendor = _glx_vendor(offload)
+    if vendor != b"NVIDIA Corporation":
+        print("[WinHarbor] Resolve · NVIDIA OpenGL is unavailable on this display.", flush=True)
+        return session
+    # Wine 11 prefers EGL, which can still select llvmpipe even when the
+    # offloaded GLX context works. Respect explicit Resolve.exe settings.
+    common = r"Software\Wine\X11 Driver"
+    app = r"Software\Wine\AppDefaults\Resolve.exe\X11 Driver"
+    try:
+        settings = user_values(session.prefix, common, app)
+    except OSError as exc:
+        print(f"[WinHarbor] Resolve · Cannot read Wine display settings: {exc}", flush=True)
+        return session
+    effective = settings[common] | settings[app]
+    if not prepare_window(session, "Resolve.exe", "UseEGL", output, section=effective):
+        return session
+    print("[WinHarbor] Resolve · NVIDIA OpenGL (GLX)", flush=True)
+    return replace(session, env=offload)
 
 
 def prompt(store, prefix, info):

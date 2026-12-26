@@ -29,6 +29,23 @@ class ProcessTests(Case):
         (self.proc / "environ").write_bytes(
             b"WINHARBOR_JOB=" + self.tag.encode() + b"\0WINEPREFIX=" + os.fsencode(self.prefix) + b"\0")
 
+    def test_frame_detection_does_not_require_an_icon_or_a_known_program(self):
+        with (patch.dict(os.environ, DISPLAY=":99", WINHARBOR_DISABLE_ADAPTERS="0"),
+              patch.object(Path, "is_file", return_value=True),
+              patch("winharbor.icons.window_pixels", return_value=None) as pixels,
+              patch.object(subprocess, "Popen") as start):
+            with processes.program_windows(self.info, self.tag):
+                self.assertEqual(start.call_args.args[0][1:],
+                                 ["_program-auto", Path(self.info.path).name, "WINHARBOR_JOB=" + self.tag])
+                start.return_value.stdin.write.assert_called_once_with(bytes(64 * 64 * 4))
+            start.reset_mock()
+            os.environ["WINHARBOR_DISABLE_ADAPTERS"] = "1"
+            with processes.program_windows(self.info, self.tag):
+                start.assert_not_called()
+            pixels.return_value = b"\xff" * (64 * 64 * 4)
+            with processes.program_windows(self.info, self.tag, native_frame=True):
+                self.assertEqual(start.call_args.args[0][1], "_program-icons")
+
     def test_identity_is_bound_to_one_launch_prefix_and_image(self):
         self.assertTrue(processes._matches(self.proc, self.prefix, self.tag, {self.image}))
         for prefix, tag, images in [

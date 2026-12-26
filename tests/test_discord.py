@@ -118,7 +118,7 @@ class WindowsDiscord(Case):
                 discord.prepare_window(self.store, session, info, 1)
                 session._setup.assert_not_called()
 
-    def test_resize_frame_only_changes_an_idle_dedicated_stock_palette(self):
+    def test_window_setup_never_recolours_the_prefix(self):
         env = discord._environment(self.store, "system")
         prefix = self.store.paths.prefix(env["id"])
         folder = discord.directory(prefix) / "app-1.0.9273"
@@ -126,26 +126,25 @@ class WindowsDiscord(Case):
         info = inspect_file(pe(folder / "Discord.exe"))
         session = Mock(prefix=prefix)
         snapshot = prefix / "user.reg"
-        stock = (r'[Control Panel\\Colors]' + "\n" +
-                 "".join(f'"{name}"="{value}"\n' for name, (value, _) in discord.FRAME_COLORS.items()))
         with patch.object(discord.registry, "import_settings") as write:
-            snapshot.write_text(stock)
-            discord.prepare_window(self.store, session, info, 1)
-            session.wait_server.assert_called_once_with(timeout=1)
-            write.assert_called_once()
-            colors = write.call_args.args[1][discord.COLORS]
-            self.assertEqual(colors["ButtonFace"], '"36 37 41"')
-            self.assertNotIn("Window", colors)
-            write.reset_mock()
-            snapshot.write_text(stock.replace("245 245 245", "123 45 67"))
-            discord.prepare_window(self.store, session, info, 1)
-            snapshot.write_text(stock)
-            session.wait_server.side_effect = Problem("busy")
-            discord.prepare_window(self.store, session, info, 1)
-            session.wait_server.side_effect = None
+            for face in ("245 245 245", "123 45 67"):
+                original = r'[Control Panel\\Colors]' + f"""
+"ButtonFace"="{face}"
+"ActiveBorder"="255 255 255"
+"InactiveBorder"="255 255 255"
+"ButtonLight"="227 227 227"
+"ButtonHilight"="255 255 255"
+"ButtonShadow"="166 166 166"
+"ButtonDkShadow"="106 106 106"
+"ButtonText"="0 0 0"
+"""
+                snapshot.write_text(original)
+                discord.prepare_window(self.store, session, info, 1)
+                self.assertEqual(snapshot.read_text(), original)
             self.envs.set_default(env["id"])
             discord.prepare_window(self.store, session, info, 1)
             write.assert_not_called()
+            session.wait_server.assert_not_called()
 
     def test_phoenix_is_discoverable_but_never_replaces_the_classic_client(self):
         env = self.initialized()

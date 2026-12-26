@@ -308,14 +308,17 @@ def program_windows(info, tag, *, native_frame=False):
         if os.environ.get("DISPLAY") and entry.is_file():
             name = Path(info.path).name
             data = window_pixels(info.path)
-            if data or native_frame:
-                mode = "_program-windows" if native_frame else "_program-icons"
+            adjust = os.environ.get("WINHARBOR_DISABLE_ADAPTERS") != "1"
+            if data or adjust:
+                mode = "_program-windows" if native_frame else "_program-auto"
+                if not adjust:
+                    mode = "_program-icons"
                 helper = subprocess.Popen([entry, mode, name, "WINHARBOR_JOB=" + tag],
                                           stdin=subprocess.PIPE, cwd="/")
                 helper.stdin.write(data or bytes(64 * 64 * 4))
                 helper.stdin.flush()
     except (OSError, ValueError, ImportError, Problem) as exc:
-        logging.getLogger(__name__).warning("ウィンドウのアイコンを設定できませんでした: %s", exc)
+        logging.getLogger(__name__).warning("ウィンドウの表示を調整できませんでした: %s", exc)
     try:
         yield
     finally:

@@ -97,13 +97,15 @@ Look for a save dialog, another document or a tray icon. Use **Show** to bring t
 
 ### Discord has a white border or flashes white during resize
 
-Quit Discord from the tray and reopen it in WinHarbor. WinHarbor adjusts the frame and repaint behaviour in the dedicated Discord environment. It preserves explicit `Decorated` and `ClientSideGraphics` values. If the environment still uses the stock colours and isn't shared with other registered apps, WinHarbor darkens the sizing frame and native Windows buttons.
+Quit Discord from the tray and reopen it in WinHarbor. WinHarbor adjusts the frame and repaint behaviour in the dedicated Discord environment. It preserves explicit `Decorated` and `ClientSideGraphics` values. On X11 and Xwayland, WinHarbor matches a detected Wine resize border to the surrounding app colour. This applies across apps and leaves the Wine colour scheme unchanged. Unrecognised borders may remain visible.
 
 ### Resolve shows unsupported GPU processing mode
 
 The tested Windows setup used Ubuntu 24.04 on x86-64 with NVIDIA drivers, Vulkan and 64-bit Wine 11 or later. Close other Windows apps in the same environment, open Resolve through WinHarbor and choose **Set up and launch**. The setup adds `nvapi64.dll` to that environment’s System32 directory if absent. Other apps there can see it. They cannot run in that environment while Resolve uses it.
 
 The test did not cover AMD or Intel GPUs, Studio editions, third-party plug-ins or every media format.
+
+**“Your GPU memory is full” during playback** — This can also happen when the OpenGL preview runs on the CPU and cannot share frames with CUDA. If `/usr/bin/glxinfo` is available (`mesa-utils` on Ubuntu), WinHarbor checks the display when launching Resolve with CUDA. It switches Resolve to GLX only when needed and after verifying that NVIDIA rendering works. If the GPU really is out of memory, close other GPU-intensive apps or lower the timeline resolution.
 
 **Reopen after exit** — Resolve can take over a minute to finish closing its project after the window disappears. When the app list shows **Exiting**, choose **Reopen… → Reopen after exit**. WinHarbor waits up to 75 seconds for a clean exit. Canceling the wait leaves the closing process alone.
 

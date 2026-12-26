@@ -2,6 +2,17 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## 3.4.0
+
+- Convert completed DaVinci Resolve MOV exports to H.264/AAC MP4 with the system FFmpeg. The original MOV and existing files are preserved. Direct H.264 Master export still failed in our Wine test.
+- When the OpenGL preview and CUDA cannot share frames, Resolve may report a full GPU. Check for a working NVIDIA GLX context before switching the preview to the GPU on systems that need offload.
+- Keep Resolve’s own controls visible when opening a project.
+- Match identifiable Wine resize borders to the app’s edge colour across X11 and Xwayland windows. Preserve desktop controls, resize handles and Wine colour settings.
+- Distinguish Resolve’s shutdown from a running editor. Queue one reopen after a clean exit, with a 75-second timeout.
+- Reduce white flashes when resizing Discord in a dedicated Wine environment.
+
+**Upgrading from 3.3.1** — No migration is needed. Quit the affected apps and reopen them after updating. FFmpeg is needed only for MP4 conversion. The automatic GPU check uses `glxinfo` when installed.
+
 ## 3.3.1
 
 - Restore the Windows Discord title bar and window controls under Wine in WinHarbor’s dedicated Discord environment. Explicit window decoration settings are preserved.

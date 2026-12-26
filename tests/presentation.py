@@ -9,7 +9,8 @@ assert root in Path.home().parents and str(root).startswith("/tmp/winharbor-qa."
 fixture = root / "wine"
 subprocess.run(["cc", "-Wall", "-Wextra", "-Werror", "tests/presentation.c", "-lX11", "-o", fixture],
                check=True, timeout=20)
-for name, mode in (("Discord.exe", "_program-windows"), ("Resolve.exe", "_program-windows"),
+for name, mode in (("Discord.exe", "_program-auto"), ("Resolve.exe", "_program-windows"),
+                   ("Example.exe", "_program-auto"), ("UnknownTool.exe", "_program-windows"),
                    ("Resolve.exe", "_program-icons")):
     with subprocess.Popen(["dist/winharbor", mode, name, "WINHARBOR_JOB=test"],
                           stdin=subprocess.PIPE) as helper:
