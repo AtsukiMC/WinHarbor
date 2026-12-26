@@ -2200,6 +2200,7 @@ msgstr "Loading log…"
 msgid "ログインをやり直しても、同じ版を入れ直しても解決しません。Windows の機能を提供する Wine 側のファイルに署名がないためです。"
 msgstr "A file provided by Wine lacks a signature. Signing in again or reinstalling the same version won’t resolve this."
 
+#, python-brace-format
 msgid "ログイン後に {0} に戻りますか？"
 msgstr "Return to {0} after sign-in?"
 
