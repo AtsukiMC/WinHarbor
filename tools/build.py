@@ -48,7 +48,7 @@ def zipapp(output):
         os.environ.get("CC", "cc"), "-Os", "-s", "-Wall", "-Wextra", "-Werror",
         "-fPIE", "-pie", "-fstack-protector-strong", "-D_FORTIFY_SOURCE=2",
         "-Wl,-z,relro,-z,now", str(BASE / "tools/launcher.c"), str(BASE / "tools/windows.c"),
-        str(BASE / "tools/presentation.c"), "-lX11", "-o", output,
+        str(BASE / "tools/presentation.c"), str(BASE / "tools/frames.c"), "-lX11", "-o", output,
     ], check=True)
     with output.open("rb") as program:
         if program.read(4) != b"\x7fELF":

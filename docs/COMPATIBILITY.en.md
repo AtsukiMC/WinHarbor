@@ -97,7 +97,7 @@ Look for a save dialog, another document or a tray icon. Use **Show** to bring t
 
 ### Discord has a white border or flashes white during resize
 
-Quit Discord from the tray and reopen it in WinHarbor. WinHarbor adjusts the frame and repaint behaviour in the dedicated Discord environment. It preserves explicit `Decorated` and `ClientSideGraphics` values. If the environment still uses the stock colours and isn't shared with other registered apps, WinHarbor darkens the sizing frame and native Windows buttons.
+Quit Discord from the tray and reopen it in WinHarbor. WinHarbor adjusts the frame and repaint behaviour in the dedicated Discord environment. It preserves explicit `Decorated` and `ClientSideGraphics` values. On X11 and Xwayland, WinHarbor matches a detected Wine resize border to the surrounding app colour. This applies across apps and leaves the Wine colour scheme unchanged. Unrecognised borders may remain visible.
 
 ### Resolve shows unsupported GPU processing mode
 

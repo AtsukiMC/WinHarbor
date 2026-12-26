@@ -8,13 +8,15 @@
 #include <unistd.h>
 
 int manage_windows(bool present, bool single);
-int present_program(const char *program, const char *marker, bool use_frame);
+int present_program(const char *program, const char *marker, bool adjust, bool controls);
 
 int main(int argc, char **argv) {
     if (argc == 4 && strcmp(argv[1], "_program-windows") == 0)
-        return present_program(argv[2], argv[3], true);
+        return present_program(argv[2], argv[3], true, true);
+    if (argc == 4 && strcmp(argv[1], "_program-auto") == 0)
+        return present_program(argv[2], argv[3], true, false);
     if (argc == 4 && strcmp(argv[1], "_program-icons") == 0)
-        return present_program(argv[2], argv[3], false);
+        return present_program(argv[2], argv[3], false, false);
     if (argc == 2 && strcmp(argv[1], "_close-windows") == 0)
         return manage_windows(false, false);
     if (argc == 2 && strcmp(argv[1], "_close-document") == 0)
