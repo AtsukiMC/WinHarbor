@@ -14,7 +14,7 @@ struct request {
     unsigned long pids[256];
     Window clients[MAX_WINDOWS], prompt, prompt_root;
     int count, sent, remaining, clients_found;
-    bool single;
+    bool single, probe;
 };
 
 /* It is normal for a window to disappear during enumeration. */
@@ -152,28 +152,40 @@ static bool managed_windows(Display *display, Window root, struct request *reque
     int format;
     unsigned long size, extra;
     unsigned char *data = NULL;
-    bool sent = false;
+    bool success = false;
     if (XGetWindowProperty(display, root, stacking, 0, MAX_WINDOWS, False, XA_WINDOW,
                            &type, &format, &size, &extra, &data) == Success &&
         type == XA_WINDOW && format == 32 && !extra && data) {
+        /* A complete list with no matching clients is the only positive
+         * evidence of a hidden app. A missing WM or truncated list is not. */
+        success = request->probe;
         Window *windows = (Window *)data;
         for (unsigned long i = size; i > 0; --i) {
             Window window = windows[i - 1];
             if (!targeted(display, window, request)) continue;
+            if (request->probe) {
+                success = false;
+                break;
+            }
             if (request->single) {
                 collect(display, window, request);
             } else {
-                sent = activate(display, root, window);
+                success = activate(display, root, window);
                 break;
             }
         }
     }
     if (data) XFree(data);
-    return sent;
+    return success;
 }
 
-int manage_windows(bool present, bool single) {
-    struct request request = { .remaining = MAX_WINDOWS, .single = single };
+int manage_windows(const char *action) {
+    bool present = strcmp(action, "_present-window") == 0;
+    bool single = strcmp(action, "_close-document") == 0;
+    bool probe = strcmp(action, "_windows-hidden") == 0;
+    if (!present && !single && !probe && strcmp(action, "_close-windows") != 0)
+        return -1;
+    struct request request = { .remaining = MAX_WINDOWS, .single = single, .probe = probe };
     unsigned long pid;
     while (scanf("%lu", &pid) == 1) {
         if (pid <= 1 || pid > 0x7fffffff || request.count == 256) return 2;
@@ -191,7 +203,12 @@ int manage_windows(bool present, bool single) {
     request.dialog = XInternAtom(display, "_NET_WM_WINDOW_TYPE_DIALOG", False);
     for (int s = 0; s < ScreenCount(display); ++s) {
         Window root = RootWindow(display, s);
-        if (!present && !single) {
+        if (probe) {
+            if (!managed_windows(display, root, &request)) {
+                XCloseDisplay(display);
+                return 1;
+            }
+        } else if (!present && !single) {
             visit(display, root, 3, &request);
         } else if (managed_windows(display, root, &request)) {
             request.sent++;
@@ -211,5 +228,5 @@ int manage_windows(bool present, bool single) {
     for (int i = 0; i < request.clients_found; ++i)
         request_close(display, request.clients[i], &request);
     XCloseDisplay(display);
-    return request.sent ? 0 : 1;
+    return probe || request.sent ? 0 : 1;
 }

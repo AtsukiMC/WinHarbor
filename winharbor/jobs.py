@@ -34,8 +34,7 @@ from .diagnostics import (
     explain,
     failed_framework_install,
     installer_file,
-    resolve_closing,
-    resolve_program,
+    shutdown_hint,
 )
 from .environments import Environments
 from .i18n import tr
@@ -281,6 +280,24 @@ class Jobs:
         with self._running_app(key) as (item, prefix):
             return processes.present(item, prefix)
 
+    def hidden(self, key):
+        """A failed observation must not trigger a force-stop prompt."""
+        try:
+            with self._running_app(key) as (item, prefix):
+                return processes.hidden(item, prefix)
+        except (Problem, OSError) as exc:
+            # Exit between the ordinary close request and this probe is common.
+            logging.getLogger(__name__).debug("Window probe skipped: %s", exc)
+            return False
+
+    def exclusive(self, environment):
+        """Does an existing operation prevent any additional Wine client?"""
+        try:
+            with self.envs.lease(environment, shared=True):
+                return False
+        except BlockingIOError:
+            return True
+
     def present_existing(self, app):
         """Prefer the newest visible window; a later launcher may have no window of its own."""
         for job in self.list(active=True, environment=app["environment"]):
@@ -332,9 +349,11 @@ class Jobs:
         return [r for r in rows if not active or r["ended"] is None]
 
     def closing(self, job):
-        if job["phase"] != "running" or not resolve_program(job["path"]):
-            return False
-        return resolve_closing(self.store.paths.prefix(job["environment"]), job["started"])
+        """Only verified shutdowns may delay another launch for this prefix."""
+        if job["phase"] in ("draining", "app_stopped", "app_stopping"):
+            return True
+        return job["phase"] == "running" and shutdown_hint(
+            job["path"], self.store.paths.prefix(job["environment"]), job["started"])
 
     def _read(self, key):
         path = self.store.paths.log(key)
@@ -408,7 +427,7 @@ def _closing_jobs(store, env_id):
     closing = []
     jobs = Jobs(store)
     for job in jobs.list(active=True, environment=env_id):
-        if job["phase"] in ("draining", "app_stopped", "app_stopping") or jobs.closing(job):
+        if jobs.closing(job):
             closing.append(job["id"])
         elif job["phase"] in ("running", "stopping"):
             return []
@@ -481,9 +500,9 @@ def supervise(key):
                     else:
                         progress("running", pid=child.pid)
                         break
-                # Resolve can spend over a minute shutting down after its
-                # window closes. Match the desktop's explicit reopen action.
-                _wait_for_exit(store, key, closing, timeout=75 if resolve_program(row["path"]) else 12)
+                # An app can spend over a minute flushing data after its
+                # window closes. Match the explicit desktop reopen action.
+                _wait_for_exit(store, key, closing, timeout=75)
             code = child.wait()
             print(f"[WinHarbor] 親の終了値 {code}", flush=True)
             # A launcher may give its own window and login session to a second

@@ -152,6 +152,22 @@ def workflow():
     check("Stop closes only the successor after the original EXE exits",
           (drive / "restarted.requested").exists() and not confirmation()
           and not (drive / "other.requested").exists() and not (drive / "busy.requested").exists())
+    if sys.argv[1:] == ["--with-wm"]:
+        tray = start("tray", "常駐テスト", 64)
+        yield from wait(lambda: (drive / "tray.visible").exists() and visible("常駐テスト", "停止"))
+        click(current("常駐テスト"), "停止")
+        yield from wait(lambda: (drive / "tray.hidden").exists() and confirmation())
+        warning = confirmation()
+        check("Any app that hides after closing gets a cancellable follow-up, never an automatic kill",
+              "常駐テスト" in warning.get_heading() and "通知領域" in warning.get_body()
+              and warning.get_default_response() == "close" and app.jobs.get(tray)["phase"] == "running")
+        click(warning, "キャンセル")
+        yield from wait(lambda: not confirmation() and visible("常駐テスト", "停止"))
+        check("Cancelling keeps the hidden app alive", app.jobs.get(tray)["phase"] == "running")
+        click(current("常駐テスト"), "停止")
+        yield from wait(confirmation)
+        click(confirmation(), "強制停止")
+        yield from wait(lambda: not confirmation() and app.jobs.get(tray)["phase"] == "app_stopped")
     click(current("文書の編集"), "停止")
     yield from wait(lambda: (drive / "busy.requested").exists() and visible("文書の編集", "強制停止…"))
     check("Close pending for a busy app shows a separate force action",
@@ -162,6 +178,7 @@ def workflow():
         manager = xdo("search", "--onlyvisible", "--name", "^WinHarbor$")
         xdo("windowactivate", "--sync", manager, "windowmove", "--sync", manager, "0", "0")
     yield 2300
+    check("No tray prompt appears over a busy window", not confirmation())
     shot("stop-pending")
     click(current("文書の編集"), "強制停止…")
     yield from wait(confirmation)

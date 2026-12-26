@@ -182,6 +182,15 @@ class LaunchTests(Case):
         os.mkfifo(log)
         self.assertFalse(diagnostics.resolve_closing(self.folder, 0))
 
+    def test_closing_uses_job_state_and_ignores_other_products_logs(self):
+        env = self.envs.create("test")
+        job = {"environment": env["id"], "path": self.info.path, "started": 0, "phase": "running"}
+        log = self.resolve_log(self.store.paths.prefix(env["id"]))
+        log.write_bytes(b"Accepted close event on main window")
+        self.assertFalse(self.jobs.closing(job))
+        for phase in ("draining", "app_stopping", "app_stopped"):
+            self.assertTrue(self.jobs.closing(dict(job, phase=phase)))
+
     def test_resolve_closing_waits_without_holding_startup_gate(self):
         env = self.initialized()
         prefix = self.envs.prefix(env)

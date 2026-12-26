@@ -638,8 +638,8 @@ msgstr "Open App settings for Claude for Windows, then select Sign-in settings."
 msgid "Windows 版 Claude のログイン"
 msgstr "Claude for Windows sign-in"
 
-msgid "Windows 版 Claude はまだ実行中です"
-msgstr "Claude for Windows is still running"
+msgid "「{0}」はまだ実行中です"
+msgstr "“{0}” is still running"
 
 msgid "Windows 版 Claude は追加済みです。もう一度インストールする必要はありません。"
 msgstr "Claude for Windows is already installed. No need to reinstall."
@@ -656,9 +656,6 @@ msgstr "Discord for Windows"
 #, python-brace-format
 msgid "Windows 版 Discord は winharbor package discord {0} で追加できます。元のセットアップを実行するには --original を指定してください。"
 msgstr "Use winharbor package discord {0} to add Discord for Windows or --original to run the original installer."
-
-msgid "Windows 版 Discord はまだ実行中です"
-msgstr "Discord for Windows is still running"
 
 msgid "Windows 版 Discord を専用の環境に追加（Wine 11 と Wine Mono を必要に応じて取得）"
 msgstr "Add Discord for Windows in its own environment (download Wine 11 and Wine Mono as needed)"
@@ -3293,11 +3290,8 @@ msgstr "Add images"
 msgid "画面に接続できません。端末では winharbor open または run を使用してください。"
 msgstr "Can’t connect to the display. Use winharbor open or run from a terminal."
 
-msgid "画面を閉じても通知領域に残ることがあります。「ファイル」から終了できないときは、Windows 版 Claude だけを強制停止できます。\n\n保存していない作業は失われます。"
-msgstr "Claude may stay in the system tray. If you can’t quit from the File menu, you can force stop just Claude for Windows.\n\nUnsaved work will be lost."
-
-msgid "画面を閉じても通知領域に残ることがあります。強制停止すると通話や送信中の処理も中断します。保存していない作業は失われます。"
-msgstr "Discord may stay in the system tray. Force stopping interrupts calls and transfers. Unsaved work will be lost."
+msgid "アプリが通知領域に残っているか、終了処理が続いています。強制停止すると処理が中断され、保存していない作業は失われます。"
+msgstr "The app may be in the system tray or finishing up. Force stopping interrupts ongoing work and discards unsaved changes."
 
 msgid "登録"
 msgstr "Register"
@@ -3772,9 +3766,6 @@ msgstr "Choose a regular file."
 
 msgid "通知領域に残っていることがあります。もう一度開くと、アプリによっては新しいウィンドウが開きます。"
 msgstr "It may still be in the system tray. Reopening may start another window."
-
-msgid "通知領域に残っている場合は、もう一度開くと画面に戻れます。終了するときは左上のメニューから「ファイル」→「終了」を選びます。"
-msgstr "If the app is in the system tray, reopen it to show the window. Choose File → Quit to exit."
 
 msgid "連携して起動"
 msgstr "Connect and launch"

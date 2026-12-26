@@ -29,6 +29,11 @@ def resolve_program(path):
         "blackmagic design", "davinci resolve", "resolve.exe")
 
 
+def shutdown_hint(path, prefix, started):
+    """Only apply a vendor's log format to the corresponding application."""
+    return resolve_program(path) and resolve_closing(prefix, started)
+
+
 def resolve_closing(prefix, started):
     """A hint to wait for a lease, never proof that a process has exited."""
     from .locations import profile_path

@@ -86,6 +86,38 @@ class ProcessTests(Case):
                 self.assertEqual("_close-windows", run.call_args.args[0][1])
             terminate.assert_not_called()
 
+    def test_hidden_check_is_read_only_and_requires_an_identified_launch(self):
+        with (patch.object(processes, "_targets", return_value={12: 3, 14: 5}) as targets,
+              patch.object(processes, "_window_request", return_value=True) as request,
+              patch("signal.pidfd_send_signal") as send):
+            self.assertTrue(processes.hidden(self.job, self.prefix))
+            request.assert_called_once_with("_windows-hidden", {12: 3, 14: 5})
+            targets.return_value = {}
+            with self.assertRaisesRegex(Problem, "特定できません"):
+                processes.hidden(self.job, self.prefix)
+            self.assertEqual(1, request.call_count)
+            send.assert_not_called()
+
+    def test_lease_mode_not_program_name_determines_if_another_launch_can_start(self):
+        env = self.envs.create("test")
+        self.assertFalse(self.jobs.exclusive(env["id"]))
+        with self.envs.lease(env["id"], shared=True):
+            self.assertFalse(self.jobs.exclusive(env["id"]))
+        with self.envs.lease(env["id"]):
+            self.assertTrue(self.jobs.exclusive(env["id"]))
+        self.assertFalse(self.jobs.exclusive(env["id"]))
+
+    def test_other_office_suites_use_the_same_shared_document_safeguards(self):
+        folder = self.prefix / "drive_c/Program Files (x86)/Document Suite 24/program"
+        folder.mkdir(parents=True)
+        host = folder / "soffice.bin"
+        job = dict(self.job, path=str(folder / "SWriter.EXE"))
+        self.assertEqual(host, processes.document_host(job, self.prefix))
+        with patch("signal.pidfd_send_signal") as send, self.assertRaisesRegex(Problem, "Document Suite 24"):
+            processes.stop(job, self.prefix, force=True)
+        send.assert_not_called()
+        self.assertIsNone(processes.document_host(job, self.prefix / "other"))
+
     def test_shared_documents_are_never_signal_targets_or_ordinary_executables(self):
         folder = self.prefix / "drive_c/Program Files/LibreOffice/program"
         folder.mkdir(parents=True)
