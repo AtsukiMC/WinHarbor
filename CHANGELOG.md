@@ -2,6 +2,16 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## 3.5.0
+
+- Find more Windows apps in per-user installation folders and Downloads. Use Windows file type registrations to suggest apps, including those missing from WinHarbor’s list of familiar names. If a ZIP contains several possible apps, choose which one to open.
+- Launch desktop apps according to the EXE’s GUI subsystem so that save prompts can appear instead of being redirected to a log.
+- If a window has two title bars, enable **Prefer the app’s own title bar (X11)** in its advanced settings. Reopen the app to apply the change. This also works on Xwayland.
+- Check for open windows before offering to stop an app that may still be in the tray. Wait for a previous session to finish closing when it blocks a restart.
+- Recognize more browser return links from Windows apps on mapped drives and from verified Win32 MSIX packages. Each link still requires your permission.
+
+**Upgrading from 3.4.1** — Existing apps, file sets and preferences are preserved. The title bar setting defaults to automatic. To detect a protocol declared by a previously imported MSIX, add the original signed package again.
+
 ## 3.4.1
 
 - Remove the **Convert to MP4** button and converter added for Resolve in 3.4.0. Existing videos and file associations stay intact.
