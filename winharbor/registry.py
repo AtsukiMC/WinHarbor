@@ -1,9 +1,11 @@
-"""Read Windows App Paths and file type hints without interpreting shell commands."""
+"""Read Wine registry snapshots and import trusted settings through Wine."""
 
 import os
 import re
 import stat
+import tempfile
 from functools import lru_cache
+from pathlib import Path
 
 from .common import Problem, file_identity
 from .documents import GROUPS
@@ -28,6 +30,37 @@ def registry_string(text):
         return chr(int(number, 16)) if number else literal
     raw = _ESCAPE.sub(replace, text)
     return raw.encode("utf-16le", "surrogatepass").decode("utf-16le", "replace")
+
+
+def user_values(prefix, *names):
+    # Read only the relevant names from the last flushed Wine snapshot.
+    sections = {key: {} for key in names}
+    keys = {key.casefold(): values for key, values in sections.items()}
+    section = None
+    with (prefix / "user.reg").open(encoding="utf-8", errors="replace") as source:
+        for line in source:
+            if line.startswith("["):
+                name = line[1:].partition("]")[0].replace("\\\\", "\\")
+                section = keys.get(name.casefold())
+            elif section is not None and (field := re.fullmatch(r'"([^"]+)"=(.*)', line.rstrip())):
+                section[registry_string(field[1]).casefold()] = field[2]
+    return sections
+
+
+def import_settings(session, entries, output):
+    if not entries:
+        return
+    lines = ["Windows Registry Editor Version 5.00"]
+    for key, values in entries.items():
+        lines.extend(("", f"[HKEY_CURRENT_USER\\{key}]"))
+        lines.extend(f'"{name}"={value}' for name, value in values.items())
+    # The random path is inside an already checked C: drive. Importing all
+    # settings at once avoids a new Windows process per value.
+    drive = session.prefix / "drive_c"
+    with tempfile.NamedTemporaryFile(suffix=".reg", dir=drive) as f:
+        f.write(("\r\n".join(lines) + "\r\n").encode("utf-16"))
+        f.flush()
+        session._setup(session._helper("reg", "import", "C:\\" + Path(f.name).name), output)
 
 
 def _program_name(line):

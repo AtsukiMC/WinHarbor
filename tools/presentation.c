@@ -5,6 +5,7 @@
 #include <X11/Xutil.h>
 #include <errno.h>
 #include <poll.h>
+#include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -67,23 +68,37 @@ static int belongs(unsigned long pid, const char *marker)
 
 static void apply(Display *d, Window w, const char *program, const char *marker)
 {
+    if (w == DefaultRootWindow(d)) return;
+    /* A new top-level can be mapped before Wine publishes its class or PID.
+     * Subscribe before querying so a late property cannot slip through. */
+    if (custom_frame) XSelectInput(d, w, PropertyChangeMask);
     XClassHint hint = {0};
     if (!XGetClassHint(d, w, &hint)) return;
     int matches = hint.res_class && !strcasecmp(hint.res_class, program);
     XFree(hint.res_class);
     XFree(hint.res_name);
-    if (!matches) return;
+    if (!matches) {
+        if (custom_frame) XSelectInput(d, w, NoEventMask);
+        return;
+    }
     unsigned long n;
     unsigned long *pid = property(d, w, pid_atom, XA_CARDINAL, 1, &n);
     if (!pid) return;
     int owned = belongs(*pid, marker);
     XFree(pid);
-    if (!owned) return;
-    XSelectInput(d, w, PropertyChangeMask);
+    if (!owned) {
+        if (custom_frame) XSelectInput(d, w, NoEventMask);
+        return;
+    }
+    if (!custom_frame) XSelectInput(d, w, PropertyChangeMask);
     /* Wine may publish its small icon after mapping. Ignore our own events. */
     if (has_icon) {
         unsigned long *current = property(d, w, icon_atom, XA_CARDINAL, PIXELS + 2, &n);
-        int same = current && n == PIXELS + 2 && !memcmp(current, icon, sizeof icon);
+        /* Xlib can sign-extend 32-bit ARGB pixels when long is 64 bits.
+         * Compare the wire values or each icon update triggers another. */
+        int same = current && n == PIXELS + 2;
+        for (unsigned long i = 0; same && i < n; ++i)
+            same = (uint32_t)current[i] == icon[i];
         XFree(current);
         if (!same)
             XChangeProperty(d, w, icon_atom, XA_CARDINAL, 32, PropModeReplace,
@@ -91,9 +106,13 @@ static void apply(Display *d, Window w, const char *program, const char *marker)
     }
     Window parent;
     XWindowAttributes a;
-    if (!custom_frame || XGetTransientForHint(d, w, &parent) ||
-        !XGetWindowAttributes(d, w, &a) || a.override_redirect ||
-        a.width < 640 || a.height < 400) return;
+    if (!custom_frame || XGetTransientForHint(d, w, &parent)) return;
+    /* Watch for the initial resize only. Normal editor resizes should not
+     * re-read the process environment and icon for every pointer motion. */
+    XSelectInput(d, w, PropertyChangeMask | StructureNotifyMask);
+    if (!XGetWindowAttributes(d, w, &a) || a.width < 640 || a.height < 400) return;
+    XSelectInput(d, w, PropertyChangeMask);
+    if (a.override_redirect) return;
     unsigned long *kind = property(d, w, types, XA_ATOM, 16, &n);
     int main_window = !kind || kind[0] == normal;
     XFree(kind);
@@ -109,7 +128,7 @@ static void apply(Display *d, Window w, const char *program, const char *marker)
     XChangeProperty(d, w, motif, motif, 32, PropModeReplace, (unsigned char *)flags, 5);
 }
 
-int present_program(const char *program, const char *marker)
+int present_program(const char *program, const char *marker, bool use_frame)
 {
     uint32_t data[PIXELS];
     if (fread(data, sizeof *data, PIXELS, stdin) != PIXELS) return 1;
@@ -118,7 +137,7 @@ int present_program(const char *program, const char *marker)
         if (data[i]) has_icon = 1;
     }
     /* Discord under Wine can rely entirely on the desktop's close button. */
-    custom_frame = !strcasecmp(program, "Resolve.exe");
+    custom_frame = use_frame && !strcasecmp(program, "Resolve.exe");
     if (!has_icon && !custom_frame) return 0;
     Display *d = XOpenDisplay(NULL);
     if (!d) return 1;
@@ -150,10 +169,19 @@ int present_program(const char *program, const char *marker)
             XEvent e;
             XNextEvent(d, &e);
             if (e.type == PropertyNotify && e.xproperty.atom == clients) refresh = 1;
-            if (e.type == PropertyNotify && (e.xproperty.atom == icon_atom ||
-                                             e.xproperty.atom == motif))
-                apply(d, e.xproperty.window, program, marker);
+            if (e.type == PropertyNotify) {
+                Atom key = e.xproperty.atom;
+                if (key == icon_atom || key == motif || (custom_frame &&
+                    (key == XA_WM_CLASS || key == pid_atom || key == XA_WM_TRANSIENT_FOR || key == types)))
+                    apply(d, e.xproperty.window, program, marker);
+            }
             if (e.type == MapNotify) apply(d, e.xmap.window, program, marker);
+            /* A small placeholder can become the editor in place, even after
+             * the desktop has reparented it. Ignore unrelated root events. */
+            if (custom_frame && e.type == ConfigureNotify &&
+                e.xconfigure.event == e.xconfigure.window &&
+                e.xconfigure.width >= 640 && e.xconfigure.height >= 400)
+                apply(d, e.xconfigure.window, program, marker);
         }
     }
     XCloseDisplay(d);

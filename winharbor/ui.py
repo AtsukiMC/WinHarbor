@@ -89,12 +89,14 @@ def stamp(job):
     return datetime.fromtimestamp(job["started"]).strftime("%m/%d %H:%M")
 
 
-def job_subtitle(job):
+def job_subtitle(job, *, closing=False):
     code = tr(" ・ 終了値 {0}", job['code']) if job["code"] is not None else ""
     phase = phase_label(job)
     if job["phase"] == "running":
         code = ""  # The launcher can exit before its replacement window.
-        if job["kind"] in ("msi", "dependency"):
+        if closing:
+            phase = tr("終了処理中")
+        elif job["kind"] in ("msi", "dependency"):
             phase = tr("インストール中")
     elif job["phase"] == "draining" and job["code"] == 0:
         phase, code = tr("ほかの処理が続いています"), ""
@@ -126,6 +128,7 @@ class Harbor(Adw.Application):
         self.error_code = 0
         self.last_change = None
         self.last_active = ()
+        self.closing_jobs = set()
         self.probe_number = 0
         self.icon_queue = []
         self.menu_rows = []
@@ -499,11 +502,14 @@ class Harbor(Adw.Application):
         with report_errors(lambda exc: error(self.window, exc)):
             changed = self.store.filename.stat().st_mtime_ns, receipt_revision(self.store)
             if changed != self.last_change or self.last_active:
-                active = tuple((j["id"], j["phase"]) for j in self.jobs.list(active=True))
+                jobs = self.jobs.list(active=True)
+                active = tuple((j["id"], j["phase"]) for j in jobs)
+                closing = {j["id"] for j in jobs if self.jobs.closing(j)}
                 self.dialogs.sync_stops({key for key, phase in active if phase == "running"})
                 if self.last_active and not active:
                     self.recover_links()
-                if changed != self.last_change or active != self.last_active:
+                if changed != self.last_change or active != self.last_active or closing != self.closing_jobs:
+                    self.closing_jobs = closing
                     self.refresh()
                 self.last_active = active
                 self.last_change = changed
@@ -853,7 +859,8 @@ class Harbor(Adw.Application):
         controls = [show]
         if job["phase"] == "running" and job["kind"] == "exe":
             controls.insert(0, self.stop_button([job]))
-        result = row(job["title"], job_subtitle(job), image=symbol, controls=controls)
+        subtitle = job_subtitle(job, closing=job["id"] in self.closing_jobs)
+        result = row(job["title"], subtitle, image=symbol, controls=controls)
         result.set_activatable_widget(show)
         return result
 

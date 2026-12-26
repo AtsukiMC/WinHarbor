@@ -34,6 +34,8 @@ from .diagnostics import (
     explain,
     failed_framework_install,
     installer_file,
+    resolve_closing,
+    resolve_program,
 )
 from .environments import Environments
 from .i18n import tr
@@ -43,6 +45,7 @@ from .store import Store
 PHASES = {
     "queued": tr("起動待ち"), "checking": tr("環境を確認中"), "initializing": tr("環境を初期化中"),
     "configuring": tr("Windows を設定中"), "starting": tr("起動中"), "running": tr("実行中"),
+    "waiting_exit": tr("前のアプリの終了を待っています…"),
     "draining": tr("同じ環境のほかの処理が終わるのを待っています"), "done": tr("終了"), "failed": tr("エラー"),
     "app_stopping": tr("停止処理中"), "app_stopped": tr("アプリを停止しました"),
     "stopping": tr("停止処理中"), "stopped": tr("環境を停止しました"), "lost": tr("監視が中断されました"),
@@ -328,6 +331,11 @@ class Jobs:
         rows = [self._refresh(item) for item in rows]
         return [r for r in rows if not active or r["ended"] is None]
 
+    def closing(self, job):
+        if job["phase"] != "running" or not resolve_program(job["path"]):
+            return False
+        return resolve_closing(self.store.paths.prefix(job["environment"]), job["started"])
+
     def _read(self, key):
         path = self.store.paths.log(key)
         with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
@@ -395,6 +403,37 @@ class Jobs:
             time.sleep(0.12)
 
 
+def _closing_jobs(store, env_id):
+    """Wait only for known shutdowns. Other live programs must be left alone."""
+    closing = []
+    jobs = Jobs(store)
+    for job in jobs.list(active=True, environment=env_id):
+        if job["phase"] in ("draining", "app_stopped", "app_stopping") or jobs.closing(job):
+            closing.append(job["id"])
+        elif job["phase"] in ("running", "stopping"):
+            return []
+    return closing
+
+
+def _wait_for_exit(store, key, closing, *, timeout):
+    # The old worker needs the same startup gate to finish. Never hold it here.
+    jobs = Jobs(store)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        current = store.get("jobs", key)
+        if current["phase"] == "stopping":
+            return
+        previous = [jobs.get(other) for other in closing]
+        for job in previous:
+            reopening = job["path"] == current["path"] and job["ended"] is not None
+            if job["phase"] == "lost" or (reopening and job["phase"] != "done"):
+                raise Problem(tr("正常に終了しなかったため、開き直しを中止しました。"))
+        if all(job["ended"] is not None for job in previous):
+            return
+        time.sleep(0.2)
+    raise Problem(tr("前のアプリがまだ終了していません。「実行状況」で確認してください。"))
+
+
 def supervise(key):
     """Private worker entry point. Only the Wine loader starts Windows processes."""
     from . import browser
@@ -418,19 +457,33 @@ def supervise(key):
         with ExitStack() as stack:
             electron = bool(row["path"]) and (Path(row["path"]).parent / "resources/app.asar").is_file()
             output = stack.enter_context(_output(terminal=electron))
-            with envs.gate(env_id, wait=True):
-                env = store.get("environments", env_id)
-                if env["windows"] != request["windows"] or env["runtime"] != request["runtime"]:
-                    raise Problem("起動前に環境設定が変更されました。もう一度お試しください。")
-                if row["app"] and store.get("apps", row["app"]) != request["app"]:
-                    raise Problem("起動前にアプリの登録が変更されました。もう一度お試しください。")
-                session = envs.prepare(env, output, progress)
-                if row["kind"] == "init":
-                    progress("done", ended=time.time(), code=0)
-                    return 0
-                from .launch import start
-                child, info, setup = start(store, envs, env, row, request, session, output, stack, progress)
-                progress("running", pid=child.pid)
+            from .launch import LeaseBusy, start
+            for retry in (False, True):
+                with envs.gate(env_id, wait=True):
+                    if retry and store.get("jobs", key)["phase"] == "stopping":
+                        progress("stopped", ended=time.time())
+                        return 0
+                    env = store.get("environments", env_id)
+                    if env["windows"] != request["windows"] or env["runtime"] != request["runtime"]:
+                        raise Problem("起動前に環境設定が変更されました。もう一度お試しください。")
+                    if row["app"] and store.get("apps", row["app"]) != request["app"]:
+                        raise Problem("起動前にアプリの登録が変更されました。もう一度お試しください。")
+                    session = envs.prepare(env, output, progress)
+                    if row["kind"] == "init":
+                        progress("done", ended=time.time(), code=0)
+                        return 0
+                    try:
+                        child, info, setup = start(store, envs, env, row, request, session, output, stack, progress)
+                    except LeaseBusy:
+                        if retry or not (closing := _closing_jobs(store, env_id)):
+                            raise
+                        progress("waiting_exit")
+                    else:
+                        progress("running", pid=child.pid)
+                        break
+                # Resolve can spend over a minute shutting down after its
+                # window closes. Match the desktop's explicit reopen action.
+                _wait_for_exit(store, key, closing, timeout=75 if resolve_program(row["path"]) else 12)
             code = child.wait()
             print(f"[WinHarbor] 親の終了値 {code}", flush=True)
             # A launcher may give its own window and login session to a second

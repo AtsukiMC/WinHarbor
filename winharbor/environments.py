@@ -300,7 +300,8 @@ class Environments:
                 # The same gate protects the transition from running to draining.
                 # Parents that had already exited keep their original outcome.
                 self.store.execute(
-                    "UPDATE jobs SET phase='stopping' WHERE environment=? AND phase='running' AND ended IS NULL",
+                    "UPDATE jobs SET phase='stopping' WHERE environment=? "
+                    "AND phase IN ('running','waiting_exit') AND ended IS NULL",
                     key)
         except BlockingIOError as exc:
             raise Problem("初期化または起動処理の完了を待ってください。") from exc

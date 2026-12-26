@@ -1,14 +1,20 @@
 """Prepare compatibility hooks within a worker's prefix gate and lease."""
 
+import os
 from dataclasses import replace
 from pathlib import Path
 
 from . import browser, diskmark, drives, processes, resolve
 from .apps import compatible
 from .common import Problem, arguments, digest, inspect_file, working_directory
-from .diagnostics import installer_file
+from .diagnostics import installer_file, resolve_program
 from .graphics import launch_session
 from .locations import document_args
+from .wine import prepare_window
+
+
+class LeaseBusy(Problem):
+    """The launch did not acquire the prefix lease. No program was started."""
 
 
 def _prepare(store, envs, env, row, request, session, output, stack):
@@ -23,7 +29,7 @@ def _prepare(store, envs, env, row, request, session, output, stack):
         # System32. Keep the Resolve runtime out of other clients.
         stack.enter_context(envs.lease(env_id, shared=not (mono or discord_setup or cuda)))
     except BlockingIOError as exc:
-        raise Problem("この環境は使用中です。アプリやインストーラーを閉じてからやり直してください。") from exc
+        raise LeaseBusy("この環境は使用中です。アプリやインストーラーを閉じてからやり直してください。") from exc
     if info.path != row["path"] or list(info.identity) != request["identity"]:
         raise Problem("起動前にファイルが変更されました。もう一度選択してください。")
     compatible(env, info)
@@ -59,6 +65,11 @@ def start(store, envs, env, row, request, session, output, stack, progress):
         discord.prepare_window(store, session, info, output)
         if discord.first_run(store, session.prefix, info):
             args = ["--squirrel-firstrun", *args]
+    native_frame = False
+    if resolve_program(info.path) and os.environ.get("WINHARBOR_DISABLE_ADAPTERS") != "1":
+        # Wine computes the editor's client area before its first X11 map.
+        # Finish reg.exe before the CUDA session takes over the prefix.
+        native_frame = prepare_window(session, "Resolve.exe", "Decorated", output)
     if cuda:
         session.wait_server(timeout=8)
         launch = resolve.launch(store, env, session, info, stack=stack)
@@ -71,7 +82,8 @@ def start(store, envs, env, row, request, session, output, stack, progress):
         if diskmark.prepare(info, launch.env, stack):
             store.update_job(key, fingerprint=diskmark.DISKMARK)
         launch.env["WINHARBOR_JOB"] = processes.launch_tag(key, info)
-        stack.enter_context(processes.program_windows(info, launch.env["WINHARBOR_JOB"]))
+        stack.enter_context(processes.program_windows(info, launch.env["WINHARBOR_JOB"],
+                                                      native_frame=native_frame))
     try:
         if row["app"]:
             browser.start(store, request["app"])

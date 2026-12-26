@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from support import ARCHIVE, Case, pe
 
-from winharbor import components, graphics, resolve
+from winharbor import components, graphics, launch, resolve
 from winharbor.common import Problem, inspect_file
 from winharbor.wine import WineSession
 
@@ -61,6 +61,31 @@ class Resolve(Case):
             self.info.arch = "x64"
             self.info.path = "/tmp/Resolve.exe"
             self.assertFalse(resolve.supported(self.info))
+
+    def test_editor_frame_is_set_before_cuda_and_respects_app_preferences(self):
+        info = inspect_file(pe(Path(self.info.path)))
+        session = WineSession(SimpleNamespace(loader="wine"), self.folder, {})
+        row = {"id": "1" * 32, "app": None, "kind": "exe"}
+        key = r"Software\Wine\AppDefaults\Resolve.exe\X11 Driver"
+        header = "[" + key.lower().replace("\\", "\\\\") + "] 1\n"
+        for settings, native in (("", True), ('"Decorated"="N"', True), ('"decorated"="Y"', False)):
+            (self.folder / "user.reg").write_text(header + settings)
+            with (self.subTest(settings=settings), ExitStack() as stack,
+                  patch.object(launch, "_prepare", return_value=(info, False, True)),
+                  patch.object(session, "_setup") as setup,
+                  patch.object(session, "wait_server") as wait,
+                  patch.object(resolve, "launch", return_value=session),
+                  patch.object(launch.processes, "program_windows") as windows,
+                  patch.object(WineSession, "start")):
+                launch.start(self.store, self.envs, {}, row, {"args": [], "cwd": ""},
+                             session, 1, stack, lambda phase: None)
+                if settings:
+                    setup.assert_not_called()
+                else:
+                    setup.assert_called_once_with(
+                        session._helper("reg", "add", "HKCU\\" + key, "/v", "Decorated", "/d", "N"), 1)
+                wait.assert_called_once_with(timeout=8)
+                self.assertEqual(windows.call_args.kwargs, {"native_frame": native})
 
     def test_install_is_independent_and_rejects_modified_files_and_links(self):
         with patch.object(components, "NVAPI_HASH", self.sha):

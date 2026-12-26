@@ -6,7 +6,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import components, discord_updates, wine_mono
+from . import components, discord_updates, registry, wine_mono
 from .apps import Applications
 from .common import (
     FileInfo,
@@ -22,6 +22,7 @@ from .environments import Environments, available_name, create_record
 from .jobs import Jobs
 from .locations import profile_path
 from .pe_resources import description
+from .wine import prepare_window as prepare_wine_window
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,19 @@ RELEASES = (
 VERSION_FOLDER = re.compile(r"app-(\d+\.\d+\.\d+)")
 PHOENIX_FOLDER = re.compile(r"phoenix-[0-9]+\.[0-9]+\.[0-9]+")
 WINDOW_KEY = r"Software\Wine\AppDefaults\Discord.exe\X11 Driver"
+COLORS = r"Control Panel\Colors"
+# Wine draws a four-pixel sizing frame using the system button colours.
+# Keep the resize targets and readable button labels in native dialogs.
+FRAME_COLORS = {
+    "ActiveBorder": ("255 255 255", "30 31 35"),
+    "InactiveBorder": ("255 255 255", "30 31 35"),
+    "ButtonLight": ("227 227 227", "39 40 44"),
+    "ButtonHilight": ("255 255 255", "44 45 50"),
+    "ButtonFace": ("245 245 245", "36 37 41"),
+    "ButtonShadow": ("166 166 166", "32 32 36"),
+    "ButtonDkShadow": ("106 106 106", "29 29 31"),
+    "ButtonText": ("0 0 0", "235 235 235"),
+}
 PREFERENCE = "discord-environment"
 
 
@@ -95,29 +109,41 @@ def discover_clients(prefix):
     yield from clients(prefix, include_phoenix=True)
 
 
+def _stock_frame(colors):
+    return all(colors.get(name.casefold()) == f'"{stock}"' for name, (stock, _) in FRAME_COLORS.items())
+
+
+def _prepare_frame(session, output):
+    # Only a stopped server has a reliable user.reg snapshot. Never import
+    # over a theme changed since the first lookup or into a running session.
+    session.wait_server(timeout=1)
+    if _stock_frame(registry.user_values(session.prefix, COLORS)[COLORS]):
+        frame = {name: f'"{color}"' for name, (_, color) in FRAME_COLORS.items()}
+        registry.import_settings(session, {COLORS: frame}, output)
+
+
 def prepare_window(store, session, info, output):
-    """Let Electron draw its own caption before Wine calculates the client area."""
+    """Set up the frame before Electron calculates the client area."""
     prefix = session.prefix
     if not is_client(prefix, info.path):
         return
     with store.transaction() as db:
         if store.preference(db, PREFERENCE) != prefix.name:
             return
-    # Respect explicit settings (including Decorated=Y) and avoid starting
-    # reg.exe on every launch. Do not force replacement of a live value.
-    section = "[" + WINDOW_KEY.replace("\\", "\\\\").casefold() + "]"
-    match = False
-    with (prefix / "user.reg").open(encoding="utf-8", errors="replace") as source:
-        for line in source:
-            if line.startswith("["):
-                match = line.casefold().startswith(section)
-            elif match and line.casefold().startswith('"decorated"='):
-                return
-    command = session._helper("reg", "add", "HKCU\\" + WINDOW_KEY, "/v", "Decorated", "/d", "N")
-    try:
-        session._setup(command, output)
-    except Problem as exc:
-        print(f"[WinHarbor] Discord のタイトルバー設定を変更できませんでした: {exc}", flush=True)
+        private = store.preference(db, "default") != prefix.name and not db.execute(
+            "SELECT 1 FROM apps WHERE environment=? AND path<>? LIMIT 1", (prefix.name, info.path)
+        ).fetchone()
+    values = registry.user_values(prefix, WINDOW_KEY, COLORS)
+    driver = values[WINDOW_KEY]
+    if private and driver.get("decorated", '"N"').upper() == '"N"' and _stock_frame(values[COLORS]):
+        try:
+            _prepare_frame(session, output)
+        except (Problem, OSError) as exc:
+            print(f"[WinHarbor] Discord の枠の色を変更できませんでした: {exc}", flush=True)
+    # X11 server-side drawing retains the last frame while Electron repaints
+    # a resized surface. The Wine client-side surface flashes white.
+    for option in ("Decorated", "ClientSideGraphics"):
+        prepare_wine_window(session, "Discord.exe", option, output, section=driver)
 
 
 def first_run(store, prefix, info):
