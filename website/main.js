@@ -112,16 +112,33 @@ function revealDemo(button) {
 
 function setupGuide() {
   guide.style.setProperty("--steps", steps.length);
+  function rememberGuide(button, url = location.href, { push = false } = {}) {
+    const state = { ...history.state, guide: button ? button.parentElement.id : null };
+    if (push) history.pushState(state, "", url);
+    else history.replaceState(state, "", url);
+  }
+  function initialStep() {
+    const linked = linkedStep();
+    if (linked) return linked;
+    if (history.state && Object.prototype.hasOwnProperty.call(history.state, "guide")) {
+      if (history.state.guide === null) return compactGuide.matches ? null : steps[0];
+      const saved = steps.find((button) => button.parentElement.id === history.state.guide);
+      if (saved) return saved;
+    }
+    return compactGuide.matches ? null : steps[0];
+  }
   for (const button of steps) {
     button.disabled = false;
     button.onclick = () => {
       const close = compactGuide.matches && button.getAttribute("aria-expanded") === "true";
-      selectGuide(close ? null : button);
-      if (linkedStep()) history.replaceState(null, "", close ? "#start" : "#" + button.parentElement.id);
+      const next = close ? null : button;
+      selectGuide(next);
+      const nextUrl = linkedStep() ? (close ? "#start" : "#" + button.parentElement.id) : location.href;
+      rememberGuide(next, nextUrl);
       if (!close) revealDemo(button);
     };
   }
-  selectGuide(linkedStep() || (compactGuide.matches ? null : steps[0]));
+  selectGuide(initialStep());
   compactGuide.addEventListener("change", () => {
     if (!compactGuide.matches && !guide.querySelector('[aria-expanded="true"]')) selectGuide(steps[0]);
   });
@@ -134,12 +151,18 @@ function setupGuide() {
   }
   window.addEventListener("load", followGuideLink);
   window.addEventListener("hashchange", followGuideLink);
+  window.addEventListener("popstate", () => selectGuide(initialStep()));
   document.querySelectorAll("[data-show]").forEach((link) => {
     const button = document.getElementById(link.dataset.show).querySelector(".step");
     link.href = "#start";
-    link.onclick = () => {
-      link.href = compactGuide.matches ? "#" + link.dataset.show : "#start";
+    link.onclick = (event) => {
+      const target = compactGuide.matches ? "#" + link.dataset.show : "#start";
+      link.href = target;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
       selectGuide(button);
+      rememberGuide(button, target, { push: location.hash !== target });
+      (compactGuide.matches ? button : guide).scrollIntoView({ behavior: "instant" });
     };
   });
 }

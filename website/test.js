@@ -91,9 +91,26 @@ async function check(browser, origin) {
   await page.click('[data-show="file-sets"]');
   await page.waitForURL(origin + "/en#start");
   assert.ok(await page.isVisible("#file-sets-demo"));
+  await page.reload();
+  assert.equal(await page.locator("#file-sets .step").getAttribute("aria-expanded"), "true");
+  assert.ok(await page.isVisible("#file-sets-demo"));
   await page.click('[data-show="games"]');
   await page.waitForURL(origin + "/en#start");
   assert.ok(await page.isVisible("#games-demo"));
+  // A direct guide link takes priority over saved history state.
+  await page.goto(origin + "/en#file-sets");
+  assert.equal(await page.locator("#file-sets .step").getAttribute("aria-expanded"), "true");
+  assert.ok(await page.isVisible("#file-sets-demo"));
+  // Selected regular step survives tutorial navigation and Back without a guide hash.
+  await page.goto(origin + "/en");
+  await page.click("#folders .step");
+  assert.equal(await page.locator("#folders .step").getAttribute("aria-expanded"), "true");
+  await page.click("#folders-example .tutorial-link");
+  await page.waitForURL(origin + "/en/guides/file-sets");
+  await page.goBack();
+  await page.waitForURL(origin + "/en");
+  assert.equal(await page.locator("#folders .step").getAttribute("aria-expanded"), "true");
+  assert.ok(await page.isVisible("#folders-demo"));
   for (const [slug, file] of Object.entries(demos)) {
     const step = page.locator("#" + slug + " .step");
     await step.click();
