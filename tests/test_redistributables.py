@@ -112,3 +112,34 @@ class SignatureChecks(Case):
                 invoke(fields, code=1)
             self.assertEqual({"PATH": "/usr/bin:/bin",
                               "LC_ALL": "C"}, run.call_args.kwargs["env"])
+
+
+class CatalogHelpTests(Case):
+    def test_deps_catalog_help_documents_json_flag_and_preserves_schema(self):
+        from winharbor import cli_parser
+        from winharbor.i18n import source_messages
+
+        with source_messages():
+            parser = cli_parser.parser()
+            deps_action = next(
+                action for action in parser._actions if getattr(action, "dest", None) == "group"
+            )
+            catalog_action = next(
+                action for action in deps_action.choices["deps"]._actions
+                if getattr(action, "dest", None) == "action"
+            )
+            help_text = catalog_action.choices["catalog"].format_help()
+            self.assertIn("winharbor --json deps catalog", help_text)
+
+        from pathlib import Path
+
+        en_po = (Path(__file__).resolve().parent.parent / "po" / "en.po").read_text(encoding="utf-8")
+        self.assertIn("winharbor --json deps catalog", en_po)
+
+        entries = redistributables.catalog()
+        self.assertEqual(len(entries), len(redistributables.CATALOG))
+        for entry in entries:
+            self.assertEqual(set(entry), {"id", "name", "sources"})
+            self.assertTrue(entry["sources"])
+            for source in entry["sources"]:
+                self.assertEqual(set(source), {"url", "size", "sha256"})
