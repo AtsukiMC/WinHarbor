@@ -63,6 +63,17 @@ def exercise():
         pick.call_args.args[1](str(target))
     files[0] = str(target)
     check("The reconnected document is still first in the editor", displayed_paths() == files)
+    with patch("winharbor.file_set_view.choose_file") as pick:
+        click(form, "ファイルを選び直す")
+        pick.call_args.args[1](files[0])
+        check("Choosing the current document again keeps both rows", displayed_paths() == files)
+        click(form, "ファイルを選び直す")
+        try:
+            pick.call_args.args[1](files[1])
+        except Problem:
+            check("The other document is still rejected afterwards", displayed_paths() == files)
+        else:
+            raise AssertionError("Reconnecting to the other document should fail")
     check("The tooltip shows the new location", first(form, Adw.ActionRow, target.name).get_tooltip_text()
           == f"{target.name}\n{target.parent}")
     click(form, "保存")
