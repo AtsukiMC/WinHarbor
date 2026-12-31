@@ -5,7 +5,7 @@ import sys
 import tempfile
 from http.client import HTTPException
 from pathlib import Path
-from urllib.request import Request, build_opener
+from urllib.request import build_opener
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from winharbor import (
@@ -47,7 +47,7 @@ def check(source, verify):
         with tempfile.TemporaryDirectory() as tmp:
             components.fetch(source, Path(tmp) / "payload", lambda received: None)
     else:
-        with build_opener(HeadRedirect()).open(Request(source.url, method="HEAD"), timeout=15) as response:
+        with build_opener(HeadRedirect()).open(source.request("HEAD"), timeout=15) as response:
             size = response.getheader("Content-Length")
             if response.status != 200 or size != str(source.size):
                 raise Problem(f"HTTP {response.status}, size {size} (expected {source.size})")

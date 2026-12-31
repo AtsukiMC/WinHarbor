@@ -4,6 +4,7 @@
 
 ## 3.6.8
 
+- Fixed HTTP 403 errors when fetching components such as Japanese fonts from the Ubuntu archive. Downloads and release checks now identify WinHarbor and its version.
 - The help for `winharbor deps catalog` shows how to list download URLs, file sizes and SHA-256 checksums. Thanks to [Shubham-Mohite7 and malvikakamble13-bit](https://github.com/AtsukiMC/WinHarbor/pull/111).
 - The compatibility page restores your search, task filter and expanded results when you return from a result link. Thanks to [9jaDevo](https://github.com/AtsukiMC/WinHarbor/pull/109).
 - The website remembers the selected guide when you reload the page or go back from a tutorial. Opening a guide from a feature card also moves keyboard focus to that guide. Thanks to [Shubham-Mohite7 and malvikakamble13-bit](https://github.com/AtsukiMC/WinHarbor/pull/110).
