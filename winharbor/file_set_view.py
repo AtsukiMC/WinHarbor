@@ -221,7 +221,7 @@ class FileSetView:
             location = row(Path(path).name, str(Path(path).parent))
             def relocate(value):
                 target, = Selection.capture(value).checked_paths()
-                if target in selected_paths():
+                if target in (path for item, (path, _) in selected.items() if item is not pair):
                     raise Problem(tr("同じファイルが複数あります。1 件だけ残してください。"))
                 selected[pair] = target, read
                 document = Path(target)
