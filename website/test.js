@@ -103,14 +103,14 @@ async function check(browser, origin) {
   assert.ok(await page.isVisible("#file-sets-demo"));
   // Selected regular step survives tutorial navigation and Back without a guide hash.
   await page.goto(origin + "/en");
-  await page.click("#folders .step");
-  assert.equal(await page.locator("#folders .step").getAttribute("aria-expanded"), "true");
-  await page.click("#folders-example .tutorial-link");
-  await page.waitForURL(origin + "/en/guides/file-sets");
+  await page.click("#editor .step");
+  assert.equal(await page.locator("#editor .step").getAttribute("aria-expanded"), "true");
+  await page.click("#editor-example .tutorial-link");
+  await page.waitForURL(origin + "/en/guides/open-with");
   await page.goBack();
   await page.waitForURL(origin + "/en");
-  assert.equal(await page.locator("#folders .step").getAttribute("aria-expanded"), "true");
-  assert.ok(await page.isVisible("#folders-demo"));
+  assert.equal(await page.locator("#editor .step").getAttribute("aria-expanded"), "true");
+  assert.ok(await page.isVisible("#editor-demo"));
   for (const [slug, file] of Object.entries(demos)) {
     const step = page.locator("#" + slug + " .step");
     await step.click();
@@ -171,6 +171,16 @@ async function check(browser, origin) {
     }));
   }
   await phone.tap("#support .step");
+  assert.equal(await phone.locator(".example:visible").count(), 0);
+  await phone.tap("#editor .step");
+  await phone.tap("#editor-example .tutorial-link");
+  await phone.waitForURL(origin + "/ja/guides/open-with");
+  await phone.goBack();
+  await phone.waitForURL(origin + "/ja#start");
+  assert.equal(await phone.locator("#editor .step").getAttribute("aria-expanded"), "true");
+  assert.ok(await phone.isVisible("#editor-demo"));
+  await phone.tap("#editor .step");
+  await phone.reload();
   assert.equal(await phone.locator(".example:visible").count(), 0);
   await phone.tap('[data-show="editor"]');
   await phone.waitForURL(origin + "/ja#editor");
