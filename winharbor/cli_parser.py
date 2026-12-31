@@ -273,7 +273,8 @@ def _applications(commands):
 def _dependencies(commands):
     deps = _commands(commands.add_parser("deps", help=tr("環境ごとの依存ソフトウェア")))
     deps("list", tr("導入履歴と Windows の登録情報"), True)
-    deps("catalog", tr("選択できる Microsoft の依存ソフトと検証情報を表示"))
+    catalog = deps("catalog", tr("選択できる Microsoft の依存ソフトと検証情報を表示"))
+    catalog.epilog = tr("配布元 URL、サイズ、SHA-256 の検証情報は winharbor --json deps catalog で確認できます。")
     setup = deps("setup", tr("Microsoft 公式の依存ソフトを取得・検証してセットアップを開く"), True)
     setup.add_argument("product", choices=redistributables.CATALOG)
     setup.add_argument("--from-dir", help=tr("EXE・検証用証明書・署名検証ツールの配布ファイルがあるフォルダー"))

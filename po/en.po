@@ -3828,6 +3828,9 @@ msgstr "No options available."
 msgid "配布ページを開く"
 msgstr "Open download page"
 
+msgid "配布元 URL、サイズ、SHA-256 の検証情報は winharbor --json deps catalog で確認できます。"
+msgstr "Run `winharbor --json deps catalog` to view source URLs, file sizes and SHA-256 checksums."
+
 #, python-brace-format
 msgid "配布元から {0} を取得し、SHA-256 を照合してユーザー領域に展開します。"
 msgstr "Download {0}, verify its SHA-256 checksum and extract it for your account."
