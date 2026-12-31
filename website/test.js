@@ -401,6 +401,33 @@ async function checkComparison(browser, origin) {
     rows: Array.from(document.querySelectorAll("#app-records details:not([hidden])"),
       (row) => [row.dataset.name, row.open]),
   }));
+  for (const lang of ["en", "ja"]) {
+    const path = "/" + lang + "/compatibility";
+    await page.goto(origin + path);
+    await field.fill("Notepad++");
+    await task.selectOption("4");
+    const before = await state();
+    assert.deepEqual(before.rows, [["Notepad++", true]]);
+    await page.click("#app-notepad-plus-plus .permalink");
+    await page.waitForURL(origin + path + "#app-notepad-plus-plus");
+    assert.ok(await page.isVisible("#app-notepad-plus-plus[open] dd"));
+    await page.goBack();
+    await page.waitForURL(origin + path);
+    await page.waitForFunction(() => document.querySelector("#app-search").value === "Notepad++");
+    assert.deepEqual(await state(), before);
+    await field.fill("nonexistent example");
+    const edited = await state();
+    await page.goForward();
+    assert.ok(await page.isVisible("#app-notepad-plus-plus[open] dd"));
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector("#app-search").value === "nonexistent example");
+    assert.deepEqual(await state(), edited);
+    await field.fill("nonexistent example");
+    await page.goto(origin + path + "#app-notepad-plus-plus");
+    assert.ok(await page.isVisible("#app-notepad-plus-plus[open] dd"));
+    assert.equal(await field.inputValue(), "");
+    assert.equal(await task.inputValue(), "");
+  }
   for (const [path, link, query, operation] of [
     ["/en", "/en/compatibility", "Notepad++"],
     ["/ja", "/ja/compatibility", "nonexistent example"],

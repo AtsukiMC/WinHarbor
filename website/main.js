@@ -204,7 +204,7 @@ function setupCompatibility() {
 
   function filter(event) {
     if (event && task && location.hash.startsWith("#app-")) {
-      history.replaceState(history.state, "", location.pathname + location.search);
+      history.replaceState({ ...history.state, comparison: null }, "", location.pathname + location.search);
     }
     const query = normalize(field.value).trim();
     const terms = query.split(/\s+/);
@@ -222,6 +222,26 @@ function setupCompatibility() {
     empty.hidden = matches.length !== 0;
     if (exact) exact.open = true;
     else if (matches.length === 1) matches[0].open = true;
+    if (event && task) rememberComparison();
+  }
+
+  function rememberComparison() {
+    history.replaceState({ ...history.state, comparison: {
+      hash: location.hash,
+      query: field.value,
+      task: task.value,
+      open: entries.filter(({ section }) => section.open).map(({ section }) => section.id),
+    } }, "");
+  }
+
+  function restoreComparison() {
+    const saved = history.state?.comparison;
+    if (!saved || saved.hash !== location.hash) return false;
+    field.value = saved.query;
+    task.value = saved.task;
+    filter();
+    for (const { section } of entries) section.open = !section.hidden && saved.open.includes(section.id);
+    return true;
   }
 
   function revealRecord() {
@@ -247,7 +267,17 @@ function setupCompatibility() {
   if (task) {
     task.closest(".filters").hidden = false;
     task.addEventListener("change", filter);
-    window.addEventListener("hashchange", revealRecord);
+    // Save the view before a same-page link clears the filters. History entries
+    // reached through a copied URL have no saved view and still reveal the record.
+    for (const { section } of entries) {
+      section.querySelector(".permalink").addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        rememberComparison();
+      });
+    }
+    window.addEventListener("hashchange", () => {
+      if (!restoreComparison()) revealRecord();
+    });
     revealRecord();
   }
 }
