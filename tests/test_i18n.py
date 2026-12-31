@@ -208,6 +208,38 @@ class LocalizationTests(unittest.TestCase):
             self.assertEqual(i18n.error_text(Problem(message)), "Status Not set: 未設定")
             self.assertEqual(i18n.error_text(Problem("未設定")), "未設定")
 
+    def test_pc_prerequisite_list_matches_selected_language_on_stderr(self):
+        from unittest.mock import MagicMock
+        from winharbor import pc
+
+        translations = {
+            "仮想 PC の起動に必要です  ": "Required to start the virtual PC  ",
+            "KVM の利用権限": "Permission to use KVM",
+            "、": ", ",
+        }
+        cases = (
+            (["swtpm"], "Required to start the virtual PC  swtpm"),
+            ([i18n.mark("KVM の利用権限")], "Required to start the virtual PC  Permission to use KVM"),
+            (
+                [i18n.mark("KVM の利用権限"), "swtpm"],
+                "Required to start the virtual PC  Permission to use KVM, swtpm",
+            ),
+        )
+        with patch.object(i18n, "catalog") as catalog:
+            catalog.return_value.gettext.side_effect = lambda msg: translations.get(msg, msg)
+            for raw_items, expected in cases:
+                with self.subTest(items=raw_items):
+                    def make_items(*_args):
+                        return [i18n.tr(item) if item == "KVM の利用権限" else item for item in raw_items]
+
+                    with patch.object(pc, "unprivileged"), patch.object(pc, "missing", side_effect=make_items):
+                        with self.assertRaises(Problem) as direct_ctx:
+                            pc.Machine(MagicMock()).start()
+                        with i18n.source_messages(), self.assertRaises(Problem) as json_ctx:
+                            pc.Machine(MagicMock()).start()
+                    self.assertEqual(str(direct_ctx.exception), expected)
+                    self.assertEqual(i18n.error_text(json_ctx.exception), expected)
+
     def test_unsafe_settings_file(self):
         with tempfile.TemporaryDirectory() as home, patch.dict(os.environ, {"XDG_CONFIG_HOME": home}):
             i18n.save_language("ja")
