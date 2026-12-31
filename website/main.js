@@ -162,6 +162,7 @@ function setupGuide() {
       event.preventDefault();
       selectGuide(button);
       rememberGuide(button, target, { push: location.hash !== target });
+      button.focus({ preventScroll: true });
       (compactGuide.matches ? button : guide).scrollIntoView({ behavior: "instant" });
     };
   });
@@ -259,12 +260,11 @@ function setupCompatibility() {
 
   function restoreComparison() {
     const saved = history.state?.comparison;
-    if (!saved || saved.hash !== location.hash) return false;
+    if (!saved || saved.hash !== location.hash) return;
     field.value = saved.query;
     task.value = saved.task;
     filter();
     for (const { section } of entries) section.open = !section.hidden && saved.open.includes(section.id);
-    return true;
   }
 
   function revealRecord() {
@@ -298,8 +298,11 @@ function setupCompatibility() {
         rememberComparison();
       });
     }
+    // Editing a result link removes its fragment. Back and Forward can then
+    // move between two searches with the same URL, without a hashchange.
+    window.addEventListener("popstate", restoreComparison);
     window.addEventListener("hashchange", () => {
-      if (!restoreComparison()) revealRecord();
+      if (history.state?.comparison?.hash !== location.hash) revealRecord();
     });
     revealRecord();
   }

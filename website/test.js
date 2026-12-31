@@ -88,8 +88,9 @@ async function check(browser, origin) {
     folders: "folders", games: "04-games", running: "running", support: "05-support",
   };
   assert.equal(await page.locator("#start .step").count(), Object.keys(demos).length);
-  await page.click('[data-show="file-sets"]');
+  await page.locator('[data-show="file-sets"]').press("Enter");
   await page.waitForURL(origin + "/en#start");
+  assert.ok(await page.isVisible("#file-sets .step:focus"));
   assert.ok(await page.isVisible("#file-sets-demo"));
   await page.reload();
   assert.equal(await page.locator("#file-sets .step").getAttribute("aria-expanded"), "true");
@@ -454,6 +455,15 @@ async function checkComparison(browser, origin) {
     assert.ok(await page.isVisible("#app-notepad-plus-plus[open] dd"));
     assert.equal(await field.inputValue(), "");
     assert.equal(await task.inputValue(), "");
+
+    // Search again from a permalink. Both history entries now have the same URL.
+    await field.fill("Discord");
+    const second = await state();
+    assert.equal(page.url(), origin + path);
+    await page.goBack();
+    assert.deepEqual(await state(), edited);
+    await page.goForward();
+    assert.deepEqual(await state(), second);
   }
   for (const [path, link, query, operation] of [
     ["/en", "/en/compatibility", "Notepad++"],
