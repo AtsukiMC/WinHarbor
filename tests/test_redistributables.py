@@ -1,11 +1,13 @@
 """Offline tests for opt-in prerequisites. The verifier in these unit tests is a stub."""
 
 import hashlib
+import json
+import os
 import subprocess
 from dataclasses import replace
 from unittest.mock import patch
 
-from support import Case, pe
+from support import ARCHIVE, Case, pe
 
 from winharbor import components, redistributables
 from winharbor.common import Problem, inspect_file
@@ -116,30 +118,23 @@ class SignatureChecks(Case):
 
 class CatalogHelpTests(Case):
     def test_deps_catalog_help_documents_json_flag_and_preserves_schema(self):
-        from winharbor import cli_parser
-        from winharbor.i18n import source_messages
-
-        with source_messages():
-            parser = cli_parser.parser()
-            deps_action = next(
-                action for action in parser._actions if getattr(action, "dest", None) == "group"
+        def catalog(language, *args):
+            return subprocess.check_output(
+                [ARCHIVE, *args], text=True, timeout=15,
+                env={**os.environ, "WINHARBOR_LANG": language, "COLUMNS": "120"},
             )
-            catalog_action = next(
-                action for action in deps_action.choices["deps"]._actions
-                if getattr(action, "dest", None) == "action"
-            )
-            help_text = catalog_action.choices["catalog"].format_help()
-            self.assertIn("winharbor --json deps catalog", help_text)
 
-        from pathlib import Path
-
-        en_po = (Path(__file__).resolve().parent.parent / "po" / "en.po").read_text(encoding="utf-8")
-        self.assertIn("winharbor --json deps catalog", en_po)
-
-        entries = redistributables.catalog()
-        self.assertEqual(len(entries), len(redistributables.CATALOG))
-        for entry in entries:
-            self.assertEqual(set(entry), {"id", "name", "sources"})
-            self.assertTrue(entry["sources"])
-            for source in entry["sources"]:
-                self.assertEqual(set(source), {"url", "size", "sha256"})
+        for language, example in (("ja", "配布元 URL"), ("en", "source URLs")):
+            with self.subTest(language=language):
+                help_text = catalog(language, "deps", "catalog", "--help")
+                self.assertIn(example, help_text)
+                self.assertIn("winharbor --json deps catalog", help_text)
+                plain = catalog(language, "deps", "catalog")
+                entries = json.loads(catalog(language, "--json", "deps", "catalog"))
+                self.assertEqual(len(entries), len(redistributables.CATALOG))
+                self.assertEqual(plain.splitlines(), [f"{e['id']}  {e['name']}" for e in entries])
+                for entry in entries:
+                    self.assertEqual(set(entry), {"id", "name", "sources"})
+                    self.assertTrue(entry["sources"])
+                    for source in entry["sources"]:
+                        self.assertEqual(set(source), {"url", "size", "sha256"})
