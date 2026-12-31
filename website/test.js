@@ -88,12 +88,30 @@ async function check(browser, origin) {
     folders: "folders", games: "04-games", running: "running", support: "05-support",
   };
   assert.equal(await page.locator("#start .step").count(), Object.keys(demos).length);
-  await page.click('[data-show="file-sets"]');
+  await page.locator('[data-show="file-sets"]').press("Enter");
   await page.waitForURL(origin + "/en#start");
+  assert.ok(await page.isVisible("#file-sets .step:focus"));
+  assert.ok(await page.isVisible("#file-sets-demo"));
+  await page.reload();
+  assert.equal(await page.locator("#file-sets .step").getAttribute("aria-expanded"), "true");
   assert.ok(await page.isVisible("#file-sets-demo"));
   await page.click('[data-show="games"]');
   await page.waitForURL(origin + "/en#start");
   assert.ok(await page.isVisible("#games-demo"));
+  // A direct guide link takes priority over saved history state.
+  await page.goto(origin + "/en#file-sets");
+  assert.equal(await page.locator("#file-sets .step").getAttribute("aria-expanded"), "true");
+  assert.ok(await page.isVisible("#file-sets-demo"));
+  // Selected regular step survives tutorial navigation and Back without a guide hash.
+  await page.goto(origin + "/en");
+  await page.click("#editor .step");
+  assert.equal(await page.locator("#editor .step").getAttribute("aria-expanded"), "true");
+  await page.click("#editor-example .tutorial-link");
+  await page.waitForURL(origin + "/en/guides/open-with");
+  await page.goBack();
+  await page.waitForURL(origin + "/en");
+  assert.equal(await page.locator("#editor .step").getAttribute("aria-expanded"), "true");
+  assert.ok(await page.isVisible("#editor-demo"));
   for (const [slug, file] of Object.entries(demos)) {
     const step = page.locator("#" + slug + " .step");
     await step.click();
@@ -154,6 +172,16 @@ async function check(browser, origin) {
     }));
   }
   await phone.tap("#support .step");
+  assert.equal(await phone.locator(".example:visible").count(), 0);
+  await phone.tap("#editor .step");
+  await phone.tap("#editor-example .tutorial-link");
+  await phone.waitForURL(origin + "/ja/guides/open-with");
+  await phone.goBack();
+  await phone.waitForURL(origin + "/ja#start");
+  assert.equal(await phone.locator("#editor .step").getAttribute("aria-expanded"), "true");
+  assert.ok(await phone.isVisible("#editor-demo"));
+  await phone.tap("#editor .step");
+  await phone.reload();
   assert.equal(await phone.locator(".example:visible").count(), 0);
   await phone.tap('[data-show="editor"]');
   await phone.waitForURL(origin + "/ja#editor");
@@ -401,6 +429,42 @@ async function checkComparison(browser, origin) {
     rows: Array.from(document.querySelectorAll("#app-records details:not([hidden])"),
       (row) => [row.dataset.name, row.open]),
   }));
+  for (const lang of ["en", "ja"]) {
+    const path = "/" + lang + "/compatibility";
+    await page.goto(origin + path);
+    await field.fill("Notepad++");
+    await task.selectOption("4");
+    const before = await state();
+    assert.deepEqual(before.rows, [["Notepad++", true]]);
+    await page.click("#app-notepad-plus-plus .permalink");
+    await page.waitForURL(origin + path + "#app-notepad-plus-plus");
+    assert.ok(await page.isVisible("#app-notepad-plus-plus[open] dd"));
+    await page.goBack();
+    await page.waitForURL(origin + path);
+    await page.waitForFunction(() => document.querySelector("#app-search").value === "Notepad++");
+    assert.deepEqual(await state(), before);
+    await field.fill("nonexistent example");
+    const edited = await state();
+    await page.goForward();
+    assert.ok(await page.isVisible("#app-notepad-plus-plus[open] dd"));
+    await page.goBack();
+    await page.waitForFunction(() => document.querySelector("#app-search").value === "nonexistent example");
+    assert.deepEqual(await state(), edited);
+    await field.fill("nonexistent example");
+    await page.goto(origin + path + "#app-notepad-plus-plus");
+    assert.ok(await page.isVisible("#app-notepad-plus-plus[open] dd"));
+    assert.equal(await field.inputValue(), "");
+    assert.equal(await task.inputValue(), "");
+
+    // Search again from a permalink. Both history entries now have the same URL.
+    await field.fill("Discord");
+    const second = await state();
+    assert.equal(page.url(), origin + path);
+    await page.goBack();
+    assert.deepEqual(await state(), edited);
+    await page.goForward();
+    assert.deepEqual(await state(), second);
+  }
   for (const [path, link, query, operation] of [
     ["/en", "/en/compatibility", "Notepad++"],
     ["/ja", "/ja/compatibility", "nonexistent example"],

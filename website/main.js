@@ -112,16 +112,33 @@ function revealDemo(button) {
 
 function setupGuide() {
   guide.style.setProperty("--steps", steps.length);
+  function rememberGuide(button, url = location.href, { push = false } = {}) {
+    const state = { ...history.state, guide: button ? button.parentElement.id : null };
+    if (push) history.pushState(state, "", url);
+    else history.replaceState(state, "", url);
+  }
+  function initialStep() {
+    const linked = linkedStep();
+    if (linked) return linked;
+    if (history.state && Object.prototype.hasOwnProperty.call(history.state, "guide")) {
+      if (history.state.guide === null) return compactGuide.matches ? null : steps[0];
+      const saved = steps.find((button) => button.parentElement.id === history.state.guide);
+      if (saved) return saved;
+    }
+    return compactGuide.matches ? null : steps[0];
+  }
   for (const button of steps) {
     button.disabled = false;
     button.onclick = () => {
       const close = compactGuide.matches && button.getAttribute("aria-expanded") === "true";
-      selectGuide(close ? null : button);
-      if (linkedStep()) history.replaceState(null, "", close ? "#start" : "#" + button.parentElement.id);
+      const next = close ? null : button;
+      selectGuide(next);
+      const nextUrl = linkedStep() ? (close ? "#start" : "#" + button.parentElement.id) : location.href;
+      rememberGuide(next, nextUrl);
       if (!close) revealDemo(button);
     };
   }
-  selectGuide(linkedStep() || (compactGuide.matches ? null : steps[0]));
+  selectGuide(initialStep());
   compactGuide.addEventListener("change", () => {
     if (!compactGuide.matches && !guide.querySelector('[aria-expanded="true"]')) selectGuide(steps[0]);
   });
@@ -134,12 +151,19 @@ function setupGuide() {
   }
   window.addEventListener("load", followGuideLink);
   window.addEventListener("hashchange", followGuideLink);
+  window.addEventListener("popstate", () => selectGuide(initialStep()));
   document.querySelectorAll("[data-show]").forEach((link) => {
     const button = document.getElementById(link.dataset.show).querySelector(".step");
     link.href = "#start";
-    link.onclick = () => {
-      link.href = compactGuide.matches ? "#" + link.dataset.show : "#start";
+    link.onclick = (event) => {
+      const target = compactGuide.matches ? "#" + link.dataset.show : "#start";
+      link.href = target;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
       selectGuide(button);
+      rememberGuide(button, target, { push: location.hash !== target });
+      button.focus({ preventScroll: true });
+      (compactGuide.matches ? button : guide).scrollIntoView({ behavior: "instant" });
     };
   });
 }
@@ -204,7 +228,7 @@ function setupCompatibility() {
 
   function filter(event) {
     if (event && task && location.hash.startsWith("#app-")) {
-      history.replaceState(history.state, "", location.pathname + location.search);
+      history.replaceState({ ...history.state, comparison: null }, "", location.pathname + location.search);
     }
     const query = normalize(field.value).trim();
     const terms = query.split(/\s+/);
@@ -222,6 +246,25 @@ function setupCompatibility() {
     empty.hidden = matches.length !== 0;
     if (exact) exact.open = true;
     else if (matches.length === 1) matches[0].open = true;
+    if (event && task) rememberComparison();
+  }
+
+  function rememberComparison() {
+    history.replaceState({ ...history.state, comparison: {
+      hash: location.hash,
+      query: field.value,
+      task: task.value,
+      open: entries.filter(({ section }) => section.open).map(({ section }) => section.id),
+    } }, "");
+  }
+
+  function restoreComparison() {
+    const saved = history.state?.comparison;
+    if (!saved || saved.hash !== location.hash) return;
+    field.value = saved.query;
+    task.value = saved.task;
+    filter();
+    for (const { section } of entries) section.open = !section.hidden && saved.open.includes(section.id);
   }
 
   function revealRecord() {
@@ -247,7 +290,20 @@ function setupCompatibility() {
   if (task) {
     task.closest(".filters").hidden = false;
     task.addEventListener("change", filter);
-    window.addEventListener("hashchange", revealRecord);
+    // Save the view before a same-page link clears the filters. History entries
+    // reached through a copied URL have no saved view and still reveal the record.
+    for (const { section } of entries) {
+      section.querySelector(".permalink").addEventListener("click", (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+        rememberComparison();
+      });
+    }
+    // Editing a result link removes its fragment. Back and Forward can then
+    // move between two searches with the same URL, without a hashchange.
+    window.addEventListener("popstate", restoreComparison);
+    window.addEventListener("hashchange", () => {
+      if (history.state?.comparison?.hash !== location.hash) revealRecord();
+    });
     revealRecord();
   }
 }

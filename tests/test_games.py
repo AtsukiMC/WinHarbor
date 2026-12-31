@@ -8,7 +8,7 @@ from unittest.mock import call, patch
 
 from support import Case, pe
 
-from winharbor import components, games, graphics
+from winharbor import VERSION, components, games, graphics
 from winharbor.common import Problem, inspect_file, search_key
 from winharbor.wine import Wine
 
@@ -305,6 +305,15 @@ class GamePaths(Case):
 
 
 class Components(Case):
+    def test_source_identifies_the_same_client_for_checks_and_downloads(self):
+        source = components.CATALOG["noto"].sources[0]
+        download, check = source.request(), source.request("HEAD")
+        self.assertEqual((download.get_method(), check.get_method()), ("GET", "HEAD"))
+        for request in (download, check):
+            self.assertEqual(request.full_url, source.url)
+            self.assertEqual(request.get_header("User-agent"),
+                             f"WinHarbor/{VERSION} (+https://github.com/AtsukiMC/WinHarbor)")
+
     def test_pinned_length_and_hash_are_both_required(self):
         data = b"small data"
         (self.home / "pkg").write_bytes(data)

@@ -15,6 +15,7 @@ from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from . import VERSION
 from .common import Problem, locked, private_dir, unprivileged
 from .i18n import mark, tr, translate_marked
 from .wine import Wine
@@ -25,6 +26,12 @@ class Source:
     url: str
     size: int
     sha256: str
+
+    def request(self, method="GET"):
+        # Use the same client identity for preflight checks and real downloads.
+        return Request(self.url, method=method, headers={
+            "User-Agent": f"WinHarbor/{VERSION} (+https://github.com/AtsukiMC/WinHarbor)",
+        })
 
     @property
     def name(self):
@@ -170,7 +177,7 @@ def fetch(source, target, progress, local=None):
         stream = path.open("rb")
     else:
         try:
-            stream = build_opener(SecureRedirect()).open(Request(source.url), timeout=30)
+            stream = build_opener(SecureRedirect()).open(source.request(), timeout=30)
         except URLError as exc:
             raise Problem(tr("{0} を取得できませんでした。接続先と通信を確認してください（{1}）。", source.name, exc.reason)) from exc
     received = 0
