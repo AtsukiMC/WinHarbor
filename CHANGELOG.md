@@ -2,6 +2,12 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## 3.6.9
+
+- When reconnecting a document in a file set, you can select its current file again. Choosing a file from another row still warns you about the duplicate. Thanks to [SumitPandey-cloud](https://github.com/AtsukiMC/WinHarbor/pull/113).
+- File sets now show the current name of a renamed app. If the app is missing or its path has changed, the original label stays visible. Thanks to [Shubham-Mohite7 and malvikakamble13-bit](https://github.com/AtsukiMC/WinHarbor/pull/114).
+- The virtual PC command reports missing prerequisites in the selected language on stderr even with `--json`. JSON output is unchanged. Thanks to [Shubham-Mohite7 and malvikakamble13-bit](https://github.com/AtsukiMC/WinHarbor/pull/115).
+
 ## 3.6.8
 
 - Fixed HTTP 403 errors when fetching components such as Japanese fonts from the Ubuntu archive. Downloads and release checks now identify WinHarbor and its version.
