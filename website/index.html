@@ -202,7 +202,10 @@
         />
       </symbol>
     </svg>
-    <div class="{{ 'tutorial-header' if suffix else 'cover' }}">
+    {% if not suffix %}
+    <a class="skip" href="#content">{{ t("本文へスキップ", "Skip to main content") }}</a>
+    {% endif %}
+    <div class="{{ 'tutorial-header' if suffix else 'home-header' }}">
       <header class="wrap">
         <a class="brand" href="{{ home }}#top"><img src="/assets/icon.svg" alt="" />WinHarbor</a>
         <nav id="links" aria-label="{{ t('メイン', 'Main') }}">
@@ -246,8 +249,15 @@
           <span></span><span></span>
         </button>
       </header>
-      {% if not suffix %}
-      <main class="hero wrap">
+    </div>
+    {% if compare %}
+      {% include "comparison.html" %}
+    {% elif topic %}
+      {% include "tutorial.html" %}
+    {% else %}
+    <main id="content" tabindex="-1">
+    <div class="cover">
+      <div class="hero wrap">
         <h1>
           {{ t("Windows アプリを、", "Windows apps on") }}<br /><span class="word"
             >Linux<svg aria-hidden="true" viewBox="0 0 212 17" preserveAspectRatio="none">
@@ -267,14 +277,8 @@
             ><b>{{ t("紹介動画を見る", "Watch video") }}</b></a
           >
         </div>
-      </main>
-      {% endif %}
+      </div>
     </div>
-    {% if compare %}
-      {% include "comparison.html" %}
-    {% elif topic %}
-      {% include "tutorial.html" %}
-    {% else %}
 
     <section id="features" class="wrap">
       <div class="features">
@@ -507,6 +511,7 @@
         </details>
       </div>
     </section>
+    </main>
     {% endif %}
     <footer>
       <div class="wrap">
