@@ -39,6 +39,30 @@ def exercise():
     group, = file_sets.saved_sets(app.store)
     check("File pairs survive save", [item.app_id for item in group.entries] == [a["id"] for a in apps])
 
+    page("アプリ")
+    renamed = "New Writer"
+    original_name = group.entries[0].app_name
+    app.apps.edit(apps[0]["id"], name=renamed)
+    page("ファイルセット")
+    card_row = first(app.body, Adw.ActionRow, Path(files[0]).name)
+    check("Card shows the current app name after rename", card_row.get_subtitle() == renamed)
+    check("Saved entry keeps its stored app name",
+          file_sets.saved_sets(app.store)[0].entries[0].app_name == original_name)
+    click(app.body, "編集")
+    form = dialog()
+    picker = first(form, Adw.ComboRow, "開くアプリ")
+    check("Editor shows the current app name after rename",
+          picker.get_selected_item().get_string() == renamed)
+    form.close()
+    page("アプリ")
+    changed = dict(apps[0], path=str(Path.home() / "other.exe"), name="Different app")
+    for registered in ({}, {changed["id"]: changed}):
+        card = app.file_sets.card(group, registered)
+        saved = first(card, Adw.ActionRow, Path(files[0]).name)
+        check("A missing or replaced app keeps its saved label", saved.get_subtitle() == original_name)
+    app.apps.edit(apps[0]["id"], name=original_name)
+    page("ファイルセット")
+
     target = Path.home() / "移動先" / "予定.txt"
     target.parent.mkdir()
     Path(files[0]).rename(target)
@@ -63,6 +87,17 @@ def exercise():
         pick.call_args.args[1](str(target))
     files[0] = str(target)
     check("The reconnected document is still first in the editor", displayed_paths() == files)
+    with patch("winharbor.file_set_view.choose_file") as pick:
+        click(form, "ファイルを選び直す")
+        pick.call_args.args[1](files[0])
+        check("Choosing the current document again keeps both rows", displayed_paths() == files)
+        click(form, "ファイルを選び直す")
+        try:
+            pick.call_args.args[1](files[1])
+        except Problem:
+            check("The other document is still rejected afterwards", displayed_paths() == files)
+        else:
+            raise AssertionError("Reconnecting to the other document should fail")
     check("The tooltip shows the new location", first(form, Adw.ActionRow, target.name).get_tooltip_text()
           == f"{target.name}\n{target.parent}")
     click(form, "保存")

@@ -27,7 +27,7 @@ from .common import (
     private_dir,
     unprivileged,
 )
-from .i18n import mark, tr, translate_marked
+from .i18n import join_messages, mark, tr, translate_marked
 from .wine import _host
 from .xbox import Xbox
 
@@ -375,7 +375,7 @@ class Machine:
             raise Problem(tr("メモリは 4、8、12、16 GiB から選択してください。"))
         needs = missing(self.store)
         if needs:
-            raise Problem(tr("仮想 PC の起動に必要です  ") + tr("、").join(needs))
+            raise Problem(join_messages(tr("仮想 PC の起動に必要です  "), tr("、"), needs))
         if not os.getenv("DISPLAY") and not os.getenv("WAYLAND_DISPLAY"):
             raise Problem(tr("仮想 PC にはデスクトップが必要です。"))
         for line in Path("/proc/meminfo").read_text().splitlines():
