@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from support import Case
+
 from winharbor import cli
 
 

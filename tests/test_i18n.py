@@ -288,7 +288,7 @@ class LocalizationTests(unittest.TestCase):
                 tools = fake_runtime(Path(profile))
                 env = {"HOME": profile, "PATH": str(tools), "LANG": "C.UTF-8", "WINHARBOR_LANG": lang}
 
-                def command(*args, check=True):
+                def command(*args, check=True, env=env):
                     return subprocess.run([PROGRAM, "--json", "runtime", *args], env=env, text=True,
                                           capture_output=True, timeout=15, check=check)
 
