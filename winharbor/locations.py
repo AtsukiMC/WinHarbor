@@ -273,7 +273,12 @@ class Folders:
                         raise Problem(tr("同じドライブ名が複数の場所で使われています。保存先を選んでください。"))
                 target = _resolve_address(prefix, drive, parts, drives.active_routes(items))
             except _MissingPath as exc:
-                if drive != "C:\\" and not project:
+                if drive == "H:\\":
+                    # A custom or disconnected H: still owns this letter.
+                    devices = prefix / "dosdevices"
+                    if any(os.path.lexists(devices / name) for name in ("h:", "h::")):
+                        raise
+                elif drive != "C:\\" and not project:
                     raise
                 missing = exc
                 continue
