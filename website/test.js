@@ -312,9 +312,66 @@ async function checkNativeVideoRetry(browser, origin) {
   }
 }
 
+async function checkMotionPreference(browser, origin) {
+  for (const lang of ["en", "ja"]) {
+    const page = await browser.newPage({ reducedMotion: "reduce" });
+    try {
+      page.setDefaultTimeout(6000);
+      await page.goto(origin + "/" + lang + "/guides/open-with");
+      const video = page.locator(".player video");
+      const playback = page.locator(".playback");
+      // Wait for the page to handle each change before checking the player.
+      const setMotion = async (reducedMotion) => {
+        await page.evaluate(() => {
+          window.motionChanged = new Promise((resolve) => matchMedia("(prefers-reduced-motion: reduce)")
+            .addEventListener("change", () => resolve(), { once: true }));
+        });
+        await page.emulateMedia({ reducedMotion });
+        await page.evaluate(() => window.motionChanged);
+      };
+      const playing = () => page.waitForFunction(() => {
+        const demo = document.querySelector(".player video");
+        return !demo.paused && demo.currentTime > 0;
+      });
+      const paused = () => video.evaluate((v) => v.paused);
+
+      await video.scrollIntoViewIfNeeded();
+      assert.ok(await paused());
+      await setMotion("no-preference");
+      await playing();
+      await setMotion("reduce");
+      assert.ok(await paused(), "Reduced motion should stop autoplay");
+      await setMotion("no-preference");
+      await playing();
+
+      await page.click(".tutorial [data-download]");
+      await setMotion("reduce");
+      await setMotion("no-preference");
+      assert.ok(await paused(), "An obscured clip should stay paused");
+      await page.keyboard.press("Escape");
+      await playing();
+
+      await playback.click();
+      assert.ok(await paused());
+      await setMotion("reduce");
+      await setMotion("no-preference");
+      assert.ok(await paused(), "A deliberate pause should survive preference changes");
+
+      await playback.click();
+      await playing();
+      await setMotion("reduce");
+      await setMotion("no-preference");
+      await playing();
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 async function checkGuides(browser, origin) {
   await checkGuideVideoRetry(browser, origin);
   await checkNativeVideoRetry(browser, origin);
+  await checkMotionPreference(browser, origin);
   const page = await browser.newPage({ reducedMotion: "reduce" });
   const failures = [];
   page.setDefaultTimeout(6000);
