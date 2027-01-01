@@ -347,7 +347,36 @@ def _window_hint(app):
     return ""
 
 
-def export_set(store, group, directory):
+class ShortcutExists(Problem):
+    """Raised when exporting a file-set shortcut collides with an existing path."""
+
+    def __init__(self, message, path, *, existing_name=None, can_refresh=False):
+        super().__init__(message)
+        self.path = path
+        self.existing_name = existing_name
+        self.can_refresh = can_refresh
+
+
+def _parse_set_shortcut(path, program, key):
+    """Return the desktop entry Name if path is an unmodified WinHarbor set shortcut."""
+    try:
+        if path.is_symlink() or not path.is_file():
+            return None
+        info = path.lstat()
+        if info.st_size > MAX_MANAGED_BYTES:
+            return None
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+    pattern = (
+        r"\[Desktop Entry\]\nType=Application\nName=([^\r\n]*)\n"
+        + re.escape(f"Icon={ICON_NAME}\nExec=/usr/bin/python3 -I {program} file-set {key}\nTerminal=false\n")
+    )
+    match = re.fullmatch(pattern, text)
+    return match.group(1) if match else None
+
+
+def export_set(store, group, directory, *, replace=False):
     """An explicitly exported shortcut holds a set ID, never paths or executable arguments."""
     data = _receipt(store.paths.data / "installation.json")
     if not _available(data):
@@ -363,7 +392,22 @@ def export_set(store, group, directory):
             f.write(content)
             os.fchmod(f.fileno(), 0o700)
     except FileExistsError as exc:
-        raise Problem(tr("同じセットのショートカットが既にあります。")) from exc
+        existing_name = _parse_set_shortcut(path, program, key)
+        if existing_name is not None:
+            if replace:
+                _replace(path, content.encode("utf-8"), 0o700)
+                return path
+            raise ShortcutExists(
+                tr("同じセットのショートカット「{0}」(表示名: {1}) が既にあります。更新して新しい名前にするか、既存のファイルを削除してからもう一度追加してください。", path.name, existing_name),
+                path,
+                existing_name=existing_name,
+                can_refresh=True,
+            ) from exc
+        raise ShortcutExists(
+            tr("既存のファイル「{0}」は変更されているか別のファイルのため上書きできません。名前を変えるか削除してからもう一度追加してください。", path.name),
+            path,
+            can_refresh=False,
+        ) from exc
     return path
 
 

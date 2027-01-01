@@ -47,7 +47,22 @@ class FileSetView:
         folder = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DESKTOP)
         if not folder or not Path(folder).is_dir():
             raise Problem(tr("デスクトップのフォルダーが見つかりません。"))
-        path = desktop.export_set(self.app.store, group, folder)
+        try:
+            path = desktop.export_set(self.app.store, group, folder)
+        except desktop.ShortcutExists as exc:
+            if not exc.can_refresh:
+                raise
+
+            def refresh():
+                updated = desktop.export_set(self.app.store, group, folder, replace=True)
+                alert(self.app.window, tr("ショートカットを更新しました"),
+                      tr("デスクトップの「{0}」を「{1}」に更新しました。", updated.name, group.name))
+
+            alert(self.app.window, tr("ショートカットを更新しますか？"),
+                  tr("既存のショートカット「{0}」(表示名: {1}) を新しい名前「{2}」に更新できます。",
+                     exc.path.name, exc.existing_name, group.name),
+                  confirm=tr("更新"), destructive=False, action=self.app.guard(refresh))
+            return
         alert(self.app.window, tr("ショートカットを作成しました"),
               tr("デスクトップの「{0}」を右クリックし、必要に応じて起動を許可してください。", path.name))
 
