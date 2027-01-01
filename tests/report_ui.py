@@ -7,9 +7,54 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from gtk_flow import Gtk, app, check, children, click, dialog, main, page, shot, wait
+from gtk_flow import (
+    Gtk,
+    app,
+    check,
+    children,
+    click,
+    dialog,
+    first,
+    main,
+    page,
+    shot,
+    wait,
+)
+from support import fake_runtime
 
 from winharbor import report_view, reports
+from winharbor.common import Problem
+
+
+def log_reload():
+    runtime = app.envs.register("Test Wine", fake_runtime(Path.home()) / "wine")
+    environment = app.envs.create("Log checks", runtime=runtime["id"])
+    job_id = app.jobs.submit(environment)
+    yield from wait(lambda: app.jobs.get(job_id)["ended"] is not None)
+    job = app.jobs.get(job_id)
+    assert job["phase"] == "done"
+    callbacks = []
+
+    def defer_report(_compute, done, *, failed):
+        callbacks.append((done, failed))
+
+    with patch.object(app, "background", side_effect=defer_report):
+        app.dialogs.log(job)
+        form = dialog()
+        click(form, "再読込")
+        buffer = first(form, Gtk.TextView).get_buffer()
+        callbacks[1][0]({"message": "", "output": "Second read"})
+        callbacks[0][0]({"message": "", "output": "First read"})
+        callbacks[0][1](Problem("Stale error"))
+        check("Older log results and errors leave the latest log visible",
+              buffer.props.text == "Second read" and not form.message.get_visible())
+        click(form, "再読込")
+        click(form, "再読込")
+        callbacks[2][1](Problem("Stale error"))
+        check("An older failure does not clear the current loading state", form.spinner.get_spinning())
+        callbacks[3][1](Problem("Latest error"))
+        check("The latest log failure is visible", form.message.get_label() == "Latest error")
+        form.close()
 
 
 def workflow():
@@ -77,6 +122,8 @@ def workflow():
         opened.assert_called_once_with(form, reports.SECURITY)
         check("Security reports never use the public issue template", reports.SECURITY.endswith("/security/advisories/new"))
     form.close()
+
+    yield from log_reload()
 
 
 main(workflow)
