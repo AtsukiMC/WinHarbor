@@ -405,15 +405,18 @@ def create_app(origin, database, client="", secret=""):
         return send_from_directory(SITE, "reports.html")
 
     @app.get("/")
-    @app.get("/ja", defaults={"language": "ja"})
-    @app.get("/en", defaults={"language": "en"})
-    @app.get("/<language>/guides/<topic>")
-    @app.get("/<language>/compatibility", defaults={"compare": True})
+    @app.get("/ja", defaults={"language": "ja"}, strict_slashes=False)
+    @app.get("/en", defaults={"language": "en"}, strict_slashes=False)
+    @app.get("/<language>/guides/<topic>", strict_slashes=False)
+    @app.get("/<language>/compatibility", defaults={"compare": True}, strict_slashes=False)
     def index(language=None, topic=None, compare=False):
         if language is not None and language not in records:
             abort(404)
         if topic is not None and topic not in GUIDES:
             abort(404)
+        if language is not None and request.path.endswith("/"):
+            query = "?" + request.query_string.decode("latin-1") if request.query_string else ""
+            return redirect(request.path[:-1] + query, code=308)
         if language is None:
             preferred = (tag.lower().split("-")[0] for tag, weight in request.accept_languages if weight > 0)
             language = next((lang for lang in preferred if lang in {"ja", "en"}), "en")

@@ -160,6 +160,19 @@ class Reports(unittest.TestCase):
         self.assertEqual(anchors["en"], anchors["ja"])
         self.assertEqual(self.web.get("/fr/compatibility").status_code, 404)
 
+    def test_localized_pages_redirect_trailing_slashes(self):
+        query = "?q=a%2Fb&tag=one&tag=two"
+        for lang in ("en", "ja"):
+            for suffix in ("", "/compatibility", "/guides/file-sets"):
+                path = f"/{lang}{suffix}"
+                with self.subTest(path=path):
+                    response = self.web.get(path + "/" + query)
+                    self.assertEqual(response.status_code, 308)
+                    self.assertEqual(response.location, path + query)
+                    self.assertEqual(self.web.get(response.location).status_code, 200)
+        for path in ("/fr/", "/fr/compatibility/", "/ja/guides/unknown/", "/en/missing/"):
+            self.assertEqual(self.web.get(path).status_code, 404, path)
+
     def test_public_guides_are_linked_localized_and_indexable(self):
         sitemap = self.web.get("/sitemap.xml").get_data(as_text=True)
         titles = set()
