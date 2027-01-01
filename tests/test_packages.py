@@ -55,6 +55,21 @@ class Packages(Case):
                 archive.writestr(extra, b"extra")
         return path
 
+    def test_package_info_home_expansion(self):
+        self.sample("demo.msix")
+        self.assertEqual("x64", packages.preview("~/demo.msix").arch)
+        for lang, message in (("en", "resolve the path"), ("ja", "パスを解決できません")):
+            for suffix, flags in (("msix", []), ("appx", ["--json"])):
+                path = f"~wh-test-unregistered/demo.{suffix}"
+                result = subprocess.run([ARCHIVE, *flags, "package", "info", path],
+                                        env={**os.environ, "WINHARBOR_LANG": lang}, capture_output=True, text=True,
+                                        check=False, timeout=15)
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertEqual("", result.stdout)
+                self.assertIn(message, result.stderr)
+                self.assertIn(path, result.stderr)
+                self.assertNotIn("Traceback", result.stderr)
+
     def test_preview_is_not_a_signature_result_and_works_without_wine(self):
         pkg = packages.preview(self.sample("sample.AppX"))
         self.assertEqual(("app/sample.exe",), pkg.executables)

@@ -2,6 +2,12 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## 3.6.10
+
+- Show a localized path error when `package info` receives a home-relative path for an unknown user. Thanks to [alarape64](https://github.com/AtsukiMC/WinHarbor/pull/129).
+- Name the saved Steam game when a store URL and numeric ID refer to the same game. Thanks to [alarape64](https://github.com/AtsukiMC/WinHarbor/pull/130).
+- Show which app already uses the selected executable when editing another app. Thanks to [uniplanck](https://github.com/AtsukiMC/WinHarbor/pull/131).
+
 ## 3.6.9
 
 - When reconnecting a document in a file set, you can select its current file again. Choosing a file from another row still warns you about the duplicate. Thanks to [SumitPandey-cloud](https://github.com/AtsukiMC/WinHarbor/pull/113).
