@@ -21,6 +21,7 @@ from . import components, protocols
 from .apps import Applications
 from .common import (
     Problem,
+    _resolve,
     file_identity,
     inspect_file,
     label,
@@ -309,7 +310,7 @@ def _describe(path, identity, archive, index):
 
 @contextmanager
 def _source(filename, expected=None):
-    path = Path(filename).expanduser().resolve(strict=True)
+    path = _resolve(filename)
     if path.suffix.lower() not in SUFFIXES or not path.is_file():
         raise Problem(tr("ローカルの MSIX / AppX を選択してください。"))
     with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
