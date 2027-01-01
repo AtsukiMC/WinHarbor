@@ -98,6 +98,17 @@ async function check(browser, origin) {
   await page.click('[data-show="games"]');
   await page.waitForURL(origin + "/en#start");
   assert.ok(await page.isVisible("#games-demo"));
+  // Feature card links keep their target guide hash for new tabs and copied links.
+  const gamesHref = await page.locator('[data-show="games"]').getAttribute("href");
+  assert.equal(gamesHref, "#games");
+  const copiedPage = await browser.newPage({ reducedMotion: "reduce" });
+  try {
+    await copiedPage.goto(origin + "/en" + gamesHref);
+    assert.equal(await copiedPage.locator("#games .step").getAttribute("aria-expanded"), "true");
+    assert.ok(await copiedPage.isVisible("#games-demo"));
+  } finally {
+    await copiedPage.close();
+  }
   // A direct guide link takes priority over saved history state.
   await page.goto(origin + "/en#file-sets");
   assert.equal(await page.locator("#file-sets .step").getAttribute("aria-expanded"), "true");
