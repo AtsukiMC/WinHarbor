@@ -2,6 +2,15 @@
 
 [Release downloads and earlier versions](https://github.com/AtsukiMC/WinHarbor/releases)
 
+## 3.6.11
+
+- Use the selected language for app discovery warnings with JSON output. Thanks to [Imraanabdalla](https://github.com/AtsukiMC/WinHarbor/pull/147).
+- Name an existing Wine runtime when another runtime is registered with the same name. Thanks to [IGI30](https://github.com/AtsukiMC/WinHarbor/pull/148).
+- Keep the newest log visible when earlier reads finish late. Thanks to [Shubham-Mohite7](https://github.com/AtsukiMC/WinHarbor/pull/151).
+- Distinguish restore points with the same name and timestamp. Thanks to [Shubham-Mohite7](https://github.com/AtsukiMC/WinHarbor/pull/152).
+- Follow changes to the reduced-motion setting for guide videos while honoring manual pauses. Thanks to [peakaton](https://github.com/AtsukiMC/WinHarbor/pull/149).
+- Open the selected guide from a copied feature-card link and keep the URL language on localized 404 pages. Thanks to Shubham-Mohite7 and malvikakamble13-bit ([guide links](https://github.com/AtsukiMC/WinHarbor/pull/154), [404 pages](https://github.com/AtsukiMC/WinHarbor/pull/155)).
+
 ## 3.6.10
 
 - Show a localized path error when `package info` receives a home-relative path for an unknown user. Thanks to [alarape64](https://github.com/AtsukiMC/WinHarbor/pull/129).
