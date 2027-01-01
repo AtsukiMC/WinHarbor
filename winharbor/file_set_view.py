@@ -67,9 +67,7 @@ class FileSetView:
         for group in groups:
             self.app.body.append(self.card(group, apps))
 
-    def card(self, group, apps=None):
-        if apps is None:
-            apps = self._apps()
+    def card(self, group, apps):
         title = text(group.name, "title-3", hexpand=True)
         launch = button(tr("まとめて開く"), self.app.guard(lambda: self.open(group)),
                         "document-open-symbolic", style="suggested-action")

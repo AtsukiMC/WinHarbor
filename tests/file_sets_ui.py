@@ -55,6 +55,11 @@ def exercise():
           picker.get_selected_item().get_string() == renamed)
     form.close()
     page("アプリ")
+    changed = dict(apps[0], path=str(Path.home() / "other.exe"), name="Different app")
+    for registered in ({}, {changed["id"]: changed}):
+        card = app.file_sets.card(group, registered)
+        saved = first(card, Adw.ActionRow, Path(files[0]).name)
+        check("A missing or replaced app keeps its saved label", saved.get_subtitle() == original_name)
     app.apps.edit(apps[0]["id"], name=original_name)
     page("ファイルセット")
 
