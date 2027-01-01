@@ -927,12 +927,19 @@ class Dialogs(LaunchMonitor):
         form.append(deps)
         form.append(frame)
 
+        latest_request = 0
+
         def update():
+            nonlocal latest_request
+            latest_request += 1
+            request_id = latest_request
             item = self.jobs.get(job["id"])
             detail.set_label(f'{item["env_name"]}  ·  {phase_label(item)}')
             form.busy(tr("ログを読み込み中…"))
 
             def display(value):
+                if request_id != latest_request:
+                    return
                 form.busy("")
                 problem.set_label(value["message"])
                 problem.set_visible(bool(value["message"]))
@@ -947,7 +954,13 @@ class Dialogs(LaunchMonitor):
                 deps.set_visible(value["message"] != line_setup.client_hint()
                                  and any(tag in value["message"].casefold() for tag in ("dll", ".net", "visual c++")))
                 content.get_buffer().set_text(value["output"] or tr("まだ出力がありません。"))
-            self.app.background(lambda: self.jobs.report(job["id"]), display, failed=form.failure)
+
+            def failed(exc):
+                if request_id != latest_request:
+                    return
+                form.failure(exc)
+
+            self.app.background(lambda: self.jobs.report(job["id"]), display, failed=failed)
         form.header.pack_end(button(tr("問題を報告"), lambda: report_view.show(self.app, form, job)))
         form.header.pack_end(button(tr("再読込"), lambda: form.invoke(update)))
         form.present()
