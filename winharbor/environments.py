@@ -91,7 +91,10 @@ class Environments:
         server = server or str(Path(loader).with_name("wineserver"))
         key = identifier()
         wine = Wine.detect({"id": key, "loader": loader, "server": server})
-        self.store.execute("INSERT INTO runtimes VALUES (?,?,?,?)", key, name, wine.loader, wine.server)
+        with self.store.transaction(write=True) as db:
+            if db.execute("SELECT 1 FROM runtimes WHERE name=?", (name,)).fetchone():
+                raise Problem(tr("Wine「{0}」は既に登録されています。別の名前を指定してください。", name))
+            db.execute("INSERT INTO runtimes VALUES (?,?,?,?)", (key, name, wine.loader, wine.server))
         return self.store.get("runtimes", key)
 
     def unregister(self, key):

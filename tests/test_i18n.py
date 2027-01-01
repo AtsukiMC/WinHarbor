@@ -16,7 +16,7 @@ from pathlib import Path
 from string import Formatter
 from unittest.mock import MagicMock, patch
 
-from support import pe
+from support import fake_runtime, pe
 
 from winharbor import cli, components, diagnostics, i18n, line_setup, pc
 from winharbor.common import Problem
@@ -279,6 +279,28 @@ class LocalizationTests(unittest.TestCase):
                     if (isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in marked
                             and JAPANESE.search(node.value) and not is_data(Path(name).stem, node.value)):
                         self.fail(f"{name}:{node.lineno}: Untranslated Japanese text: {node.value}")
+
+    def test_duplicate_runtime_name_message_in_both_languages(self):
+        name = "Test {0}"
+        for lang, hint in (("en", "already registered. Choose a different name."),
+                           ("ja", "既に登録されています。別の名前を指定してください。")):
+            with self.subTest(lang=lang), tempfile.TemporaryDirectory() as profile:
+                tools = fake_runtime(Path(profile))
+                env = {"HOME": profile, "PATH": str(tools), "LANG": "C.UTF-8", "WINHARBOR_LANG": lang}
+
+                def command(*args, check=True):
+                    return subprocess.run([PROGRAM, "--json", "runtime", *args], env=env, text=True,
+                                          capture_output=True, timeout=15, check=check)
+
+                command("add", name, str(tools / "wine"))
+                before = json.loads(command("list").stdout)
+                result = command("add", name, str(tools / "wine"), check=False)
+                self.assertEqual(1, result.returncode, result.stderr)
+                self.assertEqual("", result.stdout)
+                self.assertIn(name, result.stderr)
+                self.assertIn(hint, result.stderr)
+                self.assertNotIn("UNIQUE", result.stderr)
+                self.assertEqual(before, json.loads(command("list").stdout))
 
     def test_registered_path_message_in_both_languages(self):
         for lang, hint in (("en", "This file is already registered as “Arcade {0}”."),

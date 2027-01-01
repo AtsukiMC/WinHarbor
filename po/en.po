@@ -6389,3 +6389,6 @@ msgstr "An environment named “{0}” already exists. Choose a different name."
 
 msgid "この Steam ゲームは「{0}」として登録済みです。"
 msgstr "This Steam game is already saved as “{0}”."
+
+msgid "Wine「{0}」は既に登録されています。別の名前を指定してください。"
+msgstr "A Wine runtime named “{0}” is already registered. Choose a different name."
