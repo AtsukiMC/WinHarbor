@@ -16,6 +16,8 @@ from pathlib import Path
 from string import Formatter
 from unittest.mock import MagicMock, patch
 
+from support import pe
+
 from winharbor import cli, components, diagnostics, i18n, line_setup, pc
 from winharbor.common import Problem
 
@@ -277,6 +279,28 @@ class LocalizationTests(unittest.TestCase):
                     if (isinstance(node, ast.Constant) and isinstance(node.value, str) and node not in marked
                             and JAPANESE.search(node.value) and not is_data(Path(name).stem, node.value)):
                         self.fail(f"{name}:{node.lineno}: Untranslated Japanese text: {node.value}")
+
+    def test_registered_path_message_in_both_languages(self):
+        for lang, hint in (("en", "This file is already registered as “Arcade {0}”."),
+                           ("ja", "このファイルは「Arcade {0}」として登録済みです。")):
+            with self.subTest(lang=lang), tempfile.TemporaryDirectory() as profile:
+                env = {"HOME": profile, "PATH": profile, "LANG": "C.UTF-8", "WINHARBOR_LANG": lang}
+
+                def command(*args, check=True, env=env):
+                    return subprocess.run([PROGRAM, "--json", "app", *args], env=env, text=True,
+                                          capture_output=True, timeout=15, check=check)
+
+                arcade, editor = (pe(Path(profile) / name) for name in ("Arcade.exe", "Editor.exe"))
+                command("add", arcade, "--name", "Arcade {0}")
+                command("add", editor, "--name", "Editor")
+                before = json.loads(command("list").stdout)
+                result = command("edit", "Editor", "--path", arcade, check=False)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(hint, result.stderr)
+                self.assertNotIn("UNIQUE", result.stderr)
+                self.assertEqual(json.loads(command("list").stdout), before)
+                command("edit", "Editor", "--path", editor)
+                self.assertEqual(json.loads(command("list").stdout), before)
 
     def test_reserved_environment_name_messages_in_both_languages(self):
         archived_name = "Trial {0}"

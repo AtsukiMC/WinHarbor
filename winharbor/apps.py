@@ -301,6 +301,9 @@ class Applications:
                 raise Problem(tr("別の操作で登録が変更されました。もう一度開いてください。"))
             if relocation:
                 self._check_relocation(db, before, info, *relocation)
+            taken = db.execute("SELECT name FROM apps WHERE path=? AND id<>?", (info.path, before["id"])).fetchone()
+            if taken:
+                raise Problem(tr("このファイルは「{0}」として登録済みです。別のファイルを選んでください。", taken["name"]))
             self.store.get("environments", before["environment"], db=db)
             env, _ = self._resolve(db, info, environment or before["environment"])
             compatible(env, info)

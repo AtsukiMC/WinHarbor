@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 from unittest.mock import call, patch
 
-from support import Case, pe
+from support import ARCHIVE, Case, pe
 
 from winharbor import VERSION, components, games, graphics
 from winharbor.common import Problem, inspect_file, search_key
@@ -22,6 +22,24 @@ class Games(Case):
         self.clients = patch.object(games, "steam_clients", return_value={"system": ["/usr/bin/steam"]})
         self.clients.start()
         self.addCleanup(self.clients.stop)
+
+    def test_duplicate_steam_registration_identifies_original(self):
+        for first, second, lang, message in (("1536610", STORE, "en", "already saved"),
+                                             (STORE, "1536610", "ja", "登録済み")):
+            saved = games.bookmark(self.store, "Original", first)
+            result = subprocess.run([ARCHIVE, "--json", "games", "add", "Other", second],
+                                    env={**os.environ, "WINHARBOR_LANG": lang}, capture_output=True, text=True,
+                                    check=False, timeout=15)
+            self.assertEqual(1, result.returncode, result.stderr)
+            self.assertEqual("", result.stdout)
+            self.assertIn(message, result.stderr)
+            self.assertIn("Original", result.stderr)
+            self.assertNotIn("UNIQUE", result.stderr)
+            self.assertEqual([saved], self.store.query("SELECT * FROM games"))
+            games.forget(self.store, saved["id"])
+        games.bookmark(self.store, "Original", "123")
+        games.bookmark(self.store, "Original", "456")
+        self.assertEqual(2, len(self.store.query("SELECT * FROM games")))
 
     def test_strict_steam_ids_and_links(self):
         self.assertEqual("1536610", games.app_id(STORE + "?campaign=123#page"))
