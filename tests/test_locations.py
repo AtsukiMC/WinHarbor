@@ -41,6 +41,28 @@ class FolderTests(Case):
         with self.assertRaises(Problem):
             self.folders.locate(self.key, address)
 
+    def test_locate_home_respects_existing_default_mapping(self):
+        self.envs.set_default(self.key)
+        extra = self.envs.create("別のアプリ")
+        self.wait(self.jobs.submit(extra))
+        self.folders.home_drive(extra["id"], connect=True)
+        relative = self.sample.relative_to(Path.home())
+        address = "H:\\" + relative.as_posix().replace("/", "\\")
+        custom = self.home / "custom"
+        other = custom / relative
+        other.parent.mkdir(parents=True)
+        other.write_text("different")
+        link = self.devices / "h:"
+        link.symlink_to(custom)
+
+        with self.assertRaises(Problem):
+            self.folders.locate(None, address)
+        self.assertEqual(self.folders.locate(extra["id"], address), str(self.sample))
+
+        custom.rename(self.home / "disconnected")
+        with self.assertRaises(Problem):
+            self.folders.locate(None, address)
+
     def test_existing_profile_links_and_home_route(self):
         self.assertTrue(windows_path(self.prefix, self.sample).startswith("Z:\\"))
         self.folders.home_drive(self.key, connect=True)
