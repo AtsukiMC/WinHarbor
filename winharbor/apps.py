@@ -22,7 +22,7 @@ from .common import (
 from .desktop import document_settings, update_menu
 from .diagnostics import installer_file, is_installer
 from .environments import Environments, available_name, create_record
-from .i18n import tr
+from .i18n import error_text, join_messages, tr
 from .locations import shared_folder, valid_component
 from .pe_resources import description
 
@@ -411,16 +411,17 @@ class Applications:
                     if _hidden_key(env["id"], info.path) not in hidden:
                         results.append(Program(info, discovered_name(info), env["id"], env["name"]))
             except (Problem, OSError) as exc:
-                warnings.append(tr("{0} を検索できませんでした。{1}", env['name'], exc))
+                warnings.append(tr("{0} を検索できませんでした。{1}", env['name'], error_text(exc)))
         results.sort(key=lambda item: (item.info.wine_builtin, item.name.casefold(), item.env_name, item.path))
         return results, warnings
 
     def discover(self, env=None, *, menu_only=False, warn=None):
         items, warnings = self.scan([env] if env else None, menu_only=menu_only)
         if warnings:
+            problem = Problem(join_messages("", "\n", warnings))
             if not items or warn is None:
-                raise Problem("\n".join(warnings))
-            warn("\n".join(warnings))
+                raise problem
+            warn(error_text(problem))
         return [item.details() for item in items]
 
     def recent_programs(self, env, started, *, warnings=None):
@@ -451,7 +452,7 @@ class Applications:
                 except (Problem, OSError) as exc:
                     if warnings is None:
                         raise
-                    warnings.append(tr("{0} の候補を一部読み取れませんでした。{1}", env['name'], exc))
+                    warnings.append(tr("{0} の候補を一部読み取れませんでした。{1}", env['name'], error_text(exc)))
 
         for candidate in entries():
             if str(candidate) in seen:

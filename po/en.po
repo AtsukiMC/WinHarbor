@@ -6199,8 +6199,9 @@ msgstr "Restored to “{0}”."
 msgid "新しい環境に復元しますか？"
 msgstr "Restore to a new environment?"
 
-msgid "現在の環境は残ります。復元後に、使うアプリを選んでください。"
-msgstr "Your current environment will be kept. After restoring, select the apps you want to use."
+#, python-brace-format
+msgid "復元元: {0} ({1})\n現在の環境は残ります。復元後に、使うアプリを選んでください。"
+msgstr "Restore from: {0} ({1})\nYour current environment will be kept. After restoring, select the apps you want to use."
 
 msgid "復元中…"
 msgstr "Restoring…"
@@ -6389,3 +6390,6 @@ msgstr "An environment named “{0}” already exists. Choose a different name."
 
 msgid "この Steam ゲームは「{0}」として登録済みです。"
 msgstr "This Steam game is already saved as “{0}”."
+
+msgid "Wine「{0}」は既に登録されています。別の名前を指定してください。"
+msgstr "A Wine runtime named “{0}” is already registered. Choose a different name."

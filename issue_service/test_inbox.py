@@ -85,6 +85,23 @@ class Reports(unittest.TestCase):
         self.assertIn(f"<loc>{self.url}/</loc>", sitemap)
         self.assertNotIn("reports", sitemap)
 
+    def test_prefixed_404_uses_the_url_language_without_javascript(self):
+        for language, other, heading, home in (
+            ("en", "ja", "Page not found", "Back to home"),
+            ("ja", "en", "ページが見つかりません", "ホームに戻る"),
+        ):
+            with self.subTest(language=language):
+                response = self.web.get(f"/{language}/guides/unknown", headers={"Accept-Language": other})
+                self.assertEqual(response.status_code, 404)
+                html = response.get_data(as_text=True)
+                self.assertIn(f'<html lang="{language}" data-fixed-lang="{language}">', html)
+                self.assertIn(f"<title>{heading} · WinHarbor</title>", html)
+                self.assertIn(f'>{heading}</h1>', html)
+                self.assertIn(f'<a class="brand" href="/{language}">', html)
+                self.assertIn(f'<a href="/{language}" class="gate-action">', html)
+                self.assertIn(f'>{home}</span>', html)
+        self.assertTrue(self.web.get("/api/unknown").is_json)
+
     def test_localized_downloads_and_metadata(self):
         languages = {"ja": "最初のアプリを開く", "en": "Open your first app"}
         downloads = [

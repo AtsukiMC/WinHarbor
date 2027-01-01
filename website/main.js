@@ -154,12 +154,11 @@ function setupGuide() {
   window.addEventListener("popstate", () => selectGuide(initialStep()));
   document.querySelectorAll("[data-show]").forEach((link) => {
     const button = document.getElementById(link.dataset.show).querySelector(".step");
-    link.href = "#start";
+    link.href = "#" + link.dataset.show;
     link.onclick = (event) => {
-      const target = compactGuide.matches ? "#" + link.dataset.show : "#start";
-      link.href = target;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      const target = compactGuide.matches ? "#" + link.dataset.show : "#start";
       selectGuide(button);
       rememberGuide(button, target, { push: location.hash !== target });
       button.focus({ preventScroll: true });
@@ -323,6 +322,7 @@ function setupPlayer(container) {
   const button = container.querySelector(".playback");
   const errorMessage = container.querySelector(".video-error");
   let wantsPlayback = !reducedMotion.matches;
+  let pausedByVisitor = false;
   let visible = false;
 
   function updateButton() {
@@ -347,6 +347,7 @@ function setupPlayer(container) {
 
   button.onclick = () => {
     wantsPlayback = video.paused || !!video.error;
+    pausedByVisitor = !wantsPlayback;
     if (video.error) video.load();
     sync({ fromButton: true });
   };
@@ -365,7 +366,7 @@ function setupPlayer(container) {
     button.hidden = video.controls;
   });
   reducedMotion.addEventListener("change", () => {
-    if (reducedMotion.matches) wantsPlayback = false;
+    wantsPlayback = !reducedMotion.matches && !pausedByVisitor;
     sync();
   });
 
