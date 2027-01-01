@@ -110,6 +110,7 @@ class FileSets(Case):
 
     def test_export_set_refresh_after_rename_and_protect_conflict(self):
         import json
+
         from winharbor import desktop
 
         program = self.home / "winharbor-runner.py"
