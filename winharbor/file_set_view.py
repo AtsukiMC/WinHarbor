@@ -51,6 +51,9 @@ class FileSetView:
         alert(self.app.window, tr("ショートカットを作成しました"),
               tr("デスクトップの「{0}」を右クリックし、必要に応じて起動を許可してください。", path.name))
 
+    def _apps(self):
+        return {app["id"]: app for app in self.app.apps.list() if not self.app.is_installer(app)}
+
     def page(self):
         groups = file_sets.saved_sets(self.app.store)
         if not groups:
@@ -60,10 +63,13 @@ class FileSetView:
                 "folder-documents-symbolic",
             ))
             return
+        apps = self._apps()
         for group in groups:
-            self.app.body.append(self.card(group))
+            self.app.body.append(self.card(group, apps))
 
-    def card(self, group):
+    def card(self, group, apps=None):
+        if apps is None:
+            apps = self._apps()
         title = text(group.name, "title-3", hexpand=True)
         launch = button(tr("まとめて開く"), self.app.guard(lambda: self.open(group)),
                         "document-open-symbolic", style="suggested-action")
@@ -78,7 +84,9 @@ class FileSetView:
         heading = box(title, controls, horizontal=not self.app.split.get_collapsed(), gap=8)
         files = listing()
         for item in group.entries:
-            file = row(Path(item.path).name, item.app_name)
+            app = apps.get(item.app_id)
+            app_name = app["name"] if app and app["path"] == item.app_path else item.app_name
+            file = row(Path(item.path).name, app_name)
             file.set_tooltip_text(item.path + "\n" + item.app_path)
             self.app.program_icon(file, item.app_path)
             files.append(file)
@@ -193,7 +201,7 @@ class FileSetView:
               confirm=tr("削除"), action=self.app.guard(remove))
 
     def edit(self, group=None):
-        apps = {app["id"]: app for app in self.app.apps.list() if not self.app.is_installer(app)}
+        apps = self._apps()
         if not apps:
             alert(self.app.window, tr("先にアプリを追加してください"),
                   tr("セットに使う Windows アプリを「アプリ」に追加してください。"),
