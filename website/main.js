@@ -276,10 +276,45 @@ function setupCompatibility() {
     match.section.scrollIntoView({ behavior: "instant" });
   }
 
+  // Pass the view once, within this tab, without sending a search to the server.
+  const transferKey = "winharbor.comparison";
+  if (task) {
+    language.addEventListener("click", (event) => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      rememberComparison();
+      try {
+        const token = crypto.randomUUID();
+        sessionStorage.setItem(transferKey, JSON.stringify({
+          token, path: language.pathname, view: history.state.comparison,
+        }));
+        language.hash = "comparison-" + token;
+      } catch {
+        // The language link still works when storage is disabled.
+      }
+    });
+  }
+
   // A rebuilt history entry may restore the controls after the first filter.
   // A cached page already has the matching rows and any manually opened details.
   window.addEventListener("pageshow", (event) => {
-    if (event.persisted || (!field.value && !task?.value)) return;
+    if (event.persisted) return;
+    if (task) {
+      try {
+        const raw = sessionStorage.getItem(transferKey);
+        sessionStorage.removeItem(transferKey);
+        const saved = raw && JSON.parse(raw);
+        if (saved?.path === location.pathname && location.hash === "#comparison-" + saved.token &&
+            typeof saved.view.query === "string" && typeof saved.view.task === "string" &&
+            Array.isArray(saved.view.open)) {
+          history.replaceState({ ...history.state, comparison: saved.view }, "", location.pathname + location.search + saved.view.hash);
+          restoreComparison();
+          return;
+        }
+      } catch {
+        // Fall back to the normal page state.
+      }
+    }
+    if (!field.value && !task?.value) return;
     filter();
     if (task) revealRecord();
   });
