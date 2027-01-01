@@ -6199,8 +6199,9 @@ msgstr "Restored to “{0}”."
 msgid "新しい環境に復元しますか？"
 msgstr "Restore to a new environment?"
 
-msgid "現在の環境は残ります。復元後に、使うアプリを選んでください。"
-msgstr "Your current environment will be kept. After restoring, select the apps you want to use."
+#, python-brace-format
+msgid "復元元: {0} ({1})\n現在の環境は残ります。復元後に、使うアプリを選んでください。"
+msgstr "Restore from: {0} ({1})\nYour current environment will be kept. After restoring, select the apps you want to use."
 
 msgid "復元中…"
 msgstr "Restoring…"
