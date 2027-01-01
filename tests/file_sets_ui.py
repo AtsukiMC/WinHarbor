@@ -39,6 +39,7 @@ def exercise():
     group, = file_sets.saved_sets(app.store)
     check("File pairs survive save", [item.app_id for item in group.entries] == [a["id"] for a in apps])
 
+    page("アプリ")
     renamed = "New Writer"
     original_name = group.entries[0].app_name
     app.apps.edit(apps[0]["id"], name=renamed)
@@ -53,6 +54,7 @@ def exercise():
     check("Editor shows the current app name after rename",
           picker.get_selected_item().get_string() == renamed)
     form.close()
+    page("アプリ")
     app.apps.edit(apps[0]["id"], name=original_name)
     page("ファイルセット")
 

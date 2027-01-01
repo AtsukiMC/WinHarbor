@@ -201,7 +201,7 @@ class FileSetView:
               confirm=tr("削除"), action=self.app.guard(remove))
 
     def edit(self, group=None):
-        apps = {app["id"]: app for app in self.app.apps.list() if not self.app.is_installer(app)}
+        apps = self._apps()
         if not apps:
             alert(self.app.window, tr("先にアプリを追加してください"),
                   tr("セットに使う Windows アプリを「アプリ」に追加してください。"),
