@@ -2,6 +2,27 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 
+async function checkMain(browser, origin) {
+  for (const language of ["en", "ja"]) {
+    const page = await browser.newPage();
+    await page.goto(origin + "/" + language);
+    const main = page.getByRole("main");
+    assert.equal(await main.count(), 1);
+    for (const selector of [".hero", "#features", "#start", "#compatibility", "#faq"]) {
+      assert.equal(await main.locator(selector).count(), 1);
+    }
+    assert.equal(await page.getByRole("banner").count(), 1);
+    assert.equal(await page.getByRole("contentinfo").count(), 1);
+    await page.keyboard.press("Tab");
+    assert.ok(await page.isVisible('a[href="#content"]:focus-visible'));
+    await page.keyboard.press("Enter");
+    assert.ok(await page.isVisible("main:focus"));
+    await page.keyboard.press("Tab");
+    assert.ok(await page.isVisible("main [data-download]:focus"));
+    await page.close();
+  }
+}
+
 async function check(browser, origin) {
   const failures = [];
   const page = await browser.newPage({ locale: "en-US", reducedMotion: "reduce" });
@@ -239,6 +260,9 @@ async function check(browser, origin) {
       await basic.goto(origin + "/" + language);
       assert.ok(await basic.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.ok(await basic.locator("#menu").isHidden());
+      const header = await basic.locator("header").boundingBox();
+      const heading = await basic.locator(".hero h1").boundingBox();
+      assert.ok(heading.y >= header.y + header.height, `Header overlaps heading at ${width}px (${language})`);
       for (const href of ["#features", "#start", "#compatibility", "#faq"]) {
         const link = basic.locator(`#links a[href="${href}"]`);
         assert.ok(await link.isVisible(), `${href} should be visible without JS at ${width}px (${language})`);
@@ -794,6 +818,7 @@ async function run() {
     await checkGuideFocus(browser, origin);
     await check(browser, origin);
     await checkDownload(browser, origin);
+    await checkMain(browser, origin);
     await checkGuides(browser, origin);
     await checkComparison(browser, origin);
     await checkNavigation(browser, origin);

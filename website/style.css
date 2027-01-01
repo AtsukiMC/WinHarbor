@@ -65,7 +65,27 @@ svg {
   width: min(86%, 1280px);
   margin: auto;
 }
+body {
+  --header-height: clamp(80px, 6.4vw, 105px);
+}
+.skip {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 10;
+  padding: 12px;
+  color: #111;
+  background: white;
+}
+.skip:not(:focus) {
+  transform: translateY(-150%);
+}
+.home-header {
+  position: absolute;
+  width: 100%;
+}
 .cover {
+  padding-top: var(--header-height);
   position: relative;
   --harbor-x: 0.50;
   background: #fce9d4 url(assets/harbor.webp) calc(var(--harbor-x) * 100%) bottom/cover no-repeat;
@@ -87,7 +107,7 @@ footer .wrap,
   align-items: center;
 }
 header {
-  height: clamp(80px, 6.4vw, 105px);
+  height: var(--header-height);
   gap: 29px;
   position: relative;
   z-index: 1;
@@ -873,8 +893,10 @@ small {
   }
 }
 @media (max-width: 800px) {
+  body {
+    --header-height: 70px;
+  }
   header {
-    height: 70px;
     gap: 16px;
   }
   #menu {
@@ -915,6 +937,12 @@ small {
     padding: 15px;
   }
   /* Without JS the menu button is hidden, so keep navigation links inline in flow. */
+  html[data-home]:not(.enhanced) .home-header {
+    position: static;
+  }
+  html[data-home]:not(.enhanced) .cover {
+    padding-top: 0;
+  }
   html[data-home]:not(.enhanced) header {
     height: auto;
     flex-wrap: wrap;
