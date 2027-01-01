@@ -369,6 +369,21 @@ async function checkComparison(browser, origin) {
   const visible = page.locator(".matrix details:visible");
   const field = page.locator("#app-search");
   const task = page.locator("#task-filter");
+  await page.goto(origin + "/en/compatibility");
+  await field.fill("OpenTTD");
+  await task.selectOption("4");
+  await page.locator("#app-openttd summary").click();
+  const opened = await page.locator("#app-openttd").evaluate(row => row.open);
+  for (const lang of ["ja", "en"]) {
+    await page.click("#language");
+    await page.waitForURL(origin + "/" + lang + "/compatibility");
+    assert.equal(await field.inputValue(), "OpenTTD");
+    assert.equal(await task.inputValue(), "4");
+    assert.equal(await page.locator("#app-openttd").evaluate(row => row.open), opened);
+  }
+  await page.goto(origin + "/ja/compatibility");
+  assert.equal(await field.inputValue(), "");
+  assert.equal(await task.inputValue(), "");
   for (const lang of ["en", "ja"]) {
     await page.goto(origin + "/" + lang + "/compatibility");
     const total = await visible.count();
