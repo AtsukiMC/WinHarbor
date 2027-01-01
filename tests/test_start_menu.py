@@ -206,6 +206,27 @@ class StartMenu(Case):
         self.assertEqual([str(self.path)], [entry["path"] for entry in json.loads(result.stdout)])
         self.assertIn("別の場所", result.stderr)
 
+    def test_discovery_diagnostics_follow_language_in_json_and_text(self):
+        env = self.envs.create("Broken")
+        self.wait(self.jobs.submit(env))
+        self.store.paths.prefix(env["id"]).rename(self.root / "missing-prefix")
+        for language in ("en", "ja"):
+            for target in ([], [env["id"]]):
+                with self.subTest(language=language, target=target):
+                    def discover(*flags, target=target, language=language):
+                        return subprocess.run([ARCHIVE, *flags, "app", "discover", *target],
+                                              env=dict(os.environ, WINHARBOR_LANG=language),
+                                              capture_output=True, text=True, timeout=10, check=False)
+
+                    plain = discover()
+                    result = discover("--json")
+                    self.assertEqual(plain.returncode, 1 if target else 0)
+                    self.assertEqual(result.returncode, plain.returncode)
+                    self.assertIn("Couldn’t search Broken" if language == "en" else "Broken を検索できませんでした", plain.stderr)
+                    self.assertEqual(result.stderr, plain.stderr)
+                    if not target:
+                        self.assertEqual(json.loads(result.stdout), self.apps.discover(warn=lambda message: None))
+
     def test_same_titles_keep_their_drives_even_if_default_changes(self):
         second = self.envs.create("二つ目")
         self.wait(self.jobs.submit(second))
