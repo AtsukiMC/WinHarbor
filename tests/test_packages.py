@@ -62,8 +62,9 @@ class Packages(Case):
             for suffix, flags in (("msix", []), ("appx", ["--json"])):
                 path = f"~wh-test-unregistered/demo.{suffix}"
                 result = subprocess.run([ARCHIVE, *flags, "package", "info", path],
-                                        env={**os.environ, "WINHARBOR_LANG": lang}, capture_output=True, text=True)
-                self.assertNotEqual(0, result.returncode)
+                                        env={**os.environ, "WINHARBOR_LANG": lang}, capture_output=True, text=True,
+                                        check=False, timeout=15)
+                self.assertEqual(1, result.returncode, result.stderr)
                 self.assertEqual("", result.stdout)
                 self.assertIn(message, result.stderr)
                 self.assertIn(path, result.stderr)
