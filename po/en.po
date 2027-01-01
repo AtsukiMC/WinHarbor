@@ -3943,6 +3943,9 @@ msgstr "This folder is already shared with another environment."
 msgid "別の操作で登録が変更されました。もう一度開いてください。"
 msgstr "Another operation changed this entry. Reopen it and try again."
 
+msgid "このファイルは「{0}」として登録済みです。別のファイルを選んでください。"
+msgstr "This file is already registered as “{0}”. Choose a different file."
+
 msgid "確認中にアプリが変わりました。もう一度選んでください。"
 msgstr "The app changed during the check. Select it again."
 

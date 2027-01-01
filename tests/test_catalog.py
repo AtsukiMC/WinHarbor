@@ -265,6 +265,18 @@ class Catalog(Case):
         self.assertTrue(self.exe.exists())
         self.assertEqual(1, len(self.envs.list()))
 
+    def test_edit_rejects_a_path_registered_to_another_app(self):
+        app = self.apps.add(self.info, name="編集 {0}")
+        taken = self.apps.add(inspect_file(pe(self.home / "Arcade.exe")), name="アーケード {0}")
+        with self.assertRaisesRegex(Problem, r"「アーケード \{0\}」として登録済み"):
+            self.apps.edit(app["id"], path=taken["path"], name="変更後")
+        self.assertEqual([app, taken], [self.store.get("apps", row["id"]) for row in (app, taken)])
+
+        self.assertEqual(app, self.apps.edit(app["id"], path=app["path"]))
+        unused = pe(self.home / "Unused.exe")
+        self.assertEqual({**app, "path": str(unused)}, self.apps.edit(app["id"], path=str(unused)))
+        self.assertEqual(taken, self.store.get("apps", taken["id"]))
+
     def test_archived_registration_does_not_hijack_other_environment(self):
         app = self.apps.add(self.info)
         self.envs.archive(app["environment"])
