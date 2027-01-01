@@ -368,6 +368,18 @@ async function checkComparison(browser, origin) {
   page.on("pageerror", (error) => failures.push(error.message));
   const visible = page.locator(".matrix details:visible");
   const field = page.locator("#app-search");
+  const interrupted = await browser.newPage();
+  await interrupted.goto(origin + "/en/compatibility");
+  await interrupted.fill("#app-search", "Discord");
+  await interrupted.route(origin + "/ja/compatibility", route =>
+    route.fulfill({ status: 503, contentType: "text/html", body: "Unavailable" }), { times: 1 });
+  await interrupted.click("#language");
+  await interrupted.waitForURL("**/ja/compatibility#comparison-*");
+  await interrupted.goto(origin + "/ja");
+  await interrupted.goto(origin + "/ja/compatibility");
+  assert.equal(await interrupted.inputValue("#app-search"), "");
+  assert.equal(await interrupted.inputValue("#task-filter"), "");
+  await interrupted.close();
   const task = page.locator("#task-filter");
   await page.goto(origin + "/en/compatibility");
   await field.fill("OpenTTD");
@@ -377,7 +389,7 @@ async function checkComparison(browser, origin) {
   for (const lang of ["ja", "en"]) {
     await page.click("#language");
     await page.waitForURL(origin + "/" + lang + "/compatibility");
-    assert.equal(await field.inputValue(), "OpenTTD");
+    await page.waitForFunction(() => document.querySelector("#app-search").value === "OpenTTD");
     assert.equal(await task.inputValue(), "4");
     assert.equal(await page.locator("#app-openttd").evaluate(row => row.open), opened);
   }

@@ -284,9 +284,11 @@ function setupCompatibility() {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
       rememberComparison();
       try {
+        const token = crypto.randomUUID();
         sessionStorage.setItem(transferKey, JSON.stringify({
-          path: language.pathname, view: history.state.comparison,
+          token, path: language.pathname, view: history.state.comparison,
         }));
+        language.hash = "comparison-" + token;
       } catch {
         // The language link still works when storage is disabled.
       }
@@ -302,10 +304,10 @@ function setupCompatibility() {
         const raw = sessionStorage.getItem(transferKey);
         sessionStorage.removeItem(transferKey);
         const saved = raw && JSON.parse(raw);
-        if (saved?.path === location.pathname && saved.view?.hash === location.hash &&
+        if (saved?.path === location.pathname && location.hash === "#comparison-" + saved.token &&
             typeof saved.view.query === "string" && typeof saved.view.task === "string" &&
             Array.isArray(saved.view.open)) {
-          history.replaceState({ ...history.state, comparison: saved.view }, "");
+          history.replaceState({ ...history.state, comparison: saved.view }, "", location.pathname + location.search + saved.view.hash);
           restoreComparison();
           return;
         }
