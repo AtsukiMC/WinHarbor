@@ -27,6 +27,20 @@ class FolderTests(Case):
         self.sample = self.folder / "一緒に編集 100% & $.txt"
         self.sample.write_text("original")
 
+    def test_locate_home_in_another_environment(self):
+        self.envs.set_default(self.key)
+        extra = self.envs.create("別のアプリ")
+        self.wait(self.jobs.submit(extra))
+        address = "H:\\" + self.sample.relative_to(Path.home()).as_posix().replace("/", "\\")
+        with self.assertRaises(Problem):
+            self.folders.locate(None, address)
+
+        self.folders.home_drive(extra["id"], connect=True)
+        self.assertEqual(self.folders.locate(None, address), str(self.sample))
+        self.assertEqual(self.envs.standard()["id"], self.key)
+        with self.assertRaises(Problem):
+            self.folders.locate(self.key, address)
+
     def test_existing_profile_links_and_home_route(self):
         self.assertTrue(windows_path(self.prefix, self.sample).startswith("Z:\\"))
         self.folders.home_drive(self.key, connect=True)
