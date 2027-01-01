@@ -323,6 +323,7 @@ function setupPlayer(container) {
   const button = container.querySelector(".playback");
   const errorMessage = container.querySelector(".video-error");
   let wantsPlayback = !reducedMotion.matches;
+  let pausedByVisitor = false;
   let visible = false;
 
   function updateButton() {
@@ -347,6 +348,7 @@ function setupPlayer(container) {
 
   button.onclick = () => {
     wantsPlayback = video.paused || !!video.error;
+    pausedByVisitor = !wantsPlayback;
     if (video.error) video.load();
     sync({ fromButton: true });
   };
@@ -365,7 +367,7 @@ function setupPlayer(container) {
     button.hidden = video.controls;
   });
   reducedMotion.addEventListener("change", () => {
-    if (reducedMotion.matches) wantsPlayback = false;
+    wantsPlayback = !reducedMotion.matches && !pausedByVisitor;
     sync();
   });
 
