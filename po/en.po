@@ -6382,3 +6382,7 @@ msgstr "An archived environment named “{0}” is still using this name. Run en
 #, python-brace-format
 msgid "環境「{0}」は既に存在します。別の名前を指定してください。"
 msgstr "An environment named “{0}” already exists. Choose a different name."
+
+
+msgid "この Steam ゲームは「{0}」として登録済みです。"
+msgstr "This Steam game is already saved as “{0}”."

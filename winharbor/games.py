@@ -352,7 +352,12 @@ def bookmark(store, name, target, *, installed=False):
     else:
         source, validated = "steam", app_id(target)
     key = identifier()
-    store.execute("INSERT INTO games VALUES (?,?,?,?)", key, name, source, validated)
+    with store.transaction(write=True) as db:
+        if source == "steam":
+            existing = db.execute("SELECT name FROM games WHERE platform='steam' AND target=?", (validated,)).fetchone()
+            if existing:
+                raise Problem(tr("この Steam ゲームは「{0}」として登録済みです。", existing["name"]))
+        db.execute("INSERT INTO games VALUES (?,?,?,?)", (key, name, source, validated))
     return {"id": key, "name": name, "platform": source, "target": validated}
 
 
