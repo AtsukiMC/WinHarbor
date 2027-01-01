@@ -154,12 +154,11 @@ function setupGuide() {
   window.addEventListener("popstate", () => selectGuide(initialStep()));
   document.querySelectorAll("[data-show]").forEach((link) => {
     const button = document.getElementById(link.dataset.show).querySelector(".step");
-    link.href = "#start";
+    link.href = "#" + link.dataset.show;
     link.onclick = (event) => {
-      const target = compactGuide.matches ? "#" + link.dataset.show : "#start";
-      link.href = target;
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      const target = compactGuide.matches ? "#" + link.dataset.show : "#start";
       selectGuide(button);
       rememberGuide(button, target, { push: location.hash !== target });
       button.focus({ preventScroll: true });
