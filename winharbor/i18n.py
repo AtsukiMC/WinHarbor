@@ -117,9 +117,35 @@ class _SourceMessage(str):
         return _localized(self.template, values)
 
 
+class _CompositeMessage(str):
+    """Preserve per-part localization when assembling marked messages with literal items."""
+
+    def __new__(cls, parts):
+        text = super().__new__(cls, "".join(parts))
+        text.parts = tuple(parts)
+        return text
+
+    def localized(self):
+        return "".join(part.localized() if isinstance(part, (_SourceMessage, _CompositeMessage)) else part
+                       for part in self.parts)
+
+
+def join_messages(prefix, separator, items):
+    """Combine a prefix, separator, and items without losing stderr localization."""
+    items = tuple(items)
+    if _source_messages.get():
+        parts = [prefix]
+        for index, item in enumerate(items):
+            if index:
+                parts.append(separator)
+            parts.append(item)
+        return _CompositeMessage(parts)
+    return prefix + separator.join(items)
+
+
 def error_text(exc):
     """Render only marked messages after leaving the JSON context, never arbitrary user text."""
-    if len(exc.args) == 1 and isinstance(exc.args[0], _SourceMessage):
+    if len(exc.args) == 1 and isinstance(exc.args[0], (_SourceMessage, _CompositeMessage)):
         return exc.args[0].localized()
     return str(exc)
 
