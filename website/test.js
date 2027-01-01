@@ -249,6 +249,9 @@ async function check(browser, origin) {
       await basic.goto(origin + "/" + language);
       assert.ok(await basic.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       assert.ok(await basic.locator("#menu").isHidden());
+      const header = await basic.locator("header").boundingBox();
+      const heading = await basic.locator(".hero h1").boundingBox();
+      assert.ok(heading.y >= header.y + header.height, `Header overlaps heading at ${width}px (${language})`);
       for (const href of ["#features", "#start", "#compatibility", "#faq"]) {
         const link = basic.locator(`#links a[href="${href}"]`);
         assert.ok(await link.isVisible(), `${href} should be visible without JS at ${width}px (${language})`);

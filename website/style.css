@@ -937,6 +937,12 @@ small {
     padding: 15px;
   }
   /* Without JS the menu button is hidden, so keep navigation links inline in flow. */
+  html[data-home]:not(.enhanced) .home-header {
+    position: static;
+  }
+  html[data-home]:not(.enhanced) .cover {
+    padding-top: 0;
+  }
   html[data-home]:not(.enhanced) header {
     height: auto;
     flex-wrap: wrap;
