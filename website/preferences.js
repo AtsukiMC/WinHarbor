@@ -24,7 +24,7 @@ const preferences = (() => {
     const preferred = languages
       .map((tag) => tag.toLowerCase().split("-")[0])
       .find((language) => ["ja", "en"].includes(language));
-    if (!root.hasAttribute("data-home")) {
+    if (!root.hasAttribute("data-home") && !root.hasAttribute("data-fixed-lang")) {
       root.lang = choices.language === "auto" ? preferred || "en" : choices.language;
     }
     root.dataset.theme = choices.theme === "auto" ? (dark.matches ? "dark" : "light") : choices.theme;

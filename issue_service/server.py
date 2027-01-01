@@ -359,17 +359,23 @@ def create_app(origin, database, client="", secret=""):
             )
         return jsonify(ok=True)
 
-    def gate(kind, heading, english, status):
+    def gate(kind, heading, english, status, fixed_lang=None):
         return render_template(
             "gate.html", kind=kind, heading=heading, english=english,
             configured=configured, failed=request.args.get("login") == "failed",
+            fixed_lang=fixed_lang,
         ), status
 
     @app.errorhandler(404)
     def missing(_error):
         if request.path.startswith("/api/"):
             return jsonify(error="Not found"), 404
-        return gate("missing", "ページが見つかりません", "Page not found", 404)
+        path = request.path
+        fixed_lang = next(
+            (lang for lang in ("en", "ja") if path == f"/{lang}" or path.startswith(f"/{lang}/")),
+            None,
+        )
+        return gate("missing", "ページが見つかりません", "Page not found", 404, fixed_lang=fixed_lang)
 
     @app.get("/robots.txt")
     def robots():
