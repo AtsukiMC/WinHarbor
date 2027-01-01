@@ -14,9 +14,9 @@ from collections import Counter
 from contextlib import redirect_stdout
 from pathlib import Path
 from string import Formatter
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
-from winharbor import cli, components, diagnostics, i18n, line_setup
+from winharbor import cli, components, diagnostics, i18n, line_setup, pc
 from winharbor.common import Problem
 
 PROGRAM = Path(__file__).resolve().parents[1] / "dist/winharbor"
@@ -209,30 +209,24 @@ class LocalizationTests(unittest.TestCase):
             self.assertEqual(i18n.error_text(Problem("未設定")), "未設定")
 
     def test_pc_prerequisite_list_matches_selected_language_on_stderr(self):
-        from unittest.mock import MagicMock
-        from winharbor import pc
-
         translations = {
             "仮想 PC の起動に必要です  ": "Required to start the virtual PC  ",
             "KVM の利用権限": "Permission to use KVM",
             "、": ", ",
         }
         cases = (
-            (["swtpm"], "Required to start the virtual PC  swtpm"),
-            ([i18n.mark("KVM の利用権限")], "Required to start the virtual PC  Permission to use KVM"),
+            (lambda _: ["swtpm"], "Required to start the virtual PC  swtpm"),
+            (lambda _: [i18n.tr("KVM の利用権限")], "Required to start the virtual PC  Permission to use KVM"),
             (
-                [i18n.mark("KVM の利用権限"), "swtpm"],
+                lambda _: [i18n.tr("KVM の利用権限"), "swtpm"],
                 "Required to start the virtual PC  Permission to use KVM, swtpm",
             ),
         )
         with patch.object(i18n, "catalog") as catalog:
             catalog.return_value.gettext.side_effect = lambda msg: translations.get(msg, msg)
-            for raw_items, expected in cases:
-                with self.subTest(items=raw_items):
-                    def make_items(*_args):
-                        return [i18n.tr(item) if item == "KVM の利用権限" else item for item in raw_items]
-
-                    with patch.object(pc, "unprivileged"), patch.object(pc, "missing", side_effect=make_items):
+            for requirements, expected in cases:
+                with self.subTest(expected=expected):
+                    with patch.object(pc, "unprivileged"), patch.object(pc, "missing", side_effect=requirements):
                         with self.assertRaises(Problem) as direct_ctx:
                             pc.Machine(MagicMock()).start()
                         with i18n.source_messages(), self.assertRaises(Problem) as json_ctx:
