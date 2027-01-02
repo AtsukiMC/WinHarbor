@@ -568,7 +568,7 @@ prefix=$("$wh" env path 文書作成)
 | Linux のメニューに登録・解除 | `app shortcut アプリ名`、`app shortcut アプリ名 --remove` |
 | ゲーム用 GPU を指定・解除 | `games gpu --use "一覧にある GPU の名前"`、`games gpu --auto` |
 | ゲームを探す・開く | `games scan "/path/to/Games"`、`games file "/path/to/Game.exe"`、`games list` にある Steam・Heroic の ID を使って `games run ID` |
-| Steam・Xbox のゲームを登録・起動・解除 | `games add 表示名 "URL または Steam App ID"`、`games run ID`、`games remove 登録ID` |
+| Steam・Xbox のゲームを登録・起動・解除 | `games add 表示名 "URL または Steam App ID"`、`games run ID`、`games remove 登録ID`（`games list` にあるローカルゲームの ID を指定すると一覧からだけ外し、アプリの登録・ファイル・グラフィックス設定は残る） |
 | Xbox PC アプリ・ストアで商品を開く | `games xbox`、`games xbox "商品ページの URL"`。初回は `--iso "/path/to/Windows.iso"`、外部接続を許可する起動では `--online` を追加 |
 | 導入済みのゲームを名前で指定 | `games add "スタートメニューの名前" --installed` で登録し `games run 登録ID`。一度だけなら `games xbox --installed "スタートメニューの名前"` |
 | 起動中の Windows にファイルを渡す | `pc send "/path/to/Example.exe"`。ファイルやゲームを渡した後は表示された手順で Windows 側の操作が必要 |
