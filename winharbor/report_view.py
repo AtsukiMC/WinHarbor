@@ -47,6 +47,10 @@ def show(app, parent, job=None):
     field, description = editor(92)
     view, log = editor(130)
     view.set_visible(False)
+    # One reusable confirmation. It only describes the text that was just processed.
+    masked = text("", "dim-label", visible=False)
+    for buffer in (description, log):
+        buffer.connect("changed", lambda *_: masked.set_visible(False))
     options = {None: tr("添付しない")}
     for item in ([job] if job else app.jobs.list(limit=20)):
         when = datetime.fromtimestamp(item["started"]).strftime("%m/%d %H:%M")
@@ -55,6 +59,7 @@ def show(app, parent, job=None):
 
     def load(*_):
         key = current()
+        masked.set_visible(False)
         log.set_text("")
         view.set_visible(False)
         if key:
@@ -92,7 +97,8 @@ def show(app, parent, job=None):
             raise Problem(tr("説明が長すぎます。短くしてから、もう一度お試しください。"))
         for buffer in (description, log):
             buffer.set_text(reports.redact(buffer.props.text))
-        form.append(text(tr("説明とログを処理しました。画像も含め、保存前に内容をご確認ください。"), "dim-label"))
+        masked.set_text(tr("説明とログを処理しました。画像も含め、保存前に内容をご確認ください。"))
+        masked.set_visible(True)
 
     def send_text():
         value = description.props.text.strip()
@@ -108,6 +114,7 @@ def show(app, parent, job=None):
                 text(tr("説明を「起きたこと」に貼り付けてから公開します。ログや画像を添える場合は、下で選んで「報告ファイルを作成」を押してください。"),
                      "dim-label"), selector, view, photos,
                 button(tr("説明とログの個人情報を隠す"), lambda: form.invoke(scrub), "changes-prevent-symbolic"),
+                masked,
                 button(tr("画像を追加"), lambda: choose_file(form, attach, programs=False, multiple=True,
                                                    title=tr("スクリーンショットや写真を選択")), "list-add-symbolic"),
                 text(tr("ここでは ZIP をこの PC に保存します。ログは編集できます。画像やログに個人情報が残っていないか確認してください。"

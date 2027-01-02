@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gtk_flow import (
+    Adw,
     Gtk,
     app,
     check,
@@ -54,6 +55,45 @@ def log_reload():
         check("An older failure does not clear the current loading state", form.spinner.get_spinning())
         callbacks[3][1](Problem("Latest error"))
         check("The latest log failure is visible", form.message.get_label() == "Latest error")
+        form.close()
+
+
+def masking_status():
+    jobs = [{"id": str(n) * 32, "started": 1797739200, "title": f"App {n}"} for n in (1, 2)]
+    message = "説明とログを処理しました。画像も含め、保存前に内容をご確認ください。"
+    with patch.object(app.jobs, "list", return_value=jobs), patch.object(app.jobs, "log", return_value="ready"):
+        form = report_view.show(app, app.window)
+        description, log = [w.get_buffer() for w in children(form) if isinstance(w, Gtk.TextView)]
+        selector = first(form, Adw.ComboRow, "実行ログ")
+
+        def confirmations():
+            return [w for w in children(form) if isinstance(w, Gtk.Label)
+                    and w.get_text() == message and w.get_visible()]
+
+        def mask():
+            for _ in range(3):
+                click(form, "説明とログの個人情報を隠す")
+
+        description.set_text("test@example.org")
+        check("No confirmation before masking", not confirmations())
+        mask()
+        check("Repeated masking keeps one confirmation",
+              "test@example.org" not in description.props.text and len(confirmations()) == 1)
+        description.insert(description.get_end_iter(), " edited")
+        check("Editing the description clears the confirmation", not confirmations())
+        selector.set_selected(1)
+        yield from wait(lambda: log.props.text == "ready")
+        mask()
+        check("Masking again shows the confirmation", len(confirmations()) == 1)
+        log.insert(log.get_end_iter(), " edited")
+        check("Editing the log clears the confirmation", not confirmations())
+        mask()
+        selector.set_selected(2)
+        check("Choosing another log clears the confirmation", not confirmations())
+        yield from wait(lambda: log.props.text == "ready")
+        mask()
+        selector.set_selected(0)
+        check("Removing the log clears the confirmation", not confirmations())
         form.close()
 
 
@@ -123,6 +163,7 @@ def workflow():
         check("Security reports never use the public issue template", reports.SECURITY.endswith("/security/advisories/new"))
     form.close()
 
+    yield from masking_status()
     yield from log_reload()
 
 
