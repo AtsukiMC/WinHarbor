@@ -2,6 +2,86 @@
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright-core");
 
+async function waitForVideoPlayback(page, selector, expectedPaused, label) {
+  try {
+    await page.waitForFunction(
+      ({ selector, expectedPaused }) => {
+        const video = document.querySelector(selector);
+        return Boolean(video) && video.paused === expectedPaused;
+      },
+      { selector, expectedPaused }
+    );
+  } catch (error) {
+    const state = await page.evaluate(async (selector) => {
+      const video = document.querySelector(selector);
+      const activeStep = document.querySelector('.guide .step[aria-expanded="true"]');
+      const rect = video ? video.getBoundingClientRect() : null;
+      const intersection = video && "IntersectionObserver" in window
+        ? await new Promise((resolve) => {
+            const observer = new IntersectionObserver(([entry]) => {
+              observer.disconnect();
+              resolve({
+                isIntersecting: entry.isIntersecting,
+                intersectionRatio: entry.intersectionRatio,
+                rootBounds: entry.rootBounds
+                  ? {
+                      top: entry.rootBounds.top,
+                      right: entry.rootBounds.right,
+                      bottom: entry.rootBounds.bottom,
+                      left: entry.rootBounds.left,
+                      width: entry.rootBounds.width,
+                      height: entry.rootBounds.height,
+                    }
+                  : null,
+              });
+            });
+            observer.observe(video);
+          })
+        : null;
+      return {
+        url: location.href,
+        hash: location.hash,
+        visibilityState: document.visibilityState,
+        reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+        openDialog: Boolean(document.querySelector("dialog[open]")),
+        activePanel: activeStep ? activeStep.parentElement?.id || activeStep.getAttribute("aria-controls") : null,
+        videoFound: Boolean(video),
+        exampleHidden: video ? Boolean(video.closest("[hidden]")) : null,
+        video: video
+          ? {
+              paused: video.paused,
+              muted: video.muted,
+              ended: video.ended,
+              readyState: video.readyState,
+              networkState: video.networkState,
+              currentTime: video.currentTime,
+              currentSrc: video.currentSrc,
+              error: video.error ? { code: video.error.code, message: video.error.message } : null,
+            }
+          : null,
+        rect: rect
+          ? {
+              top: rect.top,
+              right: rect.right,
+              bottom: rect.bottom,
+              left: rect.left,
+              width: rect.width,
+              height: rect.height,
+              viewportWidth: innerWidth,
+              viewportHeight: innerHeight,
+            }
+          : null,
+        intersection,
+      };
+    }, selector);
+    const detail = new Error(
+      `${label} (expected ${selector}.paused === ${expectedPaused}): ${JSON.stringify(state)}`
+    );
+    detail.cause = error;
+    throw detail;
+  }
+}
+
 async function check(browser, origin) {
   const failures = [];
   const page = await browser.newPage({ locale: "en-US", reducedMotion: "reduce" });
@@ -149,18 +229,24 @@ async function check(browser, origin) {
     assert.ok(await video.evaluate((v) => v.paused));
   }
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto(origin + "/ja#file-sets");
+  await page.goto(origin + "/ja#file-sets", { waitUntil: "load" });
+  await page.waitForFunction(() => {
+    const step = document.querySelector("#file-sets .step");
+    return !matchMedia("(prefers-reduced-motion: reduce)").matches &&
+      step?.getAttribute("aria-expanded") === "true" &&
+      !document.querySelector("#file-sets-demo")?.closest("[hidden]");
+  });
   await page.locator("#file-sets-demo").scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => !document.querySelector("#file-sets-demo").paused);
+  await waitForVideoPlayback(page, "#file-sets-demo", false, "File set demo did not autoplay after opening /ja#file-sets");
   await page.click("#folders .step");
-  await page.waitForFunction(() => !document.querySelector("#folders-demo").paused);
+  await waitForVideoPlayback(page, "#folders-demo", false, "Folders demo did not autoplay after selecting its step");
   assert.ok(await page.locator("#file-sets-demo").evaluate((v) => v.paused));
   await page.locator("header").scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => document.querySelector("#folders-demo").paused);
+  await waitForVideoPlayback(page, "#folders-demo", true, "Folders demo did not pause outside the viewport");
   await page.locator("#folders-demo").scrollIntoViewIfNeeded();
-  await page.waitForFunction(() => !document.querySelector("#folders-demo").paused);
+  await waitForVideoPlayback(page, "#folders-demo", false, "Folders demo did not resume in the viewport");
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.waitForFunction(() => document.querySelector("#folders-demo").paused);
+  await waitForVideoPlayback(page, "#folders-demo", true, "Folders demo did not pause under reduced motion");
   await page.locator("#faq summary").first().click();
   await page.locator("#faq summary").last().click();
   assert.equal(await page.locator("#faq details[open]").count(), 1);
