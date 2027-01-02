@@ -12,6 +12,23 @@ from winharbor import file_sets
 from winharbor.common import Problem, inspect_file
 
 
+def same_names(record):
+    """Two documents can share a name, and their folders can share the last part."""
+    paths = [Path.home() / folder / name for folder, name in (
+        ("営業/1月", "議題.txt"), ("開発/1月", "議題.txt"), ("営業/1月", "予算.txt"))]
+    for path in paths:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("test")
+    file_sets.save(app.jobs, "会議", [(path, record) for path in paths])
+    app.refresh()
+    yield from wait(lambda: any(isinstance(item, Adw.ActionRow) for item in children(app.body)), 10)
+    rows = [(item.get_title(), item.get_subtitle()) for item in children(app.body) if isinstance(item, Adw.ActionRow)]
+    check("Only same-named documents show the folder that tells them apart", rows == [
+        ("議題.txt", f"営業/1月  ·  {record['name']}"), ("議題.txt", f"開発/1月  ·  {record['name']}"),
+        ("予算.txt", record["name"])])
+    file_sets.remove(app.store, *file_sets.saved_sets(app.store))
+
+
 def exercise():
     files = [str(Path.home() / name) for name in ("計画.txt", "図面.pdf")]
     for path in files:
@@ -159,6 +176,7 @@ def exercise():
     yield from wait(lambda: not file_sets.saved_sets(app.store), 10)
     check("Deleting the set preserves original files and apps",
           all(Path(path).read_text() == "test" for path in files) and len(app.apps.list()) == 2)
+    yield from same_names(app.apps.list()[0])
 
 
 if __name__ == "__main__":
