@@ -154,8 +154,9 @@ def exercise():
         click(app.body, "開けなかった 1 件を再試行")
         yield from wait(lambda: not app.file_sets.opening, 10)
         check("Review opens without submitting any job", not submit.called)
-        dialog().close()
-        yield from wait(lambda: not dialog(), 5)
+        form = dialog()
+        form.close()
+        yield from wait(lambda: not form.get_visible(), 5)
         check("Cancelling review keeps only the failed document for retry",
               app.file_sets.retries.get((group.id, group.revision)) == {group.entries[1]})
     moved.rename(missing)
