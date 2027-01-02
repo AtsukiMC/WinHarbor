@@ -107,3 +107,81 @@ class FileSets(Case):
             file_sets.open_all(self.jobs, group)
         self.assertEqual(file_sets.saved_sets(self.store), [changed])
         self.assertEqual(self.jobs.list(), [])
+
+    def test_export_set_refresh_after_rename_and_protect_conflict(self):
+        import json
+
+        from winharbor import desktop
+
+        program = self.home / "winharbor-runner.py"
+        program_bytes = b"# runner\n"
+        program.write_bytes(program_bytes)
+        receipt = self.store.paths.data / "installation.json"
+        receipt.write_text(json.dumps({
+            "version": desktop.VERSION,
+            "hashes": {"program": desktop._hash(program_bytes)},
+        }), encoding="utf-8")
+
+        desktop_dir = self.home / "Desktop"
+        desktop_dir.mkdir()
+
+        with patch.object(desktop, "destinations", return_value={"program": program}):
+            group = file_sets.save(self.jobs, "My notes", self.pairs)
+            path = desktop.export_set(self.store, group, desktop_dir)
+            original = path.read_text(encoding="utf-8")
+            self.assertIn("Name=My notes\n", original)
+
+            renamed = file_sets.save(self.jobs, "Renamed", self.pairs, group)
+            with self.assertRaises(desktop.ShortcutExists) as ctx:
+                desktop.export_set(self.store, renamed, desktop_dir)
+            self.assertTrue(ctx.exception.can_refresh)
+            self.assertEqual(ctx.exception.existing_name, "My notes")
+            self.assertEqual(ctx.exception.path, path)
+            self.assertEqual(path.read_text(encoding="utf-8"), original)
+
+            refreshed = desktop.export_set(self.store, renamed, desktop_dir, replace=True)
+            self.assertEqual(refreshed, path)
+            updated = path.read_text(encoding="utf-8")
+            self.assertIn("Name=Renamed\n", updated)
+            self.assertNotIn("Name=My notes\n", updated)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o700)
+
+            # A Name-only user edit must never be overwritten, even with replace=True.
+            name_edited = updated.replace("Name=Renamed\n", "Name=Custom label\n")
+            path.write_text(name_edited, encoding="utf-8")
+            with self.assertRaises(desktop.ShortcutExists) as name_conflict:
+                desktop.export_set(self.store, renamed, desktop_dir)
+            self.assertFalse(name_conflict.exception.can_refresh)
+            with self.assertRaises(desktop.ShortcutExists) as name_replace_conflict:
+                desktop.export_set(self.store, renamed, desktop_dir, replace=True)
+            self.assertFalse(name_replace_conflict.exception.can_refresh)
+            self.assertEqual(path.read_text(encoding="utf-8"), name_edited)
+
+            # An unrecorded existing shortcut must also stay intact.
+            path.write_text(updated, encoding="utf-8")
+            saved_receipt = json.loads(receipt.read_text(encoding="utf-8"))
+            saved_receipt.pop("file_set_shortcuts", None)
+            receipt.write_text(json.dumps(saved_receipt), encoding="utf-8")
+            with self.assertRaises(desktop.ShortcutExists) as unrecorded_conflict:
+                desktop.export_set(self.store, renamed, desktop_dir, replace=True)
+            self.assertFalse(unrecorded_conflict.exception.can_refresh)
+            self.assertEqual(path.read_text(encoding="utf-8"), updated)
+
+            # An edited or unrelated file must never be overwritten, even with replace=True.
+            edited = updated + "Comment=user edited\n"
+            path.write_text(edited, encoding="utf-8")
+            with self.assertRaises(desktop.ShortcutExists) as conflict:
+                desktop.export_set(self.store, renamed, desktop_dir, replace=True)
+            self.assertFalse(conflict.exception.can_refresh)
+            self.assertEqual(path.read_text(encoding="utf-8"), edited)
+
+            # A symlink at the shortcut destination must also remain untouched.
+            target = self.home / "keep.txt"
+            target.write_text("keep me", encoding="utf-8")
+            path.unlink()
+            path.symlink_to(target)
+            with self.assertRaises(desktop.ShortcutExists) as link_conflict:
+                desktop.export_set(self.store, renamed, desktop_dir, replace=True)
+            self.assertFalse(link_conflict.exception.can_refresh)
+            self.assertTrue(path.is_symlink())
+            self.assertEqual(target.read_text(encoding="utf-8"), "keep me")
