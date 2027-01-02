@@ -128,13 +128,16 @@ class FileSetView:
         if group.id in self.opening:
             return
         stamp = (group.id, group.revision)
-        token = self.attempt[group.id] = object()
         selection = replace(group, entries=tuple(e for e in group.entries if subset is None or e in subset))
         self.opening.add(group.id)
-        retry = self.retries[stamp] = set()
         self.app.refresh()
 
-        def monitor(keys):
+        def begin_attempt():
+            token = self.attempt[group.id] = object()
+            retry = self.retries[stamp] = set()
+            return token, retry
+
+        def monitor(keys, token, retry):
             pending = dict(zip(keys, selection.entries))
             deadlines = {}
             warned = set()
@@ -170,8 +173,9 @@ class FileSetView:
         def failed(exc):
             self.opening.discard(group.id)
             if isinstance(exc, file_sets.Interrupted):
+                token, retry = begin_attempt()
                 retry.update(selection.entries[len(exc.keys):])
-                monitor(exc.keys)
+                monitor(exc.keys, token, retry)
             self.app.refresh()
             if isinstance(exc, file_sets.ReviewRequired):
                 self.review(group, selection.entries, exc.issues)
@@ -180,12 +184,13 @@ class FileSetView:
 
         def started(keys):
             self.opening.discard(group.id)
+            token, retry = begin_attempt()
             with self.app.store.transaction(write=True) as db:
                 self.app.store.set_preference(db, "recent-set", group.id)
             self.app.refresh()
             self.app.notify(tr("{0} 件のファイルを開いています", len(keys)),
                             action=tr("実行状況"), callback=self.show_activity)
-            monitor(keys)
+            monitor(keys, token, retry)
 
         self.app.background(lambda: file_sets.open_all(self.app.jobs, selection), started, failed=failed)
 

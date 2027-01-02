@@ -140,6 +140,33 @@ def exercise():
               submit.call_count == 1 and submit.call_args.kwargs["files"].checked_paths()[0] == files[0])
         yield 2100
     moved.rename(missing)
+    # Cancelling a review must keep the previous retry list until a launch starts.
+    partial = {
+        "a": {"phase": "done", "code": 0, "pid": 42, "ended": 1, "error": ""},
+        "b": {"phase": "failed", "ended": 1, "pid": None, "title": "read", "error": "test"},
+    }
+    with patch.object(app.jobs, "submit", side_effect=["a", "b"]), patch.object(app.jobs, "get", side_effect=partial.get):
+        click(app.body, "まとめて開く")
+        yield from wait(lambda: not app.file_sets.opening, 10)
+        yield from wait(lambda: app.file_sets.retries.get((group.id, group.revision)) == {group.entries[1]}, 5)
+    moved = missing.rename(missing.with_suffix(".moved"))
+    with patch.object(app.jobs, "submit") as submit:
+        click(app.body, "開けなかった 1 件を再試行")
+        yield from wait(lambda: not app.file_sets.opening, 10)
+        check("Review opens without submitting any job", not submit.called)
+        dialog().close()
+        yield from wait(lambda: not dialog(), 5)
+        check("Cancelling review keeps only the failed document for retry",
+              app.file_sets.retries.get((group.id, group.revision)) == {group.entries[1]})
+    moved.rename(missing)
+    with patch.object(app.jobs, "submit", return_value="f") as submit, patch.object(app.jobs, "get", return_value=ended):
+        click(app.body, "開けなかった 1 件を再試行")
+        yield from wait(lambda: not app.file_sets.opening and submit.called, 10)
+        check("Retrying after cancel submits only the failed document once",
+              submit.call_count == 1 and submit.call_args.kwargs["files"].checked_paths()[0] == files[1])
+        check("Starting the retry clears the previous retry list",
+              not app.file_sets.retries.get((group.id, group.revision)))
+        yield 2100
     # Reconnect and remove in the same dialog: reopening would rebuild the remove callback.
     files[0] = str(target.rename(target.with_name("移動後.txt")))
     click(app.body, "編集")
