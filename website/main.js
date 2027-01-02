@@ -320,6 +320,8 @@ function syncPlayback() {
 function setupPlayer(container) {
   const video = container.querySelector("video");
   const button = container.querySelector(".playback");
+  const captions = container.querySelector(".captions");
+  const track = video.textTracks?.[0];
   const errorMessage = container.querySelector(".video-error");
   let wantsPlayback = !reducedMotion.matches;
   let pausedByVisitor = false;
@@ -330,6 +332,15 @@ function setupPlayer(container) {
     button.setAttribute("aria-label", label);
     button.title = label;
     button.classList.toggle("playing", !video.paused);
+  }
+
+  function updateCaptions() {
+    if (!captions || !track) return;
+    const showing = track.mode === "showing";
+    const label = showing ? captions.dataset.hide : captions.dataset.show;
+    captions.setAttribute("aria-pressed", String(showing));
+    captions.setAttribute("aria-label", label);
+    captions.title = label;
   }
 
   function sync({ fromButton = false } = {}) {
@@ -351,6 +362,13 @@ function setupPlayer(container) {
     if (video.error) video.load();
     sync({ fromButton: true });
   };
+  if (captions && track) {
+    captions.onclick = () => {
+      track.mode = track.mode === "showing" ? "disabled" : "showing";
+      updateCaptions();
+    };
+    video.textTracks.addEventListener?.("change", updateCaptions);
+  }
   video.addEventListener("play", updateButton);
   video.addEventListener("pause", updateButton);
   video.addEventListener("emptied", updateButton);
@@ -359,11 +377,13 @@ function setupPlayer(container) {
     errorMessage.textContent = errorMessage.dataset.error;
     updateButton();
     button.hidden = false;
+    if (captions) captions.hidden = true;
   });
   video.addEventListener("loadstart", () => {
     errorMessage.textContent = "";
     updateButton();
     button.hidden = video.controls;
+    if (captions) captions.hidden = video.controls || !track;
   });
   reducedMotion.addEventListener("change", () => {
     wantsPlayback = !reducedMotion.matches && !pausedByVisitor;
@@ -379,6 +399,10 @@ function setupPlayer(container) {
     video.controls = false;
     updateButton();
     button.hidden = false;
+    if (captions && track) {
+      updateCaptions();
+      captions.hidden = false;
+    }
   }
   return sync;
 }

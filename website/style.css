@@ -326,7 +326,8 @@ dialog p {
   font-size: 14px;
   line-height: 1.4;
 }
-.playback {
+.playback,
+.captions {
   position: absolute;
   bottom: 12px;
   right: 12px;
@@ -336,7 +337,25 @@ dialog p {
   background: #101d2fd9;
   color: white;
 }
-.playback:focus-visible {
+.captions {
+  right: 60px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.captions[aria-pressed="true"] span {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+.captions[aria-pressed="false"] {
+  opacity: 0.72;
+}
+.captions[aria-pressed="false"] span {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+:is(.playback, .captions):focus-visible {
   outline-color: white;
   box-shadow: 0 0 0 9px #101d2f;
 }

@@ -127,7 +127,7 @@ async function check(browser, origin) {
     const step = page.locator("#" + slug + " .step");
     await step.click();
     const video = page.locator("#" + slug + "-demo");
-    const playback = page.locator('[aria-controls="' + slug + '-demo"]');
+    const playback = page.locator('.playback[aria-controls="' + slug + '-demo"]');
     assert.equal(await step.getAttribute("aria-expanded"), "true");
     assert.equal(await page.locator(".example p:visible").count(), 1);
     assert.ok(await video.evaluate((v) => v.paused && v.muted && v.loop && !v.controls));
@@ -145,6 +145,17 @@ async function check(browser, origin) {
         track.cues[0].startTime === 0 &&
         Math.abs(track.cues[track.cues.length - 1].endTime - demo.duration) < 0.05;
     }, { slug, file });
+    const captions = page.locator('.captions[aria-controls="' + slug + '-demo"]');
+    assert.equal(await captions.getAttribute("aria-pressed"), "true");
+    assert.equal(await captions.getAttribute("aria-label"), "Hide captions");
+    await captions.click();
+    assert.equal(await captions.getAttribute("aria-pressed"), "false");
+    assert.equal(await captions.getAttribute("aria-label"), "Show captions");
+    assert.equal(await video.evaluate((v) => v.textTracks[0].mode), "disabled");
+    await captions.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await captions.getAttribute("aria-pressed"), "true");
+    assert.equal(await video.evaluate((v) => v.textTracks[0].mode), "showing");
     await playback.click();
     assert.ok(await video.evaluate((v) => v.paused));
   }
@@ -405,6 +416,19 @@ async function checkGuides(browser, origin) {
         await page.locator(".player video").scrollIntoViewIfNeeded();
         await page.click(".playback");
         await page.waitForFunction(() => document.querySelector("video").currentTime > 0);
+        if (lang === "en") {
+          const captions = page.locator(".captions");
+          assert.ok(await captions.isVisible());
+          assert.equal(await captions.getAttribute("aria-pressed"), "true");
+          await captions.click();
+          assert.equal(await page.locator("video").evaluate((v) => v.textTracks[0].mode), "disabled");
+          assert.equal(await captions.getAttribute("aria-pressed"), "false");
+          await captions.press("Space");
+          assert.equal(await page.locator("video").evaluate((v) => v.textTracks[0].mode), "showing");
+          assert.equal(await captions.getAttribute("aria-pressed"), "true");
+        } else {
+          assert.equal(await page.locator(".captions").count(), 0);
+        }
         await page.click(".tutorial [data-download]");
         assert.equal(await page.locator("#download[open] .packages a").count(), 4);
         assert.ok(await page.locator("video").evaluate(video => video.paused && video.muted));
