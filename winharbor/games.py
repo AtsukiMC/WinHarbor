@@ -362,8 +362,12 @@ def bookmark(store, name, target, *, installed=False):
 
 
 def forget(store, key):
-    if not store.execute("DELETE FROM games WHERE id=?", key):
-        raise Problem(tr("登録 ID {0} のゲームがありません。games list で確認してください。", key))
+    """Remove a saved bookmark or unlist a local game while keeping its app."""
+    if store.execute("DELETE FROM games WHERE id=?", key):
+        return
+    if store.execute("DELETE FROM game_library WHERE app=?", key):
+        return
+    raise Problem(tr("登録 ID {0} のゲームがありません。games list で確認してください。", key))
 
 
 def steam_command(store, client=None):

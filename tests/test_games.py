@@ -9,6 +9,7 @@ from unittest.mock import call, patch
 from support import ARCHIVE, Case, pe
 
 from winharbor import VERSION, components, games, graphics
+from winharbor.apps import Applications
 from winharbor.common import Problem, inspect_file, search_key
 from winharbor.wine import Wine
 
@@ -79,6 +80,32 @@ class Games(Case):
         games.forget(self.store, saved["id"])
         with self.assertRaises(Problem):
             games.run_saved(self.store, saved["id"])
+
+    def test_forget_unlists_local_game_and_preserves_app_and_bookmarks(self):
+        apps = Applications(self.store)
+        local_exe = pe(self.home / "Arcade.exe")
+        app = apps.add(inspect_file(local_exe), game=True)
+        local_id = games.library(self.store)["local"][0]["id"]
+        self.assertEqual(app["id"], local_id)
+        steam = games.bookmark(self.store, "OpenTTD", STORE)
+        xbox = games.bookmark(self.store, "Cloud Title", GAME)
+
+        games.forget(self.store, local_id)
+
+        self.assertEqual([], games.library(self.store)["local"])
+        preserved = self.store.get("apps", local_id)
+        self.assertEqual(str(local_exe), preserved["path"])
+        self.assertEqual(1, preserved["game"])
+        self.assertTrue(local_exe.is_file())
+        self.assertEqual({steam["id"], xbox["id"]},
+                         {row["id"] for row in games.library(self.store)["saved"]})
+
+        for missing in (local_id, "1536610", "heroic:example", "unknown-id"):
+            with self.subTest(missing=missing), self.assertRaises(Problem):
+                games.forget(self.store, missing)
+
+        games.forget(self.store, steam["id"])
+        self.assertEqual([xbox["id"]], [row["id"] for row in games.library(self.store)["saved"]])
 
     def test_saved_game_lookup_reports_ids_and_keeps_unknown_registration(self):
         saved = games.bookmark(self.store, "Demo", "123")
