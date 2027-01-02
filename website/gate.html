@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ja">
+<html lang="{{ fixed_lang or 'ja' }}"{% if fixed_lang %} data-fixed-lang="{{ fixed_lang }}"{% endif %}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="robots" content="noindex" />
     <meta name="theme-color" content="#e4ebec" />
-    <title>{{ heading }} · WinHarbor</title>
+    <title>{{ english if fixed_lang == 'en' else heading }} · WinHarbor</title>
     <link rel="icon" href="/assets/icon.svg" />
     <script src="/preferences.js"></script>
     <link rel="stylesheet" href="/style.css" />
@@ -13,11 +13,11 @@
   </head>
   <body class="gate">
     <header class="wrap">
-      <a class="brand" href="/"><img src="/assets/icon.svg" alt="" />WinHarbor</a>
+      <a class="brand" href="{{ '/' + fixed_lang if fixed_lang else '/' }}"><img src="/assets/icon.svg" alt="" />WinHarbor</a>
     </header>
     <main class="wrap">
       {% if kind == 'missing' %}<strong>404</strong>{% endif %}
-      <h1 data-en="{{ english }}">{{ heading }}</h1>
+      <h1 data-en="{{ english }}">{{ english if fixed_lang == 'en' else heading }}</h1>
       {% if kind == 'login' %}
         {% if failed %}
           <p role="alert" data-en="Sign-in failed. Please try again.">ログインできませんでした。もう一度お試しください。</p>
@@ -41,10 +41,10 @@
         <button class="gate-action" data-en="Sign out" id="logout">ログアウト</button>
         <p role="alert" hidden data-en="Could not sign out. Please try again.">ログアウトできませんでした。もう一度お試しください。</p>
       {% else %}
-        <p data-en="The address may be incorrect or the page may have moved.">URL が間違っているか、ページが移動した可能性があります。</p>
+        <p data-en="The address may be incorrect or the page may have moved.">{{ 'The address may be incorrect or the page may have moved.' if fixed_lang == 'en' else 'URL が間違っているか、ページが移動した可能性があります。' }}</p>
       {% endif %}
-      <a href="/" class="{{ 'gate-action' if kind == 'missing' else 'gate-home' }}">
-        <span aria-hidden="true">←</span> <span data-en="Back to home">ホームに戻る</span>
+      <a href="{{ '/' + fixed_lang if fixed_lang else '/' }}" class="{{ 'gate-action' if kind == 'missing' else 'gate-home' }}">
+        <span aria-hidden="true">←</span> <span data-en="Back to home">{{ 'Back to home' if fixed_lang == 'en' else 'ホームに戻る' }}</span>
       </a>
     </main>
     <div aria-hidden="true" class="gate-art"></div>

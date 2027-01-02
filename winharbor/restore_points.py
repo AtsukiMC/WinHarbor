@@ -5,6 +5,7 @@ import os
 import shutil
 import stat
 import tempfile
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
@@ -118,6 +119,25 @@ def restore(envs, point):
     return envs.store.get("environments", key)
 
 
+def _subtitles(points):
+    """Build display subtitles that distinguish snapshots sharing a name and timestamp."""
+    counts = Counter((item["name"], item["created"]) for item in points)
+    subtitles = {}
+    for key, count in counts.items():
+        group = [item for item in points if (item["name"], item["created"]) == key]
+        if count == 1:
+            item = group[0]
+            subtitles[item["point"]] = item["created"].replace("T", " ")
+            continue
+        length = 8
+        while length < len(group[0]["point"]) and len({item["point"][:length] for item in group}) < len(group):
+            length += 1
+        for item in group:
+            timestamp = item["created"].replace("T", " ")
+            subtitles[item["point"]] = f"{timestamp} · ID {item['point'][:length]}"
+    return subtitles
+
+
 def show(app):
     from .widgets import alert, button, listing, row, text
     from .workspace import task
@@ -142,13 +162,14 @@ def show(app):
         save = button(tr("保存"), lambda key=env["id"]: form.invoke(lambda: create(key)))
         form.append(listing(row(env["name"], controls=(save,))))
 
-    def confirm(item):
+    def confirm(item, subtitle):
         def restored(new):
             app.dialogs.saved(form, tr("「{0}」に復元しました。", new["name"]))
             app.dialogs.discover(new)
 
         alert(form, tr("新しい環境に復元しますか？"),
-              tr("現在の環境は残ります。復元後に、使うアプリを選んでください。"),
+              tr("復元元: {0} ({1})\n現在の環境は残ります。復元後に、使うアプリを選んでください。",
+                 item["name"], subtitle),
               confirm=tr("復元"), destructive=False, action=lambda: task(
                   app, form, tr("復元中…"), lambda _: restore(app.envs, item["point"]), restored))
 
@@ -163,8 +184,12 @@ def show(app):
             form.append(text(str(exc), "warning"))
     if not points:
         form.append(text(tr("復元ポイントはまだありません。")))
-    for item in sorted(points, key=lambda p: p["created"], reverse=True):
-        action = button(tr("復元"), lambda value=item: form.invoke(lambda: confirm(value)))
-        form.append(listing(row(item["name"], item["created"].replace("T", " "), controls=(action,))))
+    subtitles = _subtitles(points)
+    for item in sorted(points, key=lambda p: (p["created"], p["point"]), reverse=True):
+        subtitle = subtitles[item["point"]]
+        action = button(tr("復元"), lambda value=item, label=subtitle: form.invoke(lambda: confirm(value, label)))
+        entry_row = row(item["name"], subtitle, controls=(action,))
+        entry_row.set_tooltip_text(f"{item['name']} · {subtitle}\nID: {item['point']}")
+        form.append(listing(entry_row))
     form.append(text(str(_root(app.envs)), "dim-label", selectable=True))
     form.present()

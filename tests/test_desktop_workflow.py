@@ -142,6 +142,20 @@ class DesktopWorkflow(Case):
         with self.assertRaises(Problem):
             restore_points.restore(self.envs, point["point"])
 
+    def test_same_second_restore_point_subtitles_use_distinct_ids(self):
+        created = "2027-01-01T12:00:00"
+        first = "1" * 8 + "2" * 24
+        second = "1" * 8 + "3" * 24
+        previous = "4" * 32
+        subtitles = restore_points._subtitles([
+            {"name": "Writer", "created": created, "point": first},
+            {"name": "Writer", "created": created, "point": second},
+            {"name": "Writer", "created": "2026-12-30T12:00:00", "point": previous},
+        ])
+        self.assertEqual(subtitles[first], "2027-01-01 12:00:00 · ID " + first[:9])
+        self.assertEqual(subtitles[second], "2027-01-01 12:00:00 · ID " + second[:9])
+        self.assertEqual(subtitles[previous], "2026-12-30 12:00:00")
+
     def test_restore_uses_reregistered_wine_only_at_the_original_location(self):
         runtime = self.envs.register("local", self.tools / "wine")
         key = self.envs.create("local", runtime=runtime["id"])["id"]
