@@ -40,6 +40,22 @@ def saved_sets(store):
         ]
 
 
+def folder_hints(paths):
+    """Map same-named documents to the shortest folder path that tells them apart."""
+    names = {}
+    for path in map(Path, paths):
+        names.setdefault(path.name, set()).add(path)
+    hints = {}
+    for same in names.values():
+        if len(same) == 1:
+            continue
+        depth = 1
+        while len({path.parent.parts[-depth:] for path in same}) < len(same):
+            depth += 1
+        hints.update((str(path), str(Path(*path.parent.parts[-depth:]))) for path in same)
+    return hints
+
+
 def _check_revision(db, previous):
     row = db.execute("SELECT revision FROM file_sets WHERE id=?", (previous.id,)).fetchone()
     if not row or row[0] != previous.revision:

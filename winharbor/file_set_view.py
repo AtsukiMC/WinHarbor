@@ -81,10 +81,12 @@ class FileSetView:
         controls.append(delete)
         heading = box(title, controls, horizontal=not self.app.split.get_collapsed(), gap=8)
         files = listing()
+        hints = file_sets.folder_hints(item.path for item in group.entries)
         for item in group.entries:
             app = apps.get(item.app_id)
             app_name = app["name"] if app and app["path"] == item.app_path else item.app_name
-            file = row(Path(item.path).name, app_name)
+            folder = hints.get(item.path)
+            file = row(Path(item.path).name, f"{folder}  ·  {app_name}" if folder else app_name)
             file.set_tooltip_text(item.path + "\n" + item.app_path)
             self.app.program_icon(file, item.app_path)
             files.append(file)

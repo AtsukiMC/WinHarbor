@@ -57,6 +57,16 @@ class FileSets(Case):
             requests = [call.kwargs["files"] for call in submit.call_args_list]
             self.assertEqual([request.checked_paths()[0] for request in requests], list(map(str, paths)))
 
+    def test_folder_hints_only_cover_same_named_files(self):
+        self.assertEqual(file_sets.folder_hints(["/work/January/Agenda.txt", "/work/February/Agenda.txt",
+                                                 "/work/January/Budget.txt"]),
+                         {"/work/January/Agenda.txt": "January", "/work/February/Agenda.txt": "February"})
+        self.assertEqual(file_sets.folder_hints(["/a/2026/notes.txt", "/b/2026/notes.txt", "/c/notes.txt"]),
+                         {"/a/2026/notes.txt": "a/2026", "/b/2026/notes.txt": "b/2026", "/c/notes.txt": "/c"})
+        self.assertEqual(file_sets.folder_hints(["/notes.txt", "/a/notes.txt"]),
+                         {"/notes.txt": "/", "/a/notes.txt": "a"})
+        self.assertEqual(file_sets.folder_hints(["/a/one.txt", "/a/one.txt", "/a/two.txt"]), {})
+
     def test_reject_invalid_files_and_duplicate_names(self):
         setup = self.apps.add(inspect_file(pe(self.home / "setup.exe")))
         for bad in [[], [self.pairs[0]] * 2, [self.pairs[0]] * 13, [(self.exe, self.reader)],
