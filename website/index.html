@@ -69,6 +69,13 @@
     {% endif %}
   </video>
   <p class="video-error" role="status" data-error="{{ t('動画を読み込めませんでした。再生ボタンで再試行できます。', 'The video could not load. Press play to retry.') }}"></p>
+  {% if language == "en" %}
+  <button type="button" class="captions" aria-controls="{{ id }}" aria-pressed="true" hidden
+          data-show="Show captions"
+          data-hide="Hide captions">
+    <span aria-hidden="true">CC</span>
+  </button>
+  {% endif %}
   <button class="playback" aria-controls="{{ id }}" hidden
           data-play="{{ t('動画を再生', 'Play demo') }}"
           data-pause="{{ t('動画を一時停止', 'Pause demo') }}"
