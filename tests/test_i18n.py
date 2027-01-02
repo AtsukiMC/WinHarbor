@@ -280,6 +280,17 @@ class LocalizationTests(unittest.TestCase):
                             and JAPANESE.search(node.value) and not is_data(Path(name).stem, node.value)):
                         self.fail(f"{name}:{node.lineno}: Untranslated Japanese text: {node.value}")
 
+    def test_english_counts_read_correctly_for_a_single_file(self):
+        with zipfile.ZipFile(PROGRAM) as archive:
+            data = archive.read("winharbor/locale/en/LC_MESSAGES/winharbor.mo")
+        catalog = gettext.GNUTranslations(io.BytesIO(data))
+        for message, values in (
+                ("{0} 件のファイルを開いています", (1,)),
+                ("「{0}」で中断しました。起動を依頼したファイルは {1} 件です。\n{2}", ("notes.txt", 1, "")),
+                ("終了したアプリのログ　{0} 件　{1:.1f} MiB", (1, 0.5))):
+            with self.subTest(message):
+                self.assertNotRegex(catalog.gettext(message).format(*values), r"\b1 files\b")
+
     def test_duplicate_runtime_name_message_in_both_languages(self):
         name = "Test {0}"
         for lang, hint in (("en", "already registered. Choose a different name."),

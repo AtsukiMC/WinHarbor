@@ -974,7 +974,7 @@ msgstr "{0} files"
 
 #, python-brace-format
 msgid "{0} 件のファイルを開いています"
-msgstr "Opening {0} files"
+msgstr "Opening files ({0})"
 
 #, python-brace-format
 msgid "{0} 件を実行中"
@@ -1038,7 +1038,7 @@ msgid ""
 "「{0}」で中断しました。起動を依頼したファイルは {1} 件です。\n"
 "{2}"
 msgstr ""
-"Stopped at “{0}” after requesting {1} files.\n"
+"Stopped at “{0}”. Files already requested: {1}.\n"
 "{2}"
 
 #, python-brace-format
@@ -3429,7 +3429,7 @@ msgstr "Logs from runs that ended more than {0} days ago will be deleted now and
 
 #, python-brace-format
 msgid "終了したアプリのログ　{0} 件　{1:.1f} MiB"
-msgstr "Logs from finished runs · {0} files · {1:.1f} MiB"
+msgstr "Logs from finished runs ({0}) · {1:.1f} MiB"
 
 msgid "終了したアプリのログをすべて削除します。"
 msgstr "This will delete all logs from finished runs."
