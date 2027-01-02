@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gtk_flow import (
@@ -62,6 +63,38 @@ def pinned_document(shortcut, shared, document, window):
     click(first(app.body, Adw.ActionRow, "メモ帳"), "停止")
     yield from wait(lambda: not app.jobs.list(active=True))
     cli("folders", "unpin", pinned["letter"])
+
+
+def offline_pin(project):
+    """Only the minus button may offer to remove a folder that is not connected."""
+    def pinned_row():
+        return first(app.body, Adw.ActionRow, project.name)
+
+    cli("folders", "pin", project)
+    app.refresh()
+    yield from wait(lambda: visible(project.name))
+    with patch.object(app.folders, "_open") as opened, patch.object(app.folders, "_unpin") as removed:
+        pinned_row().activate()
+        yield 600  # GTK clicks the row's default button after a short delay.
+        check("Activating an available folder opens it", opened.call_count == 1 and not removed.called)
+    offline = project.rename(project.with_name(project.name + " offline"))
+    app.refresh()
+    yield from wait(lambda: visible(project.name) and "接続されていません" in pinned_row().get_subtitle())
+    with patch.object(app.folders, "_open") as opened, patch.object(app.folders, "_unpin") as removed:
+        pinned_row().activate()
+        yield 600
+        check("Activating an unavailable folder does nothing", not opened.called and not removed.called)
+    click(pinned_row(), "一覧から外す")
+    prompt = dialog()
+    assert prompt.get_title() == "よく使うフォルダーから外す"
+    click(prompt, "キャンセル")
+    check("Cancelling the minus button keeps an unavailable folder in the list",
+          any(item.get("letter") for item in cli("folders", "list")))
+    offline.rename(project)
+    app.refresh()
+    yield from wait(lambda: visible(project.name) and "接続されていません" not in pinned_row().get_subtitle())
+    letter, = (item["letter"] for item in cli("folders", "list") if item.get("letter"))
+    cli("folders", "unpin", letter)
 
 
 def workflow():
@@ -323,6 +356,7 @@ def workflow():
     cli("folders", "unpin", added["letter"] + ":")
     check("CLI and GTK agree on adding and removing a folder",
           not any(item.get("letter") for item in cli("folders", "list")) and original.is_file())
+    yield from offline_pin(project)
 
 
 if __name__ == "__main__":

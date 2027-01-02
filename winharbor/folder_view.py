@@ -156,8 +156,12 @@ class FolderView:
                     controls = []
                 controls.append(button(tr("一覧から外す"), self.app.guard(lambda saved=item: self._unpin(key, saved)),
                                        "list-remove-symbolic", compact=True, style="flat"))
-            view.append(row(item["name"], location, image=ICONS.get(item["id"], "folder-symbolic"),
-                            controls=controls))
+            line = row(item["name"], location, image=ICONS.get(item["id"], "folder-symbolic"), controls=controls)
+            if show not in controls:
+                # Only the minus button may ask to remove a folder that is not connected.
+                line.set_activatable_widget(None)
+                line.set_activatable(False)
+            view.append(line)
         if pinned.get_first_child():
             body.append(pinned)
         else:
