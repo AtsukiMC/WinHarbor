@@ -6389,3 +6389,25 @@ msgstr "An environment named “{0}” already exists. Choose a different name."
 
 msgid "この Steam ゲームは「{0}」として登録済みです。"
 msgstr "This Steam game is already saved as “{0}”."
+
+#, python-brace-format
+msgid "同じセットのショートカット「{0}」(表示名: {1}) が既にあります。更新して新しい名前にするか、既存のファイルを削除してからもう一度追加してください。"
+msgstr "A shortcut for this set named “{0}” (display name: {1}) already exists. Update it to the new name, or delete the existing file and add it again."
+
+#, python-brace-format
+msgid "既存のファイル「{0}」は変更されているか別のファイルのため上書きできません。名前を変えるか削除してからもう一度追加してください。"
+msgstr "The existing file “{0}” cannot be overwritten because it was modified or is a different file. Rename or delete it, then add the shortcut again."
+
+msgid "ショートカットを更新しました"
+msgstr "Shortcut updated"
+
+#, python-brace-format
+msgid "デスクトップの「{0}」を「{1}」に更新しました。"
+msgstr "Updated “{0}” on the desktop to “{1}”."
+
+msgid "ショートカットを更新しますか？"
+msgstr "Update this shortcut?"
+
+#, python-brace-format
+msgid "既存のショートカット「{0}」(表示名: {1}) を新しい名前「{2}」に更新できます。"
+msgstr "The existing shortcut “{0}” (display name: {1}) can be updated to “{2}”."

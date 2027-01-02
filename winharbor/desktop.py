@@ -204,7 +204,8 @@ def _receipt(record):
     except (ValueError, RecursionError) as exc:
         raise Problem(tr("インストール記録を読み取れません。ファイルを確認してください。\n{0}", record)) from exc
     if not isinstance(data, dict) or not all(isinstance(data.get(k, {}), dict)
-                                             for k in ("shortcuts", "hashes", "browser", "documents", "shortcut_icons")):
+                                             for k in ("shortcuts", "hashes", "browser", "documents", "shortcut_icons",
+                                                       "file_set_shortcuts")):
         raise Problem(tr("インストール記録を確認できません。"))
     if not isinstance(data.get("system", False), bool) or (
             data.get("system") and "program" in data.get("hashes", {})):
@@ -212,9 +213,9 @@ def _receipt(record):
     # The OS owns the binary and upgrades it independently of this receipt.
     if data.get("system") and executable() == SYSTEM_PROGRAM:
         data["version"] = VERSION
-    for group in ("shortcuts", "hashes"):
+    for group in ("shortcuts", "hashes", "file_set_shortcuts"):
         for key, digest in data.get(group, {}).items():
-            if group == "shortcuts":
+            if group in ("shortcuts", "file_set_shortcuts"):
                 checked_id(key)
             if not isinstance(digest, str) or not re.fullmatch("[a-f0-9]{64}", digest):
                 raise Problem(tr("インストール記録のファイル情報が壊れています。"))
@@ -357,17 +358,8 @@ class ShortcutExists(Problem):
         self.can_refresh = can_refresh
 
 
-def _parse_set_shortcut(path, program, key):
-    """Return the desktop entry Name if path is an unmodified WinHarbor set shortcut."""
-    try:
-        if path.is_symlink() or not path.is_file():
-            return None
-        info = path.lstat()
-        if info.st_size > MAX_MANAGED_BYTES:
-            return None
-        text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return None
+def _parse_set_shortcut(text, program, key):
+    """Return the desktop entry Name if text matches the WinHarbor set shortcut format."""
     pattern = (
         r"\[Desktop Entry\]\nType=Application\nName=([^\r\n]*)\n"
         + re.escape(f"Icon={ICON_NAME}\nExec=/usr/bin/python3 -I {program} file-set {key}\nTerminal=false\n")
@@ -376,39 +368,99 @@ def _parse_set_shortcut(path, program, key):
     return match.group(1) if match else None
 
 
+def _owned_set_shortcut(path, expected_hash, program, key):
+    """Return (snapshot, display_name) only when path matches the recorded hash."""
+    if not expected_hash:
+        return None
+    try:
+        snapshot = managed_snapshot(path)
+    except (OSError, Problem):
+        return None
+    if snapshot is None or _hash(snapshot[0]) != expected_hash:
+        return None
+    try:
+        text = snapshot[0].decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    name = _parse_set_shortcut(text, program, key)
+    if name is None:
+        return None
+    return snapshot, name
+
+
+def _replace_if_hash(path, expected_hash, value, mode):
+    """Replace path atomically only if its snapshot still matches expected_hash."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
+        tmp = Path(f.name)
+        try:
+            f.write(value)
+            f.flush()
+            os.fchmod(f.fileno(), mode)
+            os.fsync(f.fileno())
+            try:
+                current = managed_snapshot(path)
+            except (OSError, Problem):
+                return False
+            if current is None or _hash(current[0]) != expected_hash:
+                return False
+            os.replace(tmp, path)
+            return True
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
 def export_set(store, group, directory, *, replace=False):
     """An explicitly exported shortcut holds a set ID, never paths or executable arguments."""
-    data = _receipt(store.paths.data / "installation.json")
-    if not _available(data):
-        raise Problem(tr("先に WinHarbor をアプリメニューに追加してください。"))
-    program = _exec_argument(_program(data))
-    name = label(group.name).replace("\\", "\\\\")
-    key = checked_id(group.id)
-    content = (f"[Desktop Entry]\nType=Application\nName={name}\nIcon={ICON_NAME}\n"
-               f"Exec=/usr/bin/python3 -I {program} file-set {key}\nTerminal=false\n")
-    path = Path(directory) / f"WinHarbor-{key}.desktop"
-    try:
-        with path.open("x", encoding="utf-8") as f:
-            f.write(content)
-            os.fchmod(f.fileno(), 0o700)
-    except FileExistsError as exc:
-        existing_name = _parse_set_shortcut(path, program, key)
-        if existing_name is not None:
-            if replace:
-                _replace(path, content.encode("utf-8"), 0o700)
-                return path
+    record = store.paths.data / "installation.json"
+    with locked(store.paths.data / "installation.lock", wait=True):
+        data = _receipt(record)
+        if not _available(data):
+            raise Problem(tr("先に WinHarbor をアプリメニューに追加してください。"))
+        program = _exec_argument(_program(data))
+        name = label(group.name).replace("\\", "\\\\")
+        key = checked_id(group.id)
+        content = (f"[Desktop Entry]\nType=Application\nName={name}\nIcon={ICON_NAME}\n"
+                   f"Exec=/usr/bin/python3 -I {program} file-set {key}\nTerminal=false\n")
+        payload = content.encode("utf-8")
+        digest = _hash(payload)
+        path = Path(directory) / f"WinHarbor-{key}.desktop"
+        try:
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o700)
+            with os.fdopen(fd, "wb") as f:
+                f.write(payload)
+                f.flush()
+                os.fchmod(f.fileno(), 0o700)
+                os.fsync(f.fileno())
+        except FileExistsError as exc:
+            expected_hash = data.get("file_set_shortcuts", {}).get(key)
+            owned = _owned_set_shortcut(path, expected_hash, program, key)
+            if owned is not None:
+                _, existing_name = owned
+                if replace:
+                    if _replace_if_hash(path, expected_hash, payload, 0o700):
+                        data.setdefault("file_set_shortcuts", {})[key] = digest
+                        _replace(record, json.dumps(data, indent=2).encode(), 0o600)
+                        return path
+                    raise ShortcutExists(
+                        tr("既存のファイル「{0}」は変更されているか別のファイルのため上書きできません。名前を変えるか削除してからもう一度追加してください。", path.name),
+                        path,
+                        can_refresh=False,
+                    ) from exc
+                raise ShortcutExists(
+                    tr("同じセットのショートカット「{0}」(表示名: {1}) が既にあります。更新して新しい名前にするか、既存のファイルを削除してからもう一度追加してください。", path.name, existing_name),
+                    path,
+                    existing_name=existing_name,
+                    can_refresh=True,
+                ) from exc
             raise ShortcutExists(
-                tr("同じセットのショートカット「{0}」(表示名: {1}) が既にあります。更新して新しい名前にするか、既存のファイルを削除してからもう一度追加してください。", path.name, existing_name),
+                tr("既存のファイル「{0}」は変更されているか別のファイルのため上書きできません。名前を変えるか削除してからもう一度追加してください。", path.name),
                 path,
-                existing_name=existing_name,
-                can_refresh=True,
+                can_refresh=False,
             ) from exc
-        raise ShortcutExists(
-            tr("既存のファイル「{0}」は変更されているか別のファイルのため上書きできません。名前を変えるか削除してからもう一度追加してください。", path.name),
-            path,
-            can_refresh=False,
-        ) from exc
-    return path
+        data.setdefault("file_set_shortcuts", {})[key] = digest
+        _replace(record, json.dumps(data, indent=2).encode(), 0o600)
+        return path
 
 
 def _shortcut(app, *, target=None, hidden, group=None, icon=None, multiple=False):

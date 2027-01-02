@@ -146,6 +146,27 @@ class FileSets(Case):
             self.assertNotIn("Name=My notes\n", updated)
             self.assertEqual(path.stat().st_mode & 0o777, 0o700)
 
+            # A Name-only user edit must never be overwritten, even with replace=True.
+            name_edited = updated.replace("Name=Renamed\n", "Name=Custom label\n")
+            path.write_text(name_edited, encoding="utf-8")
+            with self.assertRaises(desktop.ShortcutExists) as name_conflict:
+                desktop.export_set(self.store, renamed, desktop_dir)
+            self.assertFalse(name_conflict.exception.can_refresh)
+            with self.assertRaises(desktop.ShortcutExists) as name_replace_conflict:
+                desktop.export_set(self.store, renamed, desktop_dir, replace=True)
+            self.assertFalse(name_replace_conflict.exception.can_refresh)
+            self.assertEqual(path.read_text(encoding="utf-8"), name_edited)
+
+            # An unrecorded existing shortcut must also stay intact.
+            path.write_text(updated, encoding="utf-8")
+            saved_receipt = json.loads(receipt.read_text(encoding="utf-8"))
+            saved_receipt.pop("file_set_shortcuts", None)
+            receipt.write_text(json.dumps(saved_receipt), encoding="utf-8")
+            with self.assertRaises(desktop.ShortcutExists) as unrecorded_conflict:
+                desktop.export_set(self.store, renamed, desktop_dir, replace=True)
+            self.assertFalse(unrecorded_conflict.exception.can_refresh)
+            self.assertEqual(path.read_text(encoding="utf-8"), updated)
+
             # An edited or unrelated file must never be overwritten, even with replace=True.
             edited = updated + "Comment=user edited\n"
             path.write_text(edited, encoding="utf-8")
